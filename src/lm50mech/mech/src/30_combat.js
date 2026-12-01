@@ -150,7 +150,7 @@ const MC = (() => {
     if (ST.down || ST.won || ST.drop) return false;
     if (ST.carry){ return throwRock(); }
     const A = ST.act; if (A && A.k === 'punch' && A.t < A.dur*0.55){ ST.pending = 'punch'; return true; } if (A && A.k !== 'punch') { ST.pending = 'punch'; return false; }
-    ST.side ^= 1; const tg = meleeTarget(62);
+    ST.side = ST.beamOn ? 0 : ST.side ^ 1; const tg = meleeTarget(62);     // (while the beam is held the left fist does the punching, so the beam keeps firing)
     ST.act = {k:'punch', t:0, dur:1.15, side:ST.side, tgt:tg, hit:false, bld:false}; MF.snd('whoosh', ST.S.X, ST.S.Y, ST.S.Zb + 45, 0.8); return true;
   }
   function grab(){
@@ -245,6 +245,7 @@ const MC = (() => {
     // the beam aims the right arm (unless the right arm is busy)
     const rBusy = A && ((A.k === 'punch' && A.side === 1) || A.k === 'grab' || A.k === 'throw' || A.k === 'carry' || A.k === 'victory' || A.k === 'down');
     ST.firing = ST.beamOn && !rBusy && ST.over <= 0 && !ST.down && !ST.won && !ST.drop;
+    if (ST.beamOn && rBusy && A && A.k !== 'down' && A.k !== 'victory' && (ST.busyT = (ST.busyT || 0) - dt) <= 0){ ST.busyT = 2.5; MU.toast(ST.carry ? 'Throw the rock first (E)' : 'Right hand busy', 1.4); }
     if (ST.firing){
       const sh = S.WP[BI.uarmR] || [-15.5, 57.5, 0], tg = H.toM(S, ST.aim.x, ST.aim.y, ST.aim.z), v = H.vsub(tg, sh), vl = H.vlen(v) || 1;
       let d = H.vsc(v, 1/vl); if (d[2] < 0.25){ d[2] = 0.25; d = H.vnorm(d); }
@@ -273,19 +274,23 @@ const MC = (() => {
   }
   // ---- the beam (per frame while firing): the line from the muzzle to the crosshair; what it hits
   function beam(dt){
-    if (!ST.firing){ ST.heat = Math.max(0, ST.heat - dt/4); if (ST.over > 0){ ST.over -= dt; if (ST.over <= 0) ST.heat = Math.min(ST.heat, 0.6); } MF.beamShow(null); ST.dmgAcc = 0; return; }
+    if (!ST.firing){ ST.beamT = 0; ST.heat = Math.max(0, ST.heat - dt/4); if (ST.over > 0){ ST.over -= dt; if (ST.over <= 0) ST.heat = Math.min(ST.heat, 0.6); } MF.beamShow(null); ST.dmgAcc = 0; return; }
     ST.heat += dt/6.5; if (ST.heat >= 1){ ST.heat = 1; ST.over = 3.5; MF.snd('overheat', ST.S.X, ST.S.Y, ST.S.Zb + 40, 1); MU.toast('Beam overheated', 1.6); }
+    // v48: a quarter-second charge-up (thin, no damage yet), then the full beam with a steady rumble of camera shake
+    ST.beamT = (ST.beamT || 0) + dt; const ck = clamp(ST.beamT/0.25, 0, 1);
+    if (ck >= 1 && (ST.beamShk = (ST.beamShk || 0) - dt) <= 0){ ST.beamShk = 0.12; shake(0.16, ST.S.X, ST.S.Y, ST.S.Zb, 220); }
     const o = muzzleW(); let d = [ST.aim.x - o[0], ST.aim.y - o[1], ST.aim.z - o[2]]; let dl = Math.hypot(d[0], d[1], d[2]);
     if (dl < 25){ d = [Math.sin(ST.S.hdg), Math.cos(ST.S.hdg), -0.1]; dl = 1; } d = [d[0]/dl, d[1]/dl, d[2]/dl];
     const L = body(), s = raySph(o, d, L, 2000); let t = s ? s.t : 2000, k = s ? 'kaiju' : 'sky', B = null;
     if ((ST.frame & 1) === 0 || !ST.beamHit){ const c = rayCity(o, d, t, 14); if (c && c.t < t){ t = c.t; k = c.k; B = c.b || null; } ST.beamHit = {t, k, B}; }
     else if (ST.beamHit.t < t){ t = ST.beamHit.t; k = ST.beamHit.k; B = ST.beamHit.B; }
     const hx = o[0] + d[0]*t, hy = o[1] + d[1]*t, hz = o[2] + d[2]*t;
+    if (ck < 1){ MF.beamShow(o, [o[0] + d[0]*t, o[1] + d[1]*t, o[2] + d[2]*t], k, ck); return; }
     if (k === 'kaiju'){ ST.dmgAcc += 44*dt; if (ST.dmgAcc >= 9){ hurt(ST.dmgAcc, hx, hy, hz, 0, 'beam'); ST.dmgAcc = 0; } }
     else if (k === 'bld' && B){ if (ST.beamBld !== B){ ST.beamBld = B; ST.beamBldT = 0; } ST.beamBldT += dt; if (ST.beamBldT > 0.3){ crushAt(hx, hy, hz, 4, d[0], d[1], 0.9); const F = KFXc(); if (F) try { F.fireAt(hx, hy, hz, 6, 25, true); } catch (e){ /* */ } ST.beamBld = null; ST.beamHit = null; } }
     else if (k === 'ground' && (ST.scorchT = (ST.scorchT || 0) - dt) <= 0){ ST.scorchT = 0.25; try { if (window.SGFX && SGFX.scorch) SGFX.scorch(hx, hy, 6); } catch (e){ /* */ } try { KW_().tossTraffic(hx, hy, 18, 0.6); } catch (e){ /* */ } }
-    if ((ST.sparkT = (ST.sparkT || 0) - dt) <= 0){ ST.sparkT = 0.09; if (k !== 'sky') sparks(hx, hy, hz, 14, 18); }
-    MF.beamShow(o, [hx, hy, hz], k);
+    if ((ST.sparkT = (ST.sparkT || 0) - dt) <= 0){ ST.sparkT = 0.07; if (k !== 'sky') sparks(hx, hy, hz, 26, 26); }
+    MF.beamShow(o, [hx, hy, hz], k, 1);
   }
   // ---- missiles: launches from the pods, homing, impacts
   const POD = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) POD.push([(j - 0.5)*2.6, 67.3, -2.0 + (i - 1)*2.05]);

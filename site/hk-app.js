@@ -46009,7 +46009,7 @@ const MC = (() => {
     if (ST.down || ST.won || ST.drop) return false;
     if (ST.carry){ return throwRock(); }
     const A = ST.act; if (A && A.k === 'punch' && A.t < A.dur*0.55){ ST.pending = 'punch'; return true; } if (A && A.k !== 'punch') { ST.pending = 'punch'; return false; }
-    ST.side ^= 1; const tg = meleeTarget(62);
+    ST.side = ST.beamOn ? 0 : ST.side ^ 1; const tg = meleeTarget(62);     // (while the beam is held the left fist does the punching, so the beam keeps firing)
     ST.act = {k:'punch', t:0, dur:1.15, side:ST.side, tgt:tg, hit:false, bld:false}; MF.snd('whoosh', ST.S.X, ST.S.Y, ST.S.Zb + 45, 0.8); return true;
   }
   function grab(){
@@ -46104,6 +46104,7 @@ const MC = (() => {
     // the beam aims the right arm (unless the right arm is busy)
     const rBusy = A && ((A.k === 'punch' && A.side === 1) || A.k === 'grab' || A.k === 'throw' || A.k === 'carry' || A.k === 'victory' || A.k === 'down');
     ST.firing = ST.beamOn && !rBusy && ST.over <= 0 && !ST.down && !ST.won && !ST.drop;
+    if (ST.beamOn && rBusy && A && A.k !== 'down' && A.k !== 'victory' && (ST.busyT = (ST.busyT || 0) - dt) <= 0){ ST.busyT = 2.5; MU.toast(ST.carry ? 'Throw the rock first (E)' : 'Right hand busy', 1.4); }
     if (ST.firing){
       const sh = S.WP[BI.uarmR] || [-15.5, 57.5, 0], tg = H.toM(S, ST.aim.x, ST.aim.y, ST.aim.z), v = H.vsub(tg, sh), vl = H.vlen(v) || 1;
       let d = H.vsc(v, 1/vl); if (d[2] < 0.25){ d[2] = 0.25; d = H.vnorm(d); }
@@ -46132,19 +46133,23 @@ const MC = (() => {
   }
   // ---- the beam (per frame while firing): the line from the muzzle to the crosshair; what it hits
   function beam(dt){
-    if (!ST.firing){ ST.heat = Math.max(0, ST.heat - dt/4); if (ST.over > 0){ ST.over -= dt; if (ST.over <= 0) ST.heat = Math.min(ST.heat, 0.6); } MF.beamShow(null); ST.dmgAcc = 0; return; }
+    if (!ST.firing){ ST.beamT = 0; ST.heat = Math.max(0, ST.heat - dt/4); if (ST.over > 0){ ST.over -= dt; if (ST.over <= 0) ST.heat = Math.min(ST.heat, 0.6); } MF.beamShow(null); ST.dmgAcc = 0; return; }
     ST.heat += dt/6.5; if (ST.heat >= 1){ ST.heat = 1; ST.over = 3.5; MF.snd('overheat', ST.S.X, ST.S.Y, ST.S.Zb + 40, 1); MU.toast('Beam overheated', 1.6); }
+    // v48: a quarter-second charge-up (thin, no damage yet), then the full beam with a steady rumble of camera shake
+    ST.beamT = (ST.beamT || 0) + dt; const ck = clamp(ST.beamT/0.25, 0, 1);
+    if (ck >= 1 && (ST.beamShk = (ST.beamShk || 0) - dt) <= 0){ ST.beamShk = 0.12; shake(0.16, ST.S.X, ST.S.Y, ST.S.Zb, 220); }
     const o = muzzleW(); let d = [ST.aim.x - o[0], ST.aim.y - o[1], ST.aim.z - o[2]]; let dl = Math.hypot(d[0], d[1], d[2]);
     if (dl < 25){ d = [Math.sin(ST.S.hdg), Math.cos(ST.S.hdg), -0.1]; dl = 1; } d = [d[0]/dl, d[1]/dl, d[2]/dl];
     const L = body(), s = raySph(o, d, L, 2000); let t = s ? s.t : 2000, k = s ? 'kaiju' : 'sky', B = null;
     if ((ST.frame & 1) === 0 || !ST.beamHit){ const c = rayCity(o, d, t, 14); if (c && c.t < t){ t = c.t; k = c.k; B = c.b || null; } ST.beamHit = {t, k, B}; }
     else if (ST.beamHit.t < t){ t = ST.beamHit.t; k = ST.beamHit.k; B = ST.beamHit.B; }
     const hx = o[0] + d[0]*t, hy = o[1] + d[1]*t, hz = o[2] + d[2]*t;
+    if (ck < 1){ MF.beamShow(o, [o[0] + d[0]*t, o[1] + d[1]*t, o[2] + d[2]*t], k, ck); return; }
     if (k === 'kaiju'){ ST.dmgAcc += 44*dt; if (ST.dmgAcc >= 9){ hurt(ST.dmgAcc, hx, hy, hz, 0, 'beam'); ST.dmgAcc = 0; } }
     else if (k === 'bld' && B){ if (ST.beamBld !== B){ ST.beamBld = B; ST.beamBldT = 0; } ST.beamBldT += dt; if (ST.beamBldT > 0.3){ crushAt(hx, hy, hz, 4, d[0], d[1], 0.9); const F = KFXc(); if (F) try { F.fireAt(hx, hy, hz, 6, 25, true); } catch (e){ /* */ } ST.beamBld = null; ST.beamHit = null; } }
     else if (k === 'ground' && (ST.scorchT = (ST.scorchT || 0) - dt) <= 0){ ST.scorchT = 0.25; try { if (window.SGFX && SGFX.scorch) SGFX.scorch(hx, hy, 6); } catch (e){ /* */ } try { KW_().tossTraffic(hx, hy, 18, 0.6); } catch (e){ /* */ } }
-    if ((ST.sparkT = (ST.sparkT || 0) - dt) <= 0){ ST.sparkT = 0.09; if (k !== 'sky') sparks(hx, hy, hz, 14, 18); }
-    MF.beamShow(o, [hx, hy, hz], k);
+    if ((ST.sparkT = (ST.sparkT || 0) - dt) <= 0){ ST.sparkT = 0.07; if (k !== 'sky') sparks(hx, hy, hz, 26, 26); }
+    MF.beamShow(o, [hx, hy, hz], k, 1);
   }
   // ---- missiles: launches from the pods, homing, impacts
   const POD = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) POD.push([(j - 0.5)*2.6, 67.3, -2.0 + (i - 1)*2.05]);
@@ -46214,16 +46219,17 @@ const MF = (() => {
     if (FX) return FX;
     const g = new THREE.CylinderGeometry(1, 1, 1, 12, 1, true);
     const mk = (c, a) => new THREE.ShaderMaterial({uniforms:{uC:{value:new THREE.Color(c)}, uA:{value:a}, uT:{value:0}}, vertexShader:BEAM_VS, fragmentShader:BEAM_FS, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide});
-    const core = new THREE.Mesh(g, mk(0xf2fdff, 1.0)), glow = new THREE.Mesh(g, mk(0x58d8ff, 0.55));
-    for (const m of [core, glow]){ m.frustumCulled = false; m.visible = false; m.renderOrder = 8; scene.add(m); }
+    const core = new THREE.Mesh(g, mk(0xf6feff, 1.5)), glow = new THREE.Mesh(g, mk(0x58d8ff, 0.85)), haze = new THREE.Mesh(g, mk(0x2f8cff, 0.28));     // v48: heavier beam (core, glow, outer haze)
+    for (const m of [core, glow, haze]){ m.frustumCulled = false; m.visible = false; m.renderOrder = 8; scene.add(m); }
+    haze.material.depthTest = false; haze.renderOrder = 10;     // (the outer haze shows through the mech's own body and the street walls, so a shot is never hidden)
     // flares (muzzle, impact): additive sprites from a radial gradient
     const cv = document.createElement('canvas'); cv.width = cv.height = 64; const o = cv.getContext('2d'); let tex = null;
     if (o && o.createRadialGradient){ const gr = o.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(170,240,255,0.85)'); gr.addColorStop(1, 'rgba(60,180,255,0)'); o.fillStyle = gr; o.fillRect(0, 0, 64, 64); tex = new THREE.CanvasTexture(cv); }
     const fm = () => new THREE.SpriteMaterial({map:tex, color:0xffffff, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, fog:false});
-    const fl0 = new THREE.Sprite(fm()), fl1 = new THREE.Sprite(fm()); for (const s of [fl0, fl1]){ s.visible = false; s.renderOrder = 9; scene.add(s); }
+    const fl0 = new THREE.Sprite(fm()), fl1 = new THREE.Sprite(fm()); for (const s of [fl0, fl1]){ s.visible = false; s.renderOrder = 11; s.material.depthTest = false; scene.add(s); }
     // missiles: a body, a nose cone, four fins (merged), instanced
     const mg = missileGeo(), mm = new THREE.MeshLambertMaterial({color:0xd8d4c8}), msl = new THREE.InstancedMesh(mg, mm, 24); msl.count = 0; msl.frustumCulled = false; msl.name = 'mech_missiles'; scene.add(msl);
-    FX = {core, glow, fl0, fl1, msl, rock:null, t:0}; return FX;
+    FX = {core, glow, haze, fl0, fl1, msl, rock:null, t:0}; return FX;
   }
   function missileGeo(){
     const parts = [new THREE.CylinderGeometry(0.5, 0.5, 5, 8), new THREE.ConeGeometry(0.5, 1.6, 8)]; parts[1].translate(0, 3.3, 0);
@@ -46233,12 +46239,13 @@ const MF = (() => {
   }
   // the beam from o to h (world [x, y, z]); k what it hits; null hides it
   const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _dir = new THREE.Vector3(), _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion();
-  function beamShow(o, h, k){
-    const F = ensure(); if (!o){ F.core.visible = F.glow.visible = F.fl0.visible = F.fl1.visible = false; beamSnd(false); return; }
+  function beamShow(o, h, k, ck){
+    const F = ensure(); if (!o){ F.core.visible = F.glow.visible = F.haze.visible = F.fl0.visible = F.fl1.visible = false; beamSnd(false); return; }
+    ck = ck === undefined ? 1 : ck;     // (the charge-up: 0 -> 1 over the first quarter second)
     F.t += 1/60; _a.set(o[0], o[2], -o[1]); _b.set(h[0], h[2], -h[1]); _dir.subVectors(_b, _a); const L = _dir.length(); _dir.normalize(); _q.setFromUnitVectors(_up, _dir);
     const fl = 0.85 + 0.15*Math.sin(F.t*53) + 0.08*Math.sin(F.t*91);
-    for (const [m, r] of [[F.core, 2.0*fl], [F.glow, 6.5*fl]]){ m.visible = true; m.position.copy(_a).addScaledVector(_dir, L/2); m.quaternion.copy(_q); m.scale.set(r, L, r); m.material.uniforms.uT.value = F.t; }
-    F.fl0.visible = true; F.fl0.position.copy(_a); F.fl0.scale.setScalar(24*fl); F.fl1.visible = k !== 'sky'; F.fl1.position.copy(_b); F.fl1.scale.setScalar((k === 'kaiju' ? 64 : 46)*fl);
+    for (const [m, r] of [[F.core, (0.6 + 2.6*ck)*fl], [F.glow, (1.5 + 9.5*ck)*fl], [F.haze, 20*ck*fl]]){ m.visible = true; m.position.copy(_a).addScaledVector(_dir, L/2); m.quaternion.copy(_q); m.scale.set(r, L, r); m.material.uniforms.uT.value = F.t; }
+    F.fl0.visible = true; F.fl0.position.copy(_a); F.fl0.scale.setScalar((18 + 36*ck)*fl); F.fl1.visible = k !== 'sky' && ck >= 1; F.fl1.position.copy(_b); F.fl1.scale.setScalar((k === 'kaiju' ? 120 : 85)*fl);
     beamSnd(true, o, h);
   }
   // instanced missiles along their velocity
@@ -46321,7 +46328,10 @@ const MF = (() => {
    Top left: the mech's shield and armour (segmented bars); top centre: the creature's hit points; top right: icon buttons (controls,
    camera distance, quit) - icon buttons carry no text labels (title / aria-label only). Centre: the crosshair (red over the creature,
    a hit marker when a blow lands). Bottom centre: the weapons (beam heat, missile reload, the carried rock). Red vignette when hit.
-   Phones (window.CB_MOBILE or a coarse pointer): a move stick on the left (pushed to the rim = run), drag anywhere on the right to
+   Cockpit view (C, or the visor button): the camera rides in the head behind the visor; a canopy frame and a holographic display
+   take the place of the boxes (heading tape, pitch ladder, range-finding reticle, a bracket on the creature, shield / armour and
+   weapon gauges, the pilot's gauntlets that thrust with each punch, glass cracks as the armour goes). Original design, no text from
+   any film. Phones (window.CB_MOBILE or a coarse pointer): a move stick on the left (pushed to the rim = run), drag anywhere on the right to
    look, icon buttons for punch, beam (hold), missiles, grab / throw, stomp. English text only. */
 const MU = (() => {
   const SVG = (p, vb) => `<svg viewBox="${vb || '0 0 24 24'}" aria-hidden="true">${p}</svg>`;
@@ -46342,6 +46352,7 @@ const MU = (() => {
     retry:SVG('<path d="M20 12a8 8 0 11-2.4-5.7M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'),
     clock:SVG('<circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 9v4l3 2" fill="none" stroke="currentColor" stroke-width="2"/>'),
     bld:SVG('<path d="M4 21V9l5-3v15M9 21V3h8v18M17 21V10h3v11M2 21h20" fill="none" stroke="currentColor" stroke-width="1.8"/>'),
+    pod:SVG('<path d="M3 9l3-4h12l3 4v5l-4 5H7l-4-5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M6 10h12l-1.5 3h-9z" fill="currentColor"/>'),
     shield:SVG('<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z" fill="currentColor"/>')
   };
   const CSS = `
@@ -46364,6 +46375,9 @@ const MU = (() => {
 .mhx svg{width:44px;height:44px}.mhx.on{color:#ff4b36}.mhx .hm{opacity:0;transition:opacity .08s}.mhx.hit .hm{opacity:1}
 .mhw{left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:12px;align-items:center}
 .mhw .mhwi{display:flex;align-items:center;gap:6px}.mhw .mhbar{width:84px;flex:none;height:8px}.mhw .mhbar i{background:#8de9ff}.mhw .mhbar.hot i{background:#ff4b36}
+.mhw .mhwi.fire{color:#8de9ff;text-shadow:0 0 6px #8de9ff}.mhw .mhwi.fire .mhbar{box-shadow:0 0 10px #8de9ff}.mhx.beam{color:#8de9ff;animation:mhpul .18s ease-in-out infinite alternate}
+.mhbeam{position:absolute;inset:0;opacity:0;transition:opacity .12s;background:radial-gradient(ellipse at center,transparent 45%,rgba(90,210,255,.5) 100%)}
+@keyframes mhpul{to{transform:scale(1.18)}}
 .mhw .mhwi.off{opacity:.35}.mhw .mhwi.rk{display:none}.mhw .mhwi.rk.on{display:flex;color:#ffb03a}
 .mhtoast{position:absolute;left:50%;top:18%;transform:translateX(-50%);padding:6px 12px;background:rgba(14,14,12,.8);border:1px solid rgba(236,230,214,.4);letter-spacing:.16em;opacity:0;transition:opacity .25s;white-space:nowrap}
 .mhvig{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(255,40,20,.55) 100%)}
@@ -46383,6 +46397,42 @@ const MU = (() => {
 .mhact{position:absolute;right:14px;bottom:18px;display:grid;grid-template-columns:repeat(3,54px);gap:8px;pointer-events:auto}
 .mhact .mhb{width:54px;height:54px}.mhact .mhb svg{width:24px;height:24px}.mhact .mhb.big{grid-column:3;grid-row:2 / span 2;height:116px}.mhact .mhb.on{background:#ece6d6;color:#141410}
 @keyframes mhbl{50%{opacity:.4}}
+.mhpod{position:absolute;inset:0;display:none;color:#8de9ff;text-shadow:0 0 6px rgba(141,233,255,.55)}
+.mh.pod .mhpod{display:block}.mh.pod .mhme,.mh.pod .mhw,.mh.pod .mhx{display:none}.mh.pod .mhscan{opacity:.1}
+.mhpod svg{width:100%;height:100%}
+.mhpod .pfr{position:absolute;inset:0}.mhpod .pfr svg{position:absolute;inset:0}
+.mhpod .pcomp{position:absolute;left:50%;top:84px;width:min(520px,60vw);height:30px;transform:translateX(-50%);overflow:hidden;-webkit-mask:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
+.mhpod .pcomp .pst{position:absolute;left:0;top:0;height:100%;white-space:nowrap;will-change:transform}
+.mhpod .pcomp .pst b{position:absolute;top:13px;width:1px;height:8px;background:currentColor}.mhpod .pcomp .pst b.mj{height:14px;top:7px}
+.mhpod .pcomp .pst span{position:absolute;top:-2px;transform:translateX(-50%);font-size:10px}
+.mhpod .pcomp:after{content:"";position:absolute;left:50%;top:0;margin-left:-5px;border:5px solid transparent;border-top:7px solid #ffb03a}
+.mhpod .plad{position:absolute;left:50%;top:0;width:min(560px,64vw);height:100%;transform:translateX(-50%)}
+.mhpod .plad i{position:absolute;left:0;right:0;height:0;border-top:1px dashed rgba(141,233,255,.35);will-change:transform}.mhpod .plad i.hz{border-top:1px solid rgba(141,233,255,.6);left:-12%;right:-12%}
+.mhpod .plad i span{position:absolute;right:-30px;top:-7px;font-size:9px}
+.mhpod .pret{position:absolute;left:50%;top:50%;width:150px;height:150px;margin:-75px 0 0 -75px}
+.mhpod .pret .rg{transform-origin:75px 75px;animation:mhrot 16s linear infinite}.mhpod .pret.on{color:#ff4b36}.mhpod .pret .hm{opacity:0;transition:opacity .08s}.mhpod .pret.hit .hm{opacity:1}
+.mhpod .prng{position:absolute;left:50%;top:calc(50% + 82px);transform:translateX(-50%);font-size:11px;letter-spacing:.18em}
+.mhpod .ptg{position:absolute;left:0;top:0;border:0;display:none;will-change:transform,width,height;color:#ff4b36;text-shadow:0 0 6px rgba(255,75,54,.6)}
+.mhpod .ptg:before,.mhpod .ptg:after,.mhpod .ptg i:before,.mhpod .ptg i:after{content:"";position:absolute;width:18px;height:18px;border:2px solid currentColor}
+.mhpod .ptg:before{left:0;top:0;border-right:0;border-bottom:0}.mhpod .ptg:after{right:0;top:0;border-left:0;border-bottom:0}.mhpod .ptg i:before{left:0;bottom:0;border-right:0;border-top:0}.mhpod .ptg i:after{right:0;bottom:0;border-left:0;border-top:0}
+.mhpod .ptg span{position:absolute;left:0;top:-17px;white-space:nowrap;font-size:10px;letter-spacing:.14em}
+.mhpod .pside{position:absolute;top:50%;transform:translateY(-50%);display:flex;gap:10px;align-items:flex-end}
+.mhpod .pl{left:max(40px,9vw)}.mhpod .pr{right:max(40px,9vw)}
+.mhpod .pv{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:9px}
+.mhpod .pv .bar{width:12px;height:150px;border:1px solid rgba(141,233,255,.6);position:relative;background:rgba(0,20,26,.35)}
+.mhpod .pv .bar i{position:absolute;left:0;right:0;bottom:0;height:100%;background:currentColor;box-shadow:0 0 8px currentColor;transition:height .12s}
+.mhpod .pv .bar:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent 0 8px,rgba(4,10,12,.85) 8px 10px)}
+.mhpod .pv.hp{color:#ffb03a}.mhpod .pv.hp.low{color:#ff4b36;animation:mhbl .5s steps(2) infinite}.mhpod .pv.hot{color:#ff4b36}
+.mhpod .pv b{font-weight:600;font-variant-numeric:tabular-nums}
+.mhpod .pmsl{display:grid;grid-template-columns:repeat(2,10px);gap:4px}.mhpod .pmsl i{width:10px;height:10px;border:1px solid currentColor}.mhpod .pmsl i.on{background:currentColor;box-shadow:0 0 6px currentColor}
+.mhpod .prk{display:none;color:#ffb03a}.mhpod .prk.on{display:block}.mhpod .prk svg{width:18px;height:18px}
+.mhpod .pinfo{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);font-size:10px;letter-spacing:.2em;color:#ffb03a;text-shadow:0 0 6px rgba(255,176,58,.5);white-space:nowrap}
+.mhpod .pg{position:absolute;bottom:-40px;width:min(300px,26vw);height:min(260px,23vw);transition:transform .09s ease-out;will-change:transform}
+.mhpod .pg.l{left:13%}.mhpod .pg.r{right:13%;transform:scaleX(-1)}.mhpod .pg.l.go{transform:translate(12%,-26%) scale(1.08)}.mhpod .pg.r.go{transform:scaleX(-1) translate(12%,-26%) scale(1.08)}
+.mhpod .pck{position:absolute;inset:0;opacity:0;transition:opacity .4s}
+.mhpod.fl{animation:mhfl .12s steps(2) 2}
+@keyframes mhrot{to{transform:rotate(360deg)}}@keyframes mhfl{50%{opacity:.35}}
+@media (pointer:coarse),(max-width:640px){.mhpod .pfr,.mhpod .pg{opacity:.5}.mhpod .pside{top:58%}.mhpod .pv .bar{height:96px}.mhpod .pcomp{top:110px}}
 @media (max-width:640px){.mhme{width:170px}.mhfoe{top:56px;width:62vw}.mhw{bottom:auto;top:96px}}
 `;
   const U = {done:false};
@@ -46390,23 +46440,24 @@ const MU = (() => {
     if (U.done) return U; U.done = true;
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     const h = document.createElement('div'); h.className = 'mh'; h.hidden = true;
-    h.innerHTML = `<div class="mhscan"></div><div class="mhvig"></div>
+    h.innerHTML = `<div class="mhscan"></div><div class="mhvig"></div><div class="mhbeam"></div>
 <div class="mhbox mhme"><div class="mhrow" title="Shield">${IC.shield}<div class="mhbar sh"><i></i></div><span class="mhn" data-k="sh">400</span></div><div class="mhrow" title="Armour">${IC.mech}<div class="mhbar hp"><i></i></div><span class="mhn" data-k="hp">1000</span></div></div>
 <div class="mhbox mhfoe"><div class="mhname"><span style="display:flex;gap:6px;align-items:center">${IC.foe}<b data-k="fn">CREATURE</b></span><span data-k="fp">100%</span></div><div class="mhbar foe"><i></i></div></div>
-<div class="mhbtns"><button type="button" class="mhb" data-k="help" title="Controls" aria-label="Controls">${IC.help}</button><button type="button" class="mhb" data-k="cam" title="Camera distance (V)" aria-label="Camera distance">${IC.cam}</button><button type="button" class="mhb" data-k="quit" title="Quit (Esc)" aria-label="Quit">${IC.x}</button></div>
+<div class="mhbtns"><button type="button" class="mhb" data-k="help" title="Controls" aria-label="Controls">${IC.help}</button><button type="button" class="mhb" data-k="pod" title="Cockpit view (C)" aria-label="Cockpit view">${IC.pod}</button><button type="button" class="mhb" data-k="cam" title="Camera distance (V)" aria-label="Camera distance">${IC.cam}</button><button type="button" class="mhb" data-k="quit" title="Quit (Esc)" aria-label="Quit">${IC.x}</button></div>
 <div class="mhx">${SVG('<circle cx="22" cy="22" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M22 4v9M22 31v9M4 22h9M31 22h9" stroke="currentColor" stroke-width="1.6"/><path class="hm" d="M12 12l6 6M32 12l-6 6M12 32l6-6M32 32l-6-6" stroke="#ffb03a" stroke-width="2.4"/>', '0 0 44 44')}</div>
 <div class="mhbox mhw"><span class="mhwi" data-k="beam" title="Beam heat">${IC.beam}<span class="mhbar"><i></i></span></span><span class="mhwi" data-k="msl" title="Missiles">${IC.rocket}<span class="mhbar"><i></i></span></span><span class="mhwi rk" data-k="rock" title="Carrying a rock">${IC.rock}</span></div>
 <div class="mhtoast"></div>`;
     document.body.appendChild(h); U.h = h;
     const q = k => h.querySelector(`[data-k="${k}"]`);
     U.q = {sh:q('sh'), hp:q('hp'), fn:q('fn'), fp:q('fp'), shB:h.querySelector('.mhbar.sh i'), hpB:h.querySelector('.mhbar.hp i'), hpBar:h.querySelector('.mhbar.hp'), foeB:h.querySelector('.mhbar.foe i'),
-      x:h.querySelector('.mhx'), beam:q('beam'), beamB:q('beam').querySelector('i'), beamBar:q('beam').querySelector('.mhbar'), msl:q('msl'), mslB:q('msl').querySelector('i'), rock:q('rock'), toast:h.querySelector('.mhtoast'), vig:h.querySelector('.mhvig')};
+      x:h.querySelector('.mhx'), beam:q('beam'), beamB:q('beam').querySelector('i'), beamBar:q('beam').querySelector('.mhbar'), msl:q('msl'), mslB:q('msl').querySelector('i'), rock:q('rock'), toast:h.querySelector('.mhtoast'), vig:h.querySelector('.mhvig'), bvig:h.querySelector('.mhbeam')};
     q('help').addEventListener('click', e => { e.stopPropagation(); help(); });
     q('cam').addEventListener('click', e => { e.stopPropagation(); MG.camCycle(); });
+    q('pod').addEventListener('click', e => { e.stopPropagation(); MG.podToggle(); });
     q('quit').addEventListener('click', e => { e.stopPropagation(); ask(); });
     // the controls card
     const hp = document.createElement('div'); hp.className = 'mh mhbox mhhelp'; hp.hidden = true; hp.style.position = 'fixed'; hp.style.inset = 'auto'; hp.style.right = '12px'; hp.style.top = '56px';
-    hp.innerHTML = `<dl><dt>W A S D</dt><dd>Walk (arrows too)</dd><dt>Shift</dt><dd>Run</dd><dt>Mouse</dt><dd>Look (click to lock the pointer; drag works too)</dd><dt>Left click · E</dt><dd>Punch (throws a carried rock)</dd><dt>Right click · R</dt><dd>Arm beam (hold)</dd><dt>Q</dt><dd>Missile salvo</dd><dt>F</dt><dd>Grab the creature · rip a chunk off a building · throw it</dd><dt>Space</dt><dd>Stomp</dd><dt>V · wheel</dt><dd>Camera distance</dd><dt>Esc</dt><dd>Quit</dd></dl>`;
+    hp.innerHTML = `<dl><dt>W A S D</dt><dd>Walk (arrows too)</dd><dt>Shift</dt><dd>Run</dd><dt>Mouse</dt><dd>Look (click to lock the pointer; drag works too)</dd><dt>Left click · E</dt><dd>Punch (throws a carried rock)</dd><dt>Right click · R</dt><dd>Arm beam (hold)</dd><dt>Q</dt><dd>Missile salvo</dd><dt>F</dt><dd>Grab the creature · rip a chunk off a building · throw it</dd><dt>Space</dt><dd>Stomp</dd><dt>C</dt><dd>Cockpit view (inside the head)</dd><dt>V · wheel</dt><dd>Camera distance</dd><dt>Esc</dt><dd>Quit</dd></dl>`;
     document.body.appendChild(hp); U.help = hp;
     // quit confirm
     const a = document.createElement('div'); a.className = 'mhcard'; a.hidden = true;
@@ -46427,7 +46478,9 @@ const MU = (() => {
   // per frame (every few frames for the numbers)
   function tick(dt){
     if (!U.done || U.h.hidden) return; const q = U.q;
+    const podOn = CAM.pod && !ST.down && !ST.won; if (U.h.classList.contains('pod') !== podOn) pod(podOn); if (podOn) podTick(dt);
     ST.hurtK = Math.max(0, ST.hurtK - dt*1.6); q.vig.style.opacity = (ST.hurtK*0.9 + (ST.hp < ST.hpMax*0.25 ? 0.25 + 0.15*Math.sin(ST.t*6) : 0)).toFixed(2);
+    q.bvig.style.opacity = ST.firing ? (0.55 + 0.25*Math.sin(ST.t*40)).toFixed(2) : '0'; q.x.classList.toggle('beam', ST.firing); q.beam.classList.toggle('fire', ST.firing);
     ST.hitMark = Math.max(0, ST.hitMark - dt); q.x.classList.toggle('hit', ST.hitMark > 0); q.x.classList.toggle('on', ST.aim.k === 'kaiju' || ST.aim.lock >= 0);
     if ((ST.frame % 4) !== 0) return;
     q.shB.style.width = (100*ST.sh/ST.shMax).toFixed(1) + '%'; q.hpB.style.width = (100*ST.hp/ST.hpMax).toFixed(1) + '%'; q.sh.textContent = Math.round(ST.sh); q.hp.textContent = Math.round(ST.hp); q.hpBar.classList.toggle('low', ST.hp < ST.hpMax*0.25);
@@ -46436,6 +46489,72 @@ const MU = (() => {
     q.mslB.style.width = (100*(1 - Math.max(0, ST.mslCool)/11)).toFixed(0) + '%'; q.msl.classList.toggle('off', ST.mslCool > 0); q.rock.classList.toggle('on', !!ST.carry);
   }
   function foeName(s){ init(); U.q.fn.textContent = s; }
+  // ---- the cockpit: canopy frame, holographic display, gauntlets, cracks (built on first use)
+  const P = {built:false};
+  const FRAME = `<svg viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true"><defs>
+<linearGradient id="mhpg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1f20"/><stop offset="1" stop-color="#0a0b0c"/></linearGradient>
+<linearGradient id="mhpg2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0b0c0d"/><stop offset="1" stop-color="#232628"/></linearGradient></defs>
+<path d="M0 0H1600V58H1170L1110 96H490L430 58H0Z" fill="url(#mhpg1)"/><path d="M430 58L490 96H1110L1170 58" fill="none" stroke="rgba(141,233,255,.4)" stroke-width="2"/>
+<path d="M0 0H140L44 900H0Z" fill="url(#mhpg2)"/><path d="M1600 0H1460L1556 900H1600Z" fill="url(#mhpg2)"/>
+<path d="M140 0L44 900M1460 0L1556 900" stroke="rgba(141,233,255,.35)" stroke-width="2"/>
+<path d="M0 0L330 58M1600 0L1270 58" stroke="#e9e2cf" stroke-opacity=".5" stroke-width="3"/>
+<path d="M0 900V770L250 712L560 700L630 748H970L1040 700L1350 712L1600 770V900Z" fill="url(#mhpg1)"/>
+<path d="M0 770L250 712L560 700L630 748H970L1040 700L1350 712L1600 770" fill="none" stroke="rgba(141,233,255,.4)" stroke-width="2"/>
+<path d="M630 748H970" stroke="#ff7a1a" stroke-width="4"/>
+<g fill="#ffb03a" opacity=".85"><rect x="300" y="760" width="14" height="6"/><rect x="324" y="760" width="14" height="6"/><rect x="348" y="760" width="14" height="6" fill="#8de9ff"/><rect x="1240" y="760" width="14" height="6" fill="#8de9ff"/><rect x="1264" y="760" width="14" height="6"/><rect x="1288" y="760" width="14" height="6"/></g>
+<g fill="none" stroke="rgba(233,226,207,.18)" stroke-width="2"><path d="M180 800H520M1080 800H1420M220 840H480M1120 840H1380"/></g></svg>`;
+  const GAUNT = `<svg viewBox="0 0 300 260" aria-hidden="true"><path d="M60 260L96 130L130 92L196 86L226 112L236 160L210 260Z" fill="#26292b" stroke="rgba(141,233,255,.45)" stroke-width="2"/>
+<path d="M118 100L130 54L150 40L176 40L196 56L200 90Z" fill="#e9e2cf"/><path d="M134 58H190M132 72H196" stroke="#1a1c1d" stroke-width="3"/>
+<path d="M100 150L222 140" stroke="#ff7a1a" stroke-width="6"/><circle cx="160" cy="196" r="9" fill="#8de9ff" opacity=".8"/><path d="M90 230H220" stroke="rgba(233,226,207,.25)" stroke-width="4"/></svg>`;
+  const CRACK = `<svg viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="rgba(230,250,255,.55)" stroke-width="1.6">
+<path class="c1" d="M1190 150l-60 70 30 40-80 90m50-130l70 30 60-20m-130-10l-40-60"/><path class="c2" d="M330 640l70-50-20-60 90-70m-70 130l-80 10-40 60m120-80l60 40"/><path class="c2" d="M1300 600l-50-40 20-70m30 110l60 20"/></g></svg>`;
+  function podBuild(){
+    if (P.built) return; P.built = true;
+    const d = document.createElement('div'); d.className = 'mhpod'; d.setAttribute('aria-hidden', 'true');
+    let st = ''; for (let a = -360; a <= 360 + 360; a += 5){ const x = (a + 360)*4, m = a % 45 === 0; st += `<b class="${m ? 'mj' : ''}" style="left:${x}px"></b>`; if (m){ const n = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][((a % 360) + 360) % 360/45]; st += `<span style="left:${x}px">${n}</span>`; } }
+    let lad = ''; for (const e of [-20, -10, 0, 10, 20]) lad += `<i data-e="${e}" class="${e ? '' : 'hz'}">${e ? `<span>${e > 0 ? '+' : ''}${e}</span>` : ''}</i>`;
+    d.innerHTML = `<div class="pfr">${FRAME}</div><div class="pck">${CRACK}</div><div class="plad">${lad}</div><div class="pcomp"><div class="pst">${st}</div></div>
+<div class="ptg"><i></i><span></span></div>
+<div class="pret">${SVG('<g class="rg"><circle cx="75" cy="75" r="62" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="3 9"/><path d="M75 6v10M75 134v10M6 75h10M134 75h10" stroke="currentColor" stroke-width="2"/></g><circle cx="75" cy="75" r="34" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M75 47v14M75 89v14M47 75h14M89 75h14" stroke="currentColor" stroke-width="1.6"/><circle cx="75" cy="75" r="1.8" fill="currentColor"/><path class="hm" d="M58 58l8 8M92 58l-8 8M58 92l8-8M92 92l-8-8" stroke="#ffb03a" stroke-width="2.6"/>', '0 0 150 150')}</div>
+<div class="prng">RNG ---</div>
+<div class="pside pl"><div class="pv sh"><b data-p="sh">400</b><div class="bar"><i></i></div><span>SHLD</span></div><div class="pv hp"><b data-p="hp">1000</b><div class="bar"><i></i></div><span>HULL</span></div></div>
+<div class="pside pr"><div class="pv bm"><b data-p="bm">100</b><div class="bar"><i></i></div><span>BEAM</span></div><div class="pv"><div class="pmsl">${'<i></i>'.repeat(12)}</div><span>MSL</span><div class="prk">${IC.rock}</div></div></div>
+<div class="pg l">${GAUNT}</div><div class="pg r">${GAUNT}</div><div class="pinfo">SPD 0 KM/H · HDG 000</div>`;
+    U.h.insertBefore(d, U.q.toast); P.d = d;
+    const g = s => d.querySelector(s);
+    Object.assign(P, {st:g('.pst'), lad:[...d.querySelectorAll('.plad i')], ret:g('.pret'), rng:g('.prng'), tg:g('.ptg'), tgs:g('.ptg span'), sh:g('.pv.sh i'), shN:g('[data-p="sh"]'), hpV:g('.pv.hp'), hp:g('.pv.hp i'), hpN:g('[data-p="hp"]'),
+      bmV:g('.pv.bm'), bm:g('.pv.bm i'), bmN:g('[data-p="bm"]'), msl:[...d.querySelectorAll('.pmsl i')], rk:g('.prk'), gl:g('.pg.l'), gr:g('.pg.r'), info:g('.pinfo'), ck:g('.pck'), c2:[...d.querySelectorAll('.pck .c2')], c1:g('.pck .c1'), fl:0});
+  }
+  function pod(on){ init(); if (on) podBuild(); U.h.classList.toggle('pod', !!on); }
+  const _pv = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
+  function podTick(dt){
+    const S = ST.S; if (!S || !P.built) return;
+    const W = innerWidth, H = innerHeight, f = (H/2)/Math.tan(camera.fov*Math.PI/360), deg = ((CAM.yaw*180/Math.PI) % 360 + 360) % 360;
+    P.st.style.transform = `translateX(${(-(deg + 360)*4 + (P.st.parentNode.clientWidth/2)).toFixed(1)}px)`;
+    for (const i of P.lad){ const e = +i.dataset.e*Math.PI/180, a = e + CAM.pitch; const y = H/2 - f*Math.tan(clamp(a, -1.3, 1.3)); i.style.transform = `translateY(${y.toFixed(1)}px)`; i.style.opacity = Math.abs(a) < 0.9 ? '1' : '0'; }
+    P.ret.classList.toggle('on', ST.aim.k === 'kaiju' || ST.aim.lock >= 0); P.ret.classList.toggle('hit', ST.hitMark > 0);
+    // the bracket on the creature: the screen box of its body spheres
+    let L = []; try { L = MC.body(); } catch (e){ L = []; }
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, n = 0, cx = 0, cy = 0, cz = 0, w = 0;
+    if (_pv) for (const s of L){ _pv.set(s.x, s.z, -s.y).project(camera); if (_pv.z > 1 || _pv.z < -1) continue; const px = (_pv.x + 1)*W/2, py = (1 - _pv.y)*H/2, d = Math.hypot(s.x - camera.position.x, s.z - camera.position.y, -s.y - camera.position.z) || 1, rr = s.r*f/d;
+      x0 = Math.min(x0, px - rr); x1 = Math.max(x1, px + rr); y0 = Math.min(y0, py - rr); y1 = Math.max(y1, py + rr); n++; cx += s.x*s.r; cy += s.y*s.r; cz += s.z*s.r; w += s.r; }
+    if (n && x1 > 0 && x0 < W && y1 > 0 && y0 < H && !ST.won){ x0 = Math.max(8, x0); y0 = Math.max(24, y0); x1 = Math.min(W - 8, x1); y1 = Math.min(H - 8, y1);
+      P.tg.style.display = 'block'; P.tg.style.transform = `translate(${x0.toFixed(0)}px,${y0.toFixed(0)}px)`; P.tg.style.width = Math.max(30, x1 - x0).toFixed(0) + 'px'; P.tg.style.height = Math.max(30, y1 - y0).toFixed(0) + 'px';
+      if ((ST.frame % 4) === 0){ const dd = Math.hypot(cx/w - S.X, cy/w - S.Y, cz/w - S.Zb - 60); let fp = 1; try { const fs = KJ().status().mech; if (fs) fp = fs.hp/fs.max; } catch (e){ /* */ } P.tgs.textContent = `${U.q.fn.textContent} · ${Math.round(dd)} M · ${Math.ceil(100*fp)}%`; } }
+    else P.tg.style.display = 'none';
+    // the gauntlets thrust with the punch on their side
+    const A = ST.act, u = A && A.k === 'punch' ? A.t/A.dur : -1;
+    P.gl.classList.toggle('go', u > 0.22 && u < 0.6 && A.side === 0); P.gr.classList.toggle('go', u > 0.22 && u < 0.6 && A.side === 1);
+    if (ST.hurtK > 0.25 && !P.fl){ P.fl = 0.3; P.d.classList.remove('fl'); void P.d.offsetWidth; P.d.classList.add('fl'); } P.fl = Math.max(0, P.fl - dt);
+    if ((ST.frame % 4) !== 0) return;
+    P.rng.textContent = ST.aim.k === 'sky' ? 'RNG ---' : 'RNG ' + Math.round(ST.aim.d) + ' M';
+    P.sh.style.height = (100*ST.sh/ST.shMax).toFixed(1) + '%'; P.shN.textContent = Math.round(ST.sh);
+    P.hp.style.height = (100*ST.hp/ST.hpMax).toFixed(1) + '%'; P.hpN.textContent = Math.round(ST.hp); P.hpV.classList.toggle('low', ST.hp < ST.hpMax*0.25);
+    P.bm.style.height = (100*(1 - ST.heat)).toFixed(0) + '%'; P.bmN.textContent = Math.round(100*(1 - ST.heat)); P.bmV.classList.toggle('hot', ST.over > 0);
+    const rel = 1 - Math.max(0, ST.mslCool)/11, on = ST.mslCool > 0 ? Math.floor(rel*12) : 12; P.msl.forEach((m, i) => m.classList.toggle('on', i < on)); P.rk.classList.toggle('on', !!ST.carry);
+    const hpk = ST.hp/ST.hpMax; P.ck.style.opacity = hpk < 0.6 ? '1' : '0'; P.c1.style.opacity = hpk < 0.6 ? '1' : '0'; for (const c of P.c2) c.style.opacity = hpk < 0.3 ? '1' : '0';
+    P.info.textContent = `SPD ${Math.round(S.spd*3.6)} KM/H · HDG ${String(Math.round(deg) % 360).padStart(3, '0')} · ${ST.firing ? 'BEAM' : ST.over > 0 ? 'COOLING' : 'READY'}`;
+  }
   // ---- the result card
   const fmt = s => Math.floor(s/60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
   function result(win){
@@ -46468,23 +46587,26 @@ const MU = (() => {
       const off = () => { if (a === 'beam'){ ST.beamOn = false; b.classList.remove('on'); } }; b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off); }
   }
   function touch(on){ if (on) touchBuild(); if (T.d) T.d.hidden = !on; }
-  return {init, show, help, ask, askHide, toast, flash, tick, foeName, result, touch, IC, U};
+  return {init, show, help, ask, askHide, toast, flash, tick, foeName, result, touch, pod, IC, U, P};
 })();
 
 // ---- 60_game.js ----
 /* ================= the mode: input, the third-person camera, the frame, start / stop, results; window.SGMech =================
    Keys (a capture listener that only acts while the mode runs): W A S D / arrows walk (relative to the camera), Shift runs, E or a
    left click punches, F grabs / throws, Q fires the missiles, R or the right button holds the beam, Space stomps, V cycles the
-   camera distance, Esc asks to quit. Mouse: click the view to lock the pointer and look around (or drag), wheel zooms. Phones: the
+   camera distance, C switches to the cockpit view, Esc asks to quit. Mouse: click the view to lock the pointer and look around (or drag), wheel zooms. Phones: the
    stick, the look area and the buttons of 50_ui.js. The camera orbits a point over the mech's right shoulder (yaw / pitch / distance),
    pulled in before the ground and standing buildings; the mode sets it in the frame hook so the creature mode's calm camera shake
    (its prerender) still applies on top. The app's orbit controls, map labels and tilt-shift are put aside while the mode runs and
-   restored after. */
-const CAM = {yaw:0, pitch:0.14, dist:150, dists:[105, 150, 230, 360], di:1, P:null, T:null, fov:55};
+   restored after.
+   Cockpit view (CAM.pod): the eye is a rest-space point just ahead of the visor, carried by the head bone (so it bobs with the
+   gait and leans with the head), looking along the camera yaw / pitch; the mech turns its body to the view when no action steers
+   it (heavy turn rate), so W walks where you look and A / D step sideways. Falls and the victory orbit go back to the chase camera. */
+const CAM = {yaw:0, pitch:0.14, dist:150, dists:[105, 150, 230, 360], di:1, P:null, T:null, fov:55, pod:false, pP:null, fovPod:72, EYE:[0, 64.5, 7.4]};
 const IN = {keys:new Set(), tx:0, ty:0, drag:null, on:false, saved:null};
 const MG = (() => {
   const MOVE = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight']);
-  const KEYS = new Set([...MOVE, 'KeyE', 'KeyF', 'KeyQ', 'KeyR', 'Space', 'KeyV', 'Escape', 'Enter']);
+  const KEYS = new Set([...MOVE, 'KeyE', 'KeyF', 'KeyQ', 'KeyR', 'Space', 'KeyV', 'KeyC', 'Escape', 'Enter']);
   const mobile = () => { try { return !!window.CB_MOBILE || (window.matchMedia && matchMedia('(pointer: coarse)').matches); } catch (e){ return false; } };
   const cvs = () => { try { return renderer.domElement; } catch (e){ return null; } };
   // ---------------- input ----------------
@@ -46496,7 +46618,7 @@ const MG = (() => {
       if (ST.result){ if (c === 'Escape' || c === 'Enter') stop(); return; }
       if (MOVE.has(c)){ IN.keys.add(c); return; }
       if (e.repeat) return;
-      if (c === 'Escape') MU.ask(); else if (c === 'KeyE') MC.punch(); else if (c === 'KeyF') MC.grab(); else if (c === 'KeyQ') act('msl'); else if (c === 'Space') MC.stomp(); else if (c === 'KeyR') ST.beamOn = true; else if (c === 'KeyV') camCycle();
+      if (c === 'Escape') MU.ask(); else if (c === 'KeyE') MC.punch(); else if (c === 'KeyF') MC.grab(); else if (c === 'KeyQ') act('msl'); else if (c === 'Space') MC.stomp(); else if (c === 'KeyR') ST.beamOn = true; else if (c === 'KeyV') camCycle(); else if (c === 'KeyC') podToggle();
     }, true);
     addEventListener('keyup', e => { if (!ST.on) return; const c = e.code; if (!KEYS.has(c)) return; IN.keys.delete(c); if (c === 'KeyR') ST.beamOn = false; e.stopImmediatePropagation(); }, true);
     addEventListener('blur', () => { IN.keys.clear(); if (ST.on) ST.beamOn = false; });
@@ -46522,14 +46644,16 @@ const MG = (() => {
       if (click && !ST.result && !ST.paused){ MC.punch(); if (!mobile()) try { const c = cvs(), r = c && c.requestPointerLock && c.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (er){ /* no pointer lock */ } } }
   };
   const CM = e => { if (ST.on && onCanvas(e)) e.preventDefault(); };
-  const WH = e => { if (!ST.on || !onCanvas(e)) return; e.preventDefault(); e.stopImmediatePropagation(); CAM.dist = clamp(CAM.dist*Math.exp(e.deltaY*0.0012), 80, 520); };
+  const WH = e => { if (!ST.on || !onCanvas(e)) return; e.preventDefault(); e.stopImmediatePropagation(); if (CAM.pod) return; CAM.dist = clamp(CAM.dist*Math.exp(e.deltaY*0.0012), 80, 520); };
   function listen(on){
     if (IN.on === on) return; IN.on = on; const f = on ? 'addEventListener' : 'removeEventListener';
     window[f]('pointerdown', PD, true); window[f]('pointermove', PM, true); window[f]('pointerup', PU, true); window[f]('contextmenu', CM, true); window[f]('wheel', WH, {capture:true, passive:false});
   }
-  function look(dx, dy){ CAM.yaw = wrapA(CAM.yaw + dx*0.0027); CAM.pitch = clamp(CAM.pitch + dy*0.0021, -0.28, 1.15); }
+  function look(dx, dy){ CAM.yaw = wrapA(CAM.yaw + dx*0.0027); CAM.pitch = CAM.pod ? clamp(CAM.pitch + dy*0.0019, -0.5, 0.7) : clamp(CAM.pitch + dy*0.0021, -0.28, 1.15); }
   function touchMove(x, y){ IN.tx = x; IN.ty = y; }
-  function camCycle(){ CAM.di = (CAM.di + 1) % CAM.dists.length; CAM.dist = CAM.dists[CAM.di]; }
+  function camCycle(){ if (CAM.pod){ podToggle(false); return; } CAM.di = (CAM.di + 1) % CAM.dists.length; CAM.dist = CAM.dists[CAM.di]; }
+  function podToggle(on){ const was = CAM.pod; CAM.pod = on === undefined ? !CAM.pod : !!on; if (was === CAM.pod) return CAM.pod; CAM.pP = null; CAM.P = null;
+    CAM.pitch = CAM.pod ? clamp(CAM.pitch - 0.1, -0.5, 0.7) : clamp(CAM.pitch + 0.1, -0.28, 1.15); MU.pod(CAM.pod); if (ST.on) MU.toast(CAM.pod ? 'Cockpit view' : 'Chase view', 1.2); return CAM.pod; }
   function act(a, on){
     if (!ST.on) return false;
     if (a === 'punch') return MC.punch(); if (a === 'grab' || a === 'throw') return MC.grab(); if (a === 'stomp') return MC.stomp();
@@ -46555,8 +46679,18 @@ const MG = (() => {
     try { if (s.ui === false) setUiHidden(false); if (s.lbl === false) setLabelsOff(false); } catch (e){ /* */ }
   }
   // ---------------- the camera ----------------
+  // the cockpit eye: carried by the head bone (+ the drop's height), lightly smoothed
+  function podStep(dt){
+    const S = ST.S, E = MC.W(MK.BI.head, CAM.EYE); E[2] += ST.dropZ || 0;
+    if (!CAM.pP || !dt) CAM.pP = E.slice(); else { const a = Math.min(1, dt*22); for (let i = 0; i < 3; i++) CAM.pP[i] += (E[i] - CAM.pP[i])*a; }
+    const P = CAM.pP, y = CAM.yaw, p = CAM.pitch, f = [Math.sin(y)*Math.cos(p), Math.cos(y)*Math.cos(p), -Math.sin(p)];
+    camera.position.set(P[0], P[2], -P[1]); camera.up.set(0, 1, 0); camera.lookAt(P[0] + f[0]*100, P[2] + f[2]*100, -(P[1] + f[1]*100));
+    camera.fov = CAM.fovPod; camera.near = 0.6; camera.far = HALF*4.5; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    controls.target.set(S.X, S.Zb + 18, -S.Y); CAM.P = null;
+  }
   function camStep(dt){
     const S = ST.S; if (!S) return;
+    if (CAM.pod && !ST.down && !ST.won){ podStep(dt); return; }
     let yaw = CAM.yaw, pitch = CAM.pitch, dist = CAM.dist, sh = clamp(1 - (dist - 150)/250, 0, 1)*13, fz = 54;
     if (ST.drop){ const u = clamp(ST.drop.t/ST.drop.dur, 0, 1); dist = lerp(330, CAM.dist, sstep(0.55, 1, u)); pitch = lerp(-0.12, CAM.pitch, sstep(0.6, 1, u)); fz = lerp(40, 54, u) + (ST.dropZ || 0)*0.6; sh = 0; }
     if (ST.down || ST.won){ CAM.yaw = wrapA(CAM.yaw + dt*0.12); dist = Math.max(dist, 220); sh = 0; pitch = Math.max(pitch, 0.25); }
@@ -46610,7 +46744,8 @@ const MG = (() => {
     let vx = 0, vy = 0; if (ml > 0.05){ const dx = (Math.sin(yaw)*fw + Math.cos(yaw)*rt)/ml, dy = (Math.cos(yaw)*fw - Math.sin(yaw)*rt)/ml; vx = dx*mg*vmax; vy = dy*mg*vmax; }
     if (fr.vK > 1 && ml < 0.05 && ST.act && ST.act.k === 'punch'){ vx = Math.sin(S.hdg)*6; vy = Math.cos(S.hdg)*6; }     // (the step into a punch)
     if (fr.lunge){ vx += fr.lunge[0]; vy += fr.lunge[1]; }     // (closing in on a part that is out of reach)
-    ML.loco(S, {vx, vy, hdg:fr.face, turn:run ? 0.55 : fr.face !== null && fr.face !== undefined ? 1.25 : 0.9}, mdt);
+    const steer = fr.face !== null && fr.face !== undefined, podH = CAM.pod && !steer && !ST.drop && !ST.down && !ST.won;     // (the cockpit: the body turns to the view)
+    ML.loco(S, {vx, vy, hdg:podH ? CAM.yaw : fr.face, turn:run ? 0.55 : steer ? 1.25 : podH ? 1.05 : 0.9}, mdt);
     S.X = clamp(S.X, -HALF + 400, HALF - 400); S.Y = clamp(S.Y, -HALF + 400, HALF - 400);
     if (!ST.drop) MC.contacts(dt);
     ML.pose(S);
@@ -46671,7 +46806,7 @@ const MG = (() => {
     let x = isFinite(o.x) ? +o.x : controls.target.x, y = isFinite(o.y) ? +o.y : -controls.target.z;
     if (!isFinite(o.x)){ try { const r = KG_().roadSnap(x, y, 500); if (r){ x = r.x; y = r.y; } } catch (e){ /* */ } }
     [x, y] = landNear(x, y);
-    saveApp(); MK.attach(); MF.ensure(); MU.init();
+    saveApp(); MK.attach(); MF.ensure(); MU.init(); MU.pod(CAM.pod);
     controls.target.set(x, gnd(x, y), -y);
     let ok = false; try { ok = K.start({mech:{hp:DIFF_HP[diff]}, goal:'mech', difficulty:diff, species, spawn:o.spawn || 'auto', seed:o.seed}); } catch (e){ console.error('[mech] start', e); }
     if (!ok){ restoreApp(); MK.detach(); return false; }
@@ -46682,7 +46817,7 @@ const MG = (() => {
     ST.stats = {dealt:0, hits:0, taken:0, bld:0, t0:ST.t};
     ST.drop = {t:0, dur:3.4}; ST.dropZ = 430;
     if (ST.unsub) try { ST.unsub(); } catch (e){ /* */ } ST.unsub = K.onEvent(MC.onKj);
-    CAM.yaw = hdg; CAM.pitch = 0.14; CAM.P = null; CAM.di = 1; CAM.dist = CAM.dists[1];
+    CAM.yaw = hdg; CAM.pitch = CAM.pod ? 0.04 : 0.14; CAM.P = null; CAM.pP = null; CAM.di = 1; CAM.dist = CAM.dists[1];
     IN.keys.clear(); IN.tx = IN.ty = 0; listen(true);
     MU.show(true); MU.foeName(foeEn().toUpperCase()); MU.touch(mobile());
     if (!mobile()){ MU.help(true); setTimeout(() => { if (ST.on) MU.help(false); }, 9000); }
@@ -46719,23 +46854,24 @@ const MG = (() => {
     };
     setTimeout(tick, 1500);
   }
-  return {frame, play, stop, retry, act, look, touchMove, camCycle, defeated, fallen, mechDown, foeEn, autoStart, camStep, listen};
+  return {frame, play, stop, retry, act, look, touchMove, camCycle, podToggle, defeated, fallen, mechDown, foeEn, autoStart, camStep, listen};
 })();
 // ---------------- the contract ----------------
 const SGMech = {
   play:o => MG.play(o), stop:() => MG.stop(), get on(){ return ST.on; },
   status(){ const S = ST.S; let foe = null; try { foe = KJ().status().mech; } catch (e){ foe = null; }
     return {on:ST.on, phase:!ST.on ? 'off' : ST.result ? 'result' : ST.drop ? 'drop' : ST.down ? 'down' : ST.won ? 'won' : 'fight', result:ST.result, hp:Math.round(ST.hp), shield:Math.round(ST.sh), foe, species:ST.sp, difficulty:ST.diff,
-      pos:S ? {x:Math.round(S.X), y:Math.round(S.Y), z:+S.Zb.toFixed(1), hdg:+S.hdg.toFixed(3), spd:+S.spd.toFixed(1)} : null, act:ST.act ? ST.act.k + (ST.act.ph ? ':' + ST.act.ph : '') : null,
+      cam:CAM.pod ? 'cockpit' : 'chase', pos:S ? {x:Math.round(S.X), y:Math.round(S.Y), z:+S.Zb.toFixed(1), hdg:+S.hdg.toFixed(3), spd:+S.spd.toFixed(1)} : null, act:ST.act ? ST.act.k + (ST.act.ph ? ':' + ST.act.ph : '') : null,
       beam:{firing:ST.firing, heat:+ST.heat.toFixed(2), over:ST.over > 0}, missiles:{cool:+Math.max(0, ST.mslCool).toFixed(1), flying:ST.msl.length}, carry:!!ST.carry, aim:{k:ST.aim.k, d:Math.round(ST.aim.d)},
       stats:Object.assign({}, ST.stats, {dealt:Math.round(ST.stats.dealt), taken:Math.round(ST.stats.taken)})}; },
-  // tests / automation: virtual input {fw, rt (-1..1), run, yaw, pitch, beam, dist}
+  // tests / automation: virtual input {fw, rt (-1..1), run, yaw, pitch, beam, dist, pod}
   input(o){ o = o || {}; if (o.fw !== undefined || o.rt !== undefined){ IN.ty = +o.fw || 0; IN.tx = +o.rt || 0; } if (o.run !== undefined){ if (o.run) IN.keys.add('ShiftLeft'); else IN.keys.delete('ShiftLeft'); }
-    if (isFinite(o.yaw)) CAM.yaw = +o.yaw; if (isFinite(o.pitch)) CAM.pitch = +o.pitch; if (isFinite(o.dist)) CAM.dist = +o.dist; if (o.beam !== undefined) ST.beamOn = !!o.beam; return true; },
+    if (isFinite(o.yaw)) CAM.yaw = +o.yaw; if (isFinite(o.pitch)) CAM.pitch = +o.pitch; if (isFinite(o.dist)) CAM.dist = +o.dist; if (o.beam !== undefined) ST.beamOn = !!o.beam; if (o.pod !== undefined) MG.podToggle(!!o.pod); return true; },
+  pod:on => MG.podToggle(on),
   act:(a, on) => MG.act(a, on),
   // tests: put the mech at (x, y) facing hdg (feet replanted); point the camera so the crosshair looks at (x, y, z)
   place(x, y, hdg){ const S = ST.S; if (!S || !isFinite(x) || !isFinite(y)) return false; S.X = +x; S.Y = +y; if (isFinite(hdg)) S.hdg = S.hdgWant = +hdg; S.vx = S.vy = 0; S.Zb = gnd(S.X, S.Y); for (const F of S.feet) ML.placeFoot(S, F); CAM.P = null; return true; },
-  face(x, y, z){ const S = ST.S; if (!S) return false; CAM.yaw = Math.atan2(x - S.X, y - S.Y); const dh = Math.hypot(x - S.X, y - S.Y); CAM.pitch = clamp(-Math.atan2((+z || 0) - (S.Zb + 54), dh + CAM.dist), -0.28, 1.15); CAM.P = null; return true; },
+  face(x, y, z){ const S = ST.S; if (!S) return false; CAM.yaw = Math.atan2(x - S.X, y - S.Y); const dh = Math.hypot(x - S.X, y - S.Y); CAM.pitch = CAM.pod ? clamp(-Math.atan2((+z || 0) - (S.Zb + 64.5), dh), -0.5, 0.7) : clamp(-Math.atan2((+z || 0) - (S.Zb + 54), dh + CAM.dist), -0.28, 1.15); CAM.P = null; CAM.pP = null; return true; },
   // advance the creature and the mech in fixed steps (tests): {steps, msPerStep, status}
   sim(sec, dt){ dt = dt || 1/30; const n = Math.round(sec/dt), t0 = performance.now(), KG = KG_();
     for (let i = 0; i < n; i++){ try { if (KG) KG.frame(KG.G.t + dt, dt); } catch (e){ console.error('[mech] sim kaiju', e); } MG.frame(0, dt); }
@@ -53038,6 +53174,1895 @@ place('hksikhtemple', ...TGT.hksikhtemple);
 
 }
 
+// ===== hk/hk50c: Causeway Bay, Tai Hang, Happy Valley, North Point and Fortress Hill landmarks on their real footprints (City Brush lm50, Hong Kong 1:1).
+// Built from R/lm50/ref_hk50c.json (OSM footprints) + LandsD Building dataset rings and levels (tower / podium pieces, base / top mPD); generated by SC/lm50/hk50c/gen.py.
+// Block-scoped: only LANDMARKS and SG_PLACES are touched. No text, logos or brand colours. Never Math.random (LMCTX.rng()).
+{
+const D = {"hkstatetheatre":{"o":[[11.5,-13.4],[13.1,-13.8],[16.1,-3.7],[17.5,-4.0],[19.5,0.1],[20.8,5.7],[20.7,7.0],[20.0,8.3],[18.9,9.7],[-2.0,15.8],[-4.4,16.1],[-6.4,15.9],[-8.3,14.9],[-23.4,2.3],[-17.8,-5.1],[-18.5,-9.3],[-9.5,-12.0],[-9.2,-11.3],[-5.2,-12.6],[-4.9,-11.9],[-1.7,-13.0],[-1.5,-12.3],[1.0,-13.4],[-0.3,-15.9],[5.6,-19.2],[6.2,-17.1],[9.1,-18.6]],"aud":[[11.9,5.5],[-8.1,11.3],[-13.6,-10.7],[-9.5,-12.0],[-9.2,-11.3],[-5.2,-12.6],[-4.9,-11.9],[-1.7,-13.0],[-1.5,-12.3],[1.7,-13.7],[1.9,-13.1],[6.1,-14.7]]},"hksunbeam":{"tw":[[-38.9,-15.3],[-29.7,26.8],[28.3,13.8],[19.7,-24.8],[-35.8,-12.5],[-36.6,-15.7]],"o":[[20.2,-23.1],[28.3,12.4],[-20.2,23.1],[-28.2,-12.5]],"ot":[[11.7,3.6],[26.3,0.5],[28.9,12.1],[20.7,13.8],[21.1,15.7],[14.9,17.0],[13.9,12.7],[11.2,13.3],[12.2,17.7],[6.2,19.1],[5.2,14.7],[2.7,15.2],[3.7,19.7],[-2.4,21.0],[-3.3,16.7],[-6.0,17.3],[-5.0,21.7],[-11.8,23.2],[-12.8,18.9],[-14.8,19.3],[-13.8,23.7],[-19.5,24.9],[-22.6,11.3],[-8.0,8.1],[-7.0,12.8],[-4.3,12.2],[-5.3,7.5],[9.1,4.3],[10.1,8.9],[12.8,8.3]]},"hklinfa":{"h":[[-5.2,4.2],[-5.6,4.7],[-0.6,8.7],[8.6,-1.6],[8.0,-2.1],[3.9,-6.0],[2.5,-4.4],[-0.1,-6.5],[-3.7,-6.2],[-4.7,-5.2],[-5.7,-5.8],[-6.2,-5.4],[-6.4,-5.1],[-6.4,-4.5],[-6.2,-4.2],[-5.9,-4.0],[-6.5,-3.3],[-6.5,0.4],[-3.8,2.8]],"o":[[-3.7,-6.3],[-0.1,-6.6],[1.9,-4.9],[2.5,-4.3],[3.9,-5.8],[8.7,-1.6],[-0.6,8.9],[-5.4,4.7],[-3.8,2.8],[-6.4,0.4],[-6.5,-3.3],[-5.8,-4.0],[-6.3,-4.4],[-6.4,-4.9],[-6.3,-5.3],[-6.0,-5.6],[-5.6,-5.7],[-5.2,-5.6],[-4.7,-5.2]]},"hkhawpar":{"h":[[13.4,2.8],[21.9,4.2],[23.1,-2.3],[14.8,-3.5],[12.1,-7.5],[12.8,-8.1],[9.8,-12.4],[8.7,-11.6],[6.3,-10.1],[3.7,-14.0],[3.0,-16.4],[0.5,-16.9],[-1.1,-14.9],[-0.5,-13.2],[-4.4,-10.4],[-3.7,-9.4],[-12.6,-3.0],[-13.9,-3.7],[-16.0,-2.2],[-15.9,-0.8],[-16.8,-0.0],[-16.1,1.0],[-18.6,2.9],[-8.7,17.1],[-6.1,15.2],[-4.1,15.4],[-1.2,13.3],[-1.3,12.7],[-1.2,12.4],[-0.9,12.0],[-0.7,11.6],[-2.0,9.9],[11.6,-0.0]],"o":[[-18.4,3.1],[-15.8,1.3],[-16.6,-0.1],[-15.9,-0.8],[-15.9,-2.4],[-14.0,-3.6],[-12.4,-3.2],[-3.5,-9.4],[-4.2,-10.4],[-0.6,-13.0],[-0.9,-14.9],[0.4,-16.9],[3.3,-16.4],[3.7,-14.1],[3.5,-13.7],[6.4,-9.9],[9.9,-12.0],[12.8,-8.0],[12.1,-7.6],[15.0,-3.3],[23.1,-2.4],[21.9,4.0],[13.5,3.1],[11.5,0.2],[-2.1,9.4],[-0.5,11.7],[-0.7,13.4],[-3.6,15.2],[-5.2,15.0],[-8.2,16.9]]},"hkleegarden2":{"tw":[[36.8,11.4],[46.5,-3.3],[45.3,-4.2],[46.3,-5.6],[36.9,-11.8],[36.0,-10.4],[34.7,-11.1],[24.8,3.8],[-14.6,-22.9],[-25.0,-7.1],[50.9,43.5],[57.2,34.0],[54.2,32.0],[58.3,25.9]],"pod":[[-83.3,-45.6],[36.2,33.8],[52.6,74.5],[58.5,73.6],[59.6,31.3],[59.2,31.2],[56.1,29.1],[58.3,25.9],[36.8,11.4],[46.5,-3.3],[45.3,-4.2],[46.3,-5.6],[36.9,-11.8],[36.0,-10.4],[34.7,-11.1],[24.8,3.8],[-72.5,-61.2],[-74.4,-58.5],[-74.8,-57.8],[-75.1,-57.5],[-75.7,-56.7]]},"hkleegarden3":{"tw":[[-26.9,-23.1],[-7.1,25.6],[-5.8,25.0],[-1.9,34.7],[25.2,23.7],[19.1,8.4],[20.8,7.9],[7.9,-24.3],[6.2,-23.6],[4.7,-26.8],[1.9,-25.7],[0.8,-28.2],[-2.4,-27.0],[-3.6,-30.2],[-6.3,-29.1],[-7.1,-31.2]],"pod":[[-25.1,-23.9],[-26.9,-23.1],[-7.1,25.6],[-5.8,25.0],[-1.9,34.7],[25.2,23.7],[19.1,8.4],[20.8,7.9],[7.9,-24.3],[6.2,-23.6],[-1.2,-41.2],[-27.8,-30.7]]},"hkleetheatre":{"tw":[[11.6,20.0],[11.9,20.2],[13.0,20.2],[13.3,20.0],[13.7,20.0],[14.3,19.8],[14.6,19.6],[14.9,19.5],[15.2,19.3],[15.5,19.2],[15.7,18.9],[16.0,18.7],[16.3,18.4],[16.5,18.0],[17.1,17.1],[17.1,16.8],[17.4,15.9],[17.4,14.5],[17.3,14.2],[17.3,13.8],[17.2,13.5],[22.3,11.5],[6.8,-27.6],[-15.2,-18.7],[-4.1,8.3],[-4.5,8.3],[-4.8,8.4],[-5.6,8.4],[-6.2,8.6],[-6.6,8.6],[-6.9,8.7],[-7.2,8.9],[-7.8,9.1],[-8.2,9.3],[-8.6,9.4],[-9.6,10.1],[-10.0,10.3],[-10.4,10.6],[-10.6,10.9],[-11.2,11.5],[-11.5,11.7],[-11.7,12.1],[-12.1,12.4],[-12.3,12.7],[-12.7,13.5],[-13.0,14.0],[-14.3,18.4],[10.2,25.5]],"pod":[[-15.2,-18.7],[-18.9,-27.8],[-19.7,-27.4],[-17.8,-22.8],[-26.7,-17.8],[-31.7,-3.9],[-9.7,2.3],[-14.3,18.4],[21.5,28.7],[22.1,27.9],[26.0,23.4],[26.6,22.6],[6.8,-27.6]]},"hkhanglung":{"tw":[[20.4,9.5],[6.2,-32.3],[-24.6,-22.0],[-6.2,33.1],[21.9,23.8],[18.9,14.8],[20.2,14.4],[18.6,10.2]]},"hkparklane":{"tw":[[-41.9,-29.1],[-16.1,47.2],[28.9,31.8],[2.7,-44.7]]},"hkeastpoint":{"pod":[[40.7,-19.8],[-48.9,-16.1],[-48.3,-0.1],[-45.6,-0.2],[-44.7,19.7],[50.3,15.8],[52.0,13.3]],"tn":[[-33.2,19.3],[0.9,17.8],[-2.5,14.7],[-2.7,4.2],[-6.8,4.4],[-7.5,-10.0],[-35.6,-8.9],[-34.6,17.6]],"to":[[40.4,16.3],[43.4,13.0],[42.0,-5.6],[41.2,-6.4],[41.0,-13.8],[38.7,-15.9],[18.9,-15.2],[16.7,-13.2],[16.9,-7.4],[0.1,-6.8],[-2.9,-3.3],[-2.5,14.7],[0.9,17.8]]},"hkcentrallib":{"tw":[[15.7,-37.2],[14.0,-36.1],[7.0,-30.9],[6.2,-32.0],[-29.6,-6.0],[-28.7,-5.0],[-37.4,1.3],[-31.9,8.9],[-35.5,11.5],[-35.7,12.7],[-34.5,14.3],[-36.2,15.5],[-35.7,16.2],[-36.3,17.4],[-34.0,20.7],[-32.6,20.6],[-24.3,31.9],[-22.7,30.7],[-21.5,32.2],[-20.0,32.4],[-16.6,30.0],[-11.1,37.5],[-2.5,31.2],[-1.6,32.3],[34.1,6.4],[33.3,5.3],[41.9,-1.0],[36.5,-8.5],[38.2,-9.9],[39.9,-11.0],[40.1,-12.6],[38.9,-14.1],[40.6,-15.3],[28.7,-31.7],[27.1,-30.5],[26.0,-32.0],[24.7,-32.2],[21.2,-29.7]],"pod":[[0.8,-66.0],[-1.9,-64.0],[-2.1,-64.3],[-6.5,-61.1],[4.0,-46.7],[-15.0,-32.9],[-15.7,-33.7],[-24.4,-27.4],[-23.8,-26.5],[-40.2,-14.6],[-42.8,-18.4],[-43.1,-18.7],[-43.5,-19.0],[-43.7,-19.3],[-44.0,-19.5],[-45.1,-19.9],[-46.6,-19.9],[-46.9,-19.8],[-47.2,-19.8],[-47.7,-19.6],[-48.0,-19.4],[-49.2,-18.2],[-49.3,-17.8],[-49.5,-17.3],[-49.7,-16.9],[-49.8,-16.5],[-49.8,-15.6],[-49.7,-15.1],[-49.5,-14.7],[-49.3,-14.4],[-49.1,-14.0],[-48.9,-13.7],[-48.5,-13.3],[-48.1,-13.0],[-47.8,-12.7],[-47.0,-12.4],[-46.4,-12.3],[-45.5,-12.3],[-45.2,-12.4],[-44.9,-12.4],[-39.9,-5.5],[-39.6,-5.0],[-39.4,-4.4],[-39.1,-3.9],[-39.1,-3.5],[-39.0,-3.0],[-39.2,-1.8],[-39.2,-1.4],[-39.5,-0.9],[-39.8,-0.3],[-40.1,0.1],[-40.4,0.6],[-40.7,0.9],[-43.0,2.5],[-34.5,14.3],[-36.2,15.5],[-35.7,16.2],[-36.3,17.4],[-34.0,20.7],[-32.6,20.6],[-24.3,31.9],[-22.7,30.7],[-21.5,32.2],[-20.0,32.4],[-16.6,30.0],[-11.1,37.5],[-10.5,37.1],[-6.3,43.0],[-6.9,43.4],[-7.6,42.5],[-8.1,41.7],[-8.8,41.0],[-9.3,40.2],[-10.3,38.8],[-13.5,41.0],[-11.8,43.3],[-11.3,44.1],[-10.7,44.8],[-8.9,47.4],[-5.0,44.5],[-4.3,45.6],[47.5,8.0],[41.4,-0.6],[41.9,-1.0],[39.9,-3.8],[42.8,-6.0],[41.8,-7.2],[39.4,-10.6],[39.9,-11.0],[40.1,-12.6],[38.9,-14.1],[40.6,-15.3],[28.7,-31.7],[27.1,-30.6],[26.0,-32.0],[24.7,-32.2],[24.0,-31.7],[21.7,-34.9],[22.9,-35.7],[4.7,-60.6],[3.6,-59.8],[2.4,-61.6],[3.5,-62.5],[3.8,-62.7],[4.2,-63.3],[4.3,-63.6],[4.4,-64.0],[4.4,-64.4],[4.0,-65.6],[3.7,-65.8],[3.5,-66.1],[2.6,-66.4],[1.9,-66.4],[1.5,-66.3],[1.2,-66.2]],"o":[[-12.7,52.1],[-54.1,-3.7],[6.2,-47.9],[9.8,-43.1],[17.2,-48.5],[53.7,3.5]]},"hkqueenscollege":{"m":[[4.0,-75.7],[-30.7,-50.7],[-32.4,-53.0],[-35.8,-50.6],[-35.6,-50.3],[-49.8,-40.0],[-50.2,-40.4],[-53.4,-38.1],[-52.9,-37.5],[-59.5,-32.7],[-44.6,-11.7],[-17.1,-31.7],[13.5,10.9],[-11.5,29.1],[-5.7,37.3],[19.4,19.3],[35.5,41.3],[42.1,36.3],[26.2,14.2],[28.1,12.7],[-16.0,-48.6],[1.0,-60.9],[17.5,-37.9],[24.8,-43.2],[22.8,-46.1],[24.6,-47.4]],"oh":[[34.4,70.5],[18.5,79.2],[-11.7,31.6],[-20.9,37.3],[7.8,82.5],[6.7,83.2],[10.7,89.9],[14.1,88.1],[17.6,94.3],[36.6,84.0],[37.2,84.9],[55.3,74.7],[48.7,62.9]],"sc":[[-30.4,20.7],[-32.3,22.0],[-24.0,35.5],[-16.7,31.0],[-24.0,19.6],[-29.2,22.8]],"q2":[[41.8,39.1],[36.7,42.9],[45.4,54.8],[50.5,51.3]]},"hkstpaulhosp":{"tw":[[13.8,-2.2],[-4.7,-19.9],[-22.1,-1.6],[-3.7,16.1]]},"hkwindsorhouse":{"tw":[[-29.4,-21.7],[-10.1,35.1],[47.4,16.1],[44.6,8.1],[-21.6,-24.4]],"pod":[[-47.2,-15.7],[-27.9,41.1],[47.4,16.1],[30.7,-33.1],[19.8,-38.4]]},"hkcitycorp":{"tw":[[-23.0,-0.0],[-6.9,22.0],[-3.2,19.6],[-0.7,22.8],[21.9,6.1],[19.5,2.8],[23.1,0.1],[6.9,-21.8],[3.3,-19.3],[0.7,-22.8],[-21.9,-6.1],[-19.4,-2.5]],"pod":[[-8.2,20.2],[-6.9,22.0],[-3.2,19.6],[-0.7,22.8],[21.9,6.1],[19.5,2.8],[21.8,1.0],[24.5,4.2],[36.4,-4.4],[36.4,-6.3],[3.5,-38.1],[-40.4,-5.3],[-38.6,0.2],[-9.1,20.8]]},"hklesommet":{"pod":[[-28.8,-54.7],[-29.1,-54.5],[-55.3,-31.0],[-7.5,22.4],[-11.5,26.1],[9.4,48.6],[12.8,50.4],[42.4,25.5],[39.2,21.9],[39.7,20.7],[39.8,19.5],[39.5,18.3],[38.9,17.2],[38.1,16.3],[37.1,15.5],[36.0,15.2],[34.7,15.1],[33.5,15.3],[25.5,5.8],[24.7,1.1],[21.0,1.7],[19.8,1.2],[18.1,0.8],[16.6,0.8],[15.3,0.9],[14.6,1.0],[13.0,1.6],[11.4,2.4],[9.9,3.7],[-4.7,-14.2],[-1.3,-18.0],[-0.6,-19.8],[-0.2,-21.8],[-0.2,-23.8],[-0.6,-25.7],[-1.2,-27.6],[-0.7,-29.2],[-2.9,-30.0],[-4.4,-31.8],[-5.3,-31.0],[-26.9,-56.5]],"b1":[[-11.0,-29.5],[-10.6,-30.6],[-14.5,-32.1],[-18.3,-21.4],[-20.9,-19.4],[-32.1,-17.4],[-31.3,-13.2],[-30.3,-13.3],[-29.4,-8.4],[-31.9,-8.0],[-31.1,-3.2],[-19.9,-5.2],[-20.2,-6.6],[-18.0,-7.0],[-10.9,1.4],[-7.6,-1.2],[-9.6,-3.5],[-8.9,-4.2],[-10.3,-5.9],[-9.9,-6.2],[-12.4,-9.1],[-13.6,-8.0],[-14.6,-9.1],[-10.6,-12.4],[-10.3,-12.7],[-9.5,-13.4],[-8.4,-12.4],[-9.7,-11.3],[-8.9,-10.2],[-7.3,-8.3],[-6.9,-8.6],[-5.6,-7.0],[-4.7,-7.6],[-2.9,-5.3],[0.3,-8.0],[-5.5,-15.2],[-6.7,-16.5],[-6.1,-18.6],[-4.7,-18.2],[-0.7,-29.2],[-5.2,-30.8],[-6.3,-27.6]],"b2":[[0.9,-0.7],[2.9,1.7],[2.1,2.3],[3.5,4.0],[3.1,4.3],[5.5,7.2],[6.9,6.1],[7.8,7.2],[2.7,11.5],[1.8,10.4],[3.1,9.3],[0.7,6.3],[0.3,6.6],[-1.1,5.0],[-1.9,5.6],[-3.8,3.3],[-7.0,6.1],[0.5,15.1],[-0.1,16.7],[-2.1,16.1],[-6.0,27.0],[-1.4,28.7],[-0.4,25.8],[1.0,26.4],[3.9,18.2],[6.2,18.9],[3.2,27.1],[4.6,27.7],[3.6,30.5],[8.1,32.1],[12.2,21.0],[10.2,20.4],[10.3,20.0],[11.0,17.9],[9.0,15.5],[10.8,13.8],[12.9,16.4],[14.6,16.1],[14.9,15.9],[15.3,15.9],[15.8,17.9],[27.4,15.9],[26.6,11.2],[23.6,11.7],[23.3,10.2],[14.6,11.7],[14.2,9.3],[22.9,7.8],[22.7,6.3],[25.5,5.8],[24.7,1.1],[13.1,3.1],[13.5,5.1],[11.4,5.4],[4.1,-3.4]]},"hkislandlodge":{"tw":[[-6.4,-10.6],[-6.8,-10.0],[-7.4,-10.4],[-6.5,-11.8],[-7.5,-12.5],[-6.0,-14.9],[-9.9,-17.4],[-20.6,-0.4],[-17.3,1.7],[-16.9,1.1],[-15.2,2.1],[-11.2,-4.3],[-10.5,-3.9],[-11.0,-3.1],[-8.6,-1.6],[-6.6,7.4],[-8.3,7.8],[-7.7,10.2],[-6.8,10.0],[-6.6,10.7],[-7.5,11.0],[-9.1,11.3],[-8.8,12.7],[-11.2,13.2],[-10.3,17.7],[8.9,13.5],[7.7,8.9],[5.5,9.4],[5.2,8.2],[0.8,9.2],[0.6,8.4],[1.3,8.3],[0.9,6.1],[2.4,5.8],[1.4,1.1],[-0.8,1.6],[-2.1,-4.4],[0.3,-4.9],[-0.1,-7.4],[0.9,-7.6],[0.6,-9.0],[8.9,-10.7],[7.4,-16.9],[-4.2,-14.4],[-3.2,-9.6],[-4.2,-9.4],[-4.6,-9.5],[-4.5,-10.3]],"pod":[[-23.8,-10.3],[-16.1,24.0],[24.0,15.2],[19.5,-5.1],[21.0,-5.4],[16.9,-23.8],[-14.9,-16.8],[-14.0,-12.5]]},"hkcitygarden":{"tw":[[25.5,-15.1],[26.3,-15.8],[11.9,-27.8],[-24.0,15.3],[-19.3,19.4],[-17.4,20.8],[-16.6,21.5],[-16.3,21.7],[-17.2,23.1],[-17.3,23.4],[-17.3,24.0],[-17.1,24.6],[-16.2,25.2],[-15.2,25.2],[-14.6,24.8],[-13.0,22.8],[-12.3,23.4],[-11.7,23.8],[-8.9,26.2]],"pod":[[-8.9,26.2],[-11.7,23.8],[-16.5,29.6],[-10.8,34.2],[-9.1,32.1],[-7.0,33.9],[-5.2,31.8],[-3.1,33.6],[6.9,21.6],[6.0,20.8],[6.7,20.0],[7.6,20.8],[31.4,-7.8],[27.8,-10.7],[28.9,-12.2],[25.5,-15.1]],"b1":[[96.6,-107.3],[100.6,-110.6],[98.8,-112.9],[97.9,-112.2],[96.3,-114.2],[91.3,-110.1],[91.7,-109.6],[89.7,-108.1],[83.9,-115.5],[81.6,-113.6],[81.1,-114.3],[78.2,-112.0],[81.1,-108.2],[79.4,-107.0],[76.4,-110.6],[73.4,-108.3],[74.0,-107.7],[71.8,-106.0],[77.8,-98.4],[75.9,-97.0],[75.5,-97.7],[70.2,-93.5],[71.8,-91.4],[71.0,-90.7],[72.8,-88.5],[76.7,-91.6],[77.6,-90.5],[73.8,-87.4],[76.0,-84.6],[76.7,-85.2],[78.2,-83.4],[83.4,-87.6],[83.0,-88.1],[84.9,-89.6],[90.9,-82.1],[93.0,-83.8],[93.9,-82.8],[96.8,-85.2],[93.7,-89.1],[95.3,-90.4],[98.5,-86.5],[101.5,-88.8],[100.6,-89.9],[102.8,-91.6],[96.9,-99.0],[98.9,-100.5],[99.2,-100.1],[104.1,-104.2],[102.8,-106.0],[103.7,-106.7],[101.6,-109.5],[97.6,-106.2]],"b2":[[67.3,-63.0],[71.0,-59.8],[73.1,-62.5],[72.4,-63.0],[74.6,-65.7],[67.2,-71.9],[69.0,-74.1],[69.5,-73.6],[73.0,-78.0],[71.3,-79.4],[72.2,-80.5],[69.4,-82.8],[65.9,-78.7],[65.0,-79.6],[68.5,-83.7],[65.5,-86.2],[64.7,-85.0],[63.0,-86.4],[59.4,-82.1],[60.1,-81.5],[58.3,-79.3],[51.0,-85.6],[48.7,-83.1],[48.2,-83.5],[45.9,-80.8],[49.4,-78.0],[48.1,-76.4],[44.6,-79.3],[42.0,-76.3],[42.6,-75.7],[41.0,-73.7],[48.4,-67.5],[46.7,-65.6],[46.2,-66.0],[42.2,-61.5],[43.8,-60.1],[43.1,-59.1],[45.7,-56.8],[49.1,-60.8],[50.1,-60.0],[46.8,-56.0],[49.7,-53.6],[50.4,-54.6],[52.1,-53.2],[56.0,-57.8],[55.5,-58.1],[57.2,-60.1],[64.7,-53.8],[66.3,-55.9],[67.2,-55.3],[69.5,-58.1],[65.8,-61.3]],"b3":[[40.6,-31.4],[44.3,-28.3],[46.8,-31.2],[46.0,-31.8],[48.0,-34.2],[40.6,-40.3],[42.3,-42.4],[42.9,-42.1],[47.0,-47.1],[45.1,-48.5],[46.0,-49.5],[43.3,-51.9],[39.7,-47.7],[38.7,-48.5],[42.2,-52.7],[39.6,-54.9],[38.6,-54.0],[37.0,-55.4],[32.9,-50.3],[33.5,-49.8],[31.7,-47.8],[24.4,-54.0],[22.6,-51.8],[21.8,-52.4],[19.4,-49.4],[22.9,-46.5],[21.5,-44.8],[18.0,-47.8],[15.3,-44.7],[16.1,-44.1],[14.4,-42.1],[21.8,-35.9],[20.3,-34.2],[19.8,-34.7],[15.7,-29.7],[17.2,-28.3],[16.5,-27.5],[19.2,-25.2],[22.5,-29.2],[23.4,-28.5],[20.1,-24.5],[23.2,-21.9],[23.9,-22.7],[25.3,-21.5],[29.6,-26.5],[29.2,-26.8],[30.6,-28.6],[38.0,-22.4],[39.7,-24.3],[40.4,-23.7],[43.0,-26.8],[39.2,-29.9]],"b4":[[4.2,-105.4],[10.6,-100.0],[9.5,-98.6],[3.0,-104.0],[-0.1,-100.3],[0.6,-99.7],[-1.4,-97.2],[3.5,-93.1],[4.0,-93.7],[6.7,-91.5],[4.5,-88.9],[3.8,-89.6],[-0.3,-84.7],[7.5,-78.1],[11.7,-82.9],[11.2,-83.4],[13.3,-85.9],[16.2,-83.5],[15.7,-82.9],[20.1,-79.3],[22.3,-81.9],[23.1,-81.3],[26.0,-84.7],[22.3,-87.8],[23.5,-89.3],[27.1,-86.2],[30.1,-89.7],[29.4,-90.2],[31.4,-92.7],[27.1,-96.3],[26.6,-95.7],[23.7,-98.1],[26.1,-100.9],[26.7,-100.4],[30.6,-105.1],[22.7,-111.7],[18.6,-107.1],[19.4,-106.5],[17.1,-103.8],[14.5,-105.9],[15.0,-106.5],[10.0,-110.6],[7.9,-108.1],[7.0,-108.7]],"b5":[[7.6,-124.4],[-0.4,-131.1],[-4.4,-126.3],[-3.8,-125.9],[-6.2,-123.1],[-8.8,-125.2],[-8.1,-125.9],[-12.6,-129.6],[-14.7,-127.0],[-15.8,-127.9],[-18.6,-124.5],[-12.3,-119.0],[-13.5,-117.6],[-19.9,-122.9],[-22.9,-119.4],[-21.9,-118.6],[-23.9,-116.2],[-19.6,-112.5],[-19.1,-113.1],[-16.5,-111.0],[-18.6,-108.4],[-19.3,-109.0],[-23.4,-104.0],[-15.3,-97.3],[-11.1,-102.2],[-11.7,-102.7],[-9.6,-105.2],[-6.8,-102.9],[-7.3,-102.2],[-2.9,-98.4],[-0.9,-101.0],[-0.1,-100.3],[3.0,-104.0],[-3.2,-109.2],[-2.0,-110.6],[4.2,-105.4],[7.0,-108.7],[6.3,-109.3],[8.4,-112.1],[4.0,-115.7],[3.5,-115.1],[0.7,-117.4],[3.1,-120.1],[3.6,-119.7]],"b6":[[-15.6,-143.6],[-23.5,-150.3],[-27.5,-145.5],[-27.0,-145.1],[-29.2,-142.4],[-31.8,-144.5],[-31.2,-145.2],[-35.8,-148.9],[-38.0,-146.4],[-38.8,-147.1],[-41.7,-143.6],[-37.5,-140.2],[-38.7,-138.8],[-43.0,-142.2],[-45.9,-138.5],[-45.1,-137.9],[-47.2,-135.5],[-42.6,-131.8],[-42.1,-132.3],[-39.5,-130.2],[-41.6,-127.6],[-42.1,-128.0],[-46.4,-123.1],[-38.6,-116.6],[-34.3,-121.5],[-34.8,-121.9],[-32.7,-124.5],[-29.8,-122.0],[-30.3,-121.5],[-25.9,-117.8],[-23.8,-120.1],[-22.9,-119.4],[-19.9,-122.9],[-26.5,-128.5],[-25.2,-130.0],[-18.6,-124.5],[-15.8,-127.9],[-16.7,-128.6],[-14.5,-131.2],[-18.9,-134.9],[-19.4,-134.2],[-22.4,-136.6],[-20.0,-139.4],[-19.5,-139.0]],"b7":[[-72.8,-102.2],[-67.8,-98.1],[-63.4,-103.2],[-62.4,-102.4],[-66.4,-97.7],[-62.0,-94.0],[-61.3,-94.8],[-59.2,-93.0],[-54.4,-98.8],[-49.1,-94.6],[-43.6,-101.1],[-48.8,-105.4],[-44.1,-111.3],[-45.9,-112.8],[-45.5,-113.5],[-50.0,-117.2],[-55.2,-111.1],[-56.1,-111.8],[-50.9,-118.0],[-55.9,-122.3],[-56.5,-121.6],[-58.2,-123.1],[-63.1,-117.3],[-67.8,-121.0],[-73.4,-114.2],[-68.8,-110.4],[-73.7,-104.6],[-71.9,-103.3]],"b8":[[-72.8,-102.2],[-73.4,-101.3],[-75.3,-102.8],[-80.1,-97.0],[-84.7,-100.8],[-90.2,-93.9],[-85.6,-90.1],[-90.8,-84.0],[-89.1,-82.7],[-89.6,-82.1],[-84.8,-78.0],[-80.7,-82.7],[-79.6,-81.8],[-83.1,-77.7],[-78.7,-74.2],[-78.1,-74.9],[-76.0,-73.2],[-71.5,-78.6],[-66.1,-74.3],[-60.9,-80.5],[-66.1,-84.9],[-61.5,-90.5],[-63.6,-92.1],[-62.9,-92.9],[-67.4,-96.6],[-71.4,-91.7],[-72.4,-92.6],[-67.8,-98.1]],"b9":[[-89.6,-82.1],[-90.2,-81.4],[-91.8,-82.7],[-96.8,-76.7],[-101.5,-80.5],[-106.9,-73.9],[-102.6,-70.3],[-107.4,-64.4],[-105.6,-62.9],[-106.2,-62.1],[-101.5,-58.2],[-96.8,-63.7],[-95.7,-62.8],[-99.8,-57.9],[-95.5,-54.3],[-94.9,-54.9],[-92.8,-53.3],[-88.4,-58.5],[-83.1,-54.1],[-77.8,-60.5],[-82.9,-64.9],[-78.3,-70.4],[-80.4,-72.2],[-79.8,-72.8],[-84.3,-76.4],[-87.7,-72.3],[-88.7,-73.3],[-84.8,-78.0]],"b10":[[-106.2,-62.1],[-106.9,-61.3],[-108.8,-62.9],[-113.5,-57.1],[-117.8,-60.8],[-123.7,-53.7],[-119.4,-50.1],[-124.2,-44.3],[-118.0,-39.0],[-113.3,-44.3],[-112.3,-43.4],[-116.8,-38.1],[-117.2,-37.5],[-117.6,-37.1],[-114.0,-34.1],[-113.6,-34.5],[-113.2,-35.1],[-110.1,-32.6],[-106.9,-36.3],[-105.6,-38.0],[-100.3,-33.8],[-94.5,-40.8],[-99.7,-45.1],[-95.2,-50.3],[-97.3,-52.0],[-96.7,-52.8],[-101.2,-56.5],[-104.5,-52.6],[-105.5,-53.5],[-101.5,-58.2]],"b11":[[-148.4,-24.1],[-142.1,-18.7],[-139.2,-22.1],[-139.7,-22.6],[-138.9,-23.7],[-136.2,-21.5],[-134.6,-23.4],[-123.3,-13.7],[-121.0,-16.5],[-119.8,-15.5],[-117.4,-18.3],[-123.8,-23.7],[-122.4,-25.6],[-127.6,-29.9],[-127.7,-31.7],[-130.4,-33.8],[-129.5,-34.8],[-128.9,-34.2],[-124.8,-39.2],[-131.1,-44.7]],"b12":[[-109.2,-23.7],[-111.2,-21.4],[-112.3,-22.4],[-115.0,-19.3],[-109.0,-14.3],[-110.4,-12.6],[-116.4,-17.5],[-118.8,-14.7],[-117.6,-13.6],[-119.6,-11.3],[-113.7,-6.3],[-118.6,-0.6],[-116.6,1.1],[-117.4,2.0],[-115.3,3.9],[-109.9,-2.3],[-108.3,-0.9],[-113.5,5.3],[-111.3,7.3],[-110.4,6.3],[-108.6,8.0],[-103.6,2.1],[-97.3,7.4],[-95.3,5.1],[-94.3,5.9],[-91.8,3.0],[-98.0,-2.1],[-96.4,-3.8],[-90.3,1.3],[-87.9,-1.7],[-88.9,-2.5],[-86.9,-5.0],[-94.2,-11.2],[-89.7,-16.3],[-97.5,-22.9],[-102.0,-17.7]],"b13":[[-83.8,18.9],[-82.1,20.5],[-87.7,27.0],[-85.2,29.1],[-84.5,28.1],[-82.6,29.6],[-77.5,23.6],[-71.2,28.7],[-69.1,26.2],[-67.8,27.4],[-65.6,24.8],[-72.0,19.6],[-70.9,18.2],[-64.8,23.1],[-64.5,23.4],[-64.2,23.1],[-61.3,19.6],[-62.4,18.7],[-60.9,16.8],[-68.7,10.3],[-64.4,5.3],[-72.0,-1.2],[-76.4,3.9],[-83.6,-2.3],[-85.8,0.1],[-86.7,-0.7],[-89.2,2.3],[-83.2,7.4],[-84.7,9.1],[-90.7,4.0],[-93.1,6.9],[-92.2,7.6],[-94.2,10.1],[-88.1,15.3],[-92.8,20.9],[-92.2,21.5],[-91.4,22.1],[-92.2,23.1],[-89.3,25.6]],"b14":[[-38.6,35.8],[-43.4,41.5],[-48.2,37.4],[-49.9,39.3],[-50.5,38.8],[-52.5,41.0],[-46.9,45.6],[-53.6,53.5],[-52.0,54.7],[-52.9,55.9],[-50.5,58.0],[-46.8,53.7],[-44.5,55.6],[-48.2,60.0],[-45.6,62.1],[-44.6,60.9],[-43.2,62.1],[-36.5,54.3],[-31.1,58.7],[-29.3,56.6],[-30.2,55.8],[-28.7,54.0],[-33.2,50.4],[-28.2,44.6],[-30.0,43.2],[-29.1,42.1],[-31.4,40.1],[-34.8,44.1],[-37.1,42.2],[-33.7,38.2],[-36.0,36.2],[-36.9,37.3]],"mm":[[109.9,-95.7],[96.1,-123.0],[67.2,-108.0],[64.5,-106.0],[58.8,-100.5],[55.6,-97.1],[5.4,-36.9],[32.3,-14.3],[71.0,-59.8],[81.2,-71.9],[82.5,-73.6]],"sc":[[-62.8,-128.0],[-129.8,-47.9],[-117.2,-37.5],[-117.6,-37.1],[-114.0,-34.1],[-113.6,-34.5],[-110.5,-32.0],[-110.1,-32.6],[-106.9,-36.3],[-101.8,-32.0],[-38.3,-107.4]]},"hknpferry":{"p":[[-3.2,72.0],[33.1,64.0],[21.5,47.5],[12.2,3.8],[15.0,-1.8],[13.0,-11.0],[7.3,-18.2],[-4.8,-74.3],[-5.0,-74.7],[-5.4,-75.2],[-5.8,-75.6],[-6.3,-76.0],[-6.6,-76.2],[-7.1,-76.3],[-8.4,-76.3],[-24.4,-72.8],[-25.0,-72.5],[-25.4,-72.2],[-25.9,-71.9],[-26.2,-71.4],[-26.6,-70.1],[-26.5,-69.2],[-14.3,-13.8],[-16.3,-4.4],[-14.1,5.3],[-9.5,8.5],[-1.9,44.5],[0.2,53.6]],"o":[[34.1,63.9],[-4.2,72.5],[-0.2,51.5],[-9.6,8.3],[-13.9,5.2],[-16.1,-3.8],[-14.2,-13.3],[-26.5,-69.3],[-26.2,-70.5],[-25.8,-71.5],[-25.0,-72.3],[-7.5,-76.3],[-6.5,-75.9],[-5.5,-75.2],[-5.0,-74.5],[7.4,-17.9],[13.2,-11.0],[15.2,-1.9],[12.1,3.8],[21.9,48.2]]},"hkoistreet":{"wh":[[-3.3,38.7],[-15.0,28.5],[3.8,5.8],[13.0,13.4],[14.9,11.1],[17.9,13.4]],"st":[[-11.9,49.0],[-17.1,45.0],[-11.1,37.6],[-9.3,39.0],[-6.6,35.7],[-3.3,38.7]],"ki":[[-16.6,54.6],[-28.5,44.7],[-26.1,41.9],[-14.3,51.8]],"re":[[-37.6,36.9],[-34.2,33.0],[-31.1,35.7],[-34.5,39.6]],"un":[[-27.6,-3.7],[-22.4,0.6],[-33.4,13.4],[-38.4,9.1]],"gl":[[-15.1,-9.8],[-7.2,-19.3],[-5.4,-17.9],[-4.8,-18.4],[-3.0,-16.9],[-2.5,-16.4],[-0.0,-14.2],[-0.6,-13.6],[-8.5,-4.3]],"lo":[[7.2,-7.3],[17.0,1.1],[14.8,3.5],[5.0,-4.8]],"ar":[[-18.7,57.1],[-42.4,37.2],[-42.4,36.6],[-47.3,32.3],[-37.8,20.8],[-42.9,16.5],[-37.4,9.9],[-38.4,9.1],[-27.6,-3.7],[-26.6,-2.9],[9.3,-45.6],[11.9,-45.4],[14.6,-45.6],[18.2,-46.7],[21.9,-48.8],[24.8,-51.7],[26.7,-55.4],[27.7,-56.7],[48.2,-39.6],[33.5,-22.2],[42.0,-15.0]]},"hksanatorium":{"cb":[[5.4,-34.4],[-7.4,-20.3],[-7.8,-19.8],[0.8,-11.6],[0.0,-10.7],[4.4,-9.6],[4.2,-8.6],[0.4,-9.4],[-0.1,-6.9],[3.4,-6.1],[2.1,-1.3],[-14.3,-16.6],[-20.4,-10.0],[-3.5,5.6],[-3.0,7.2],[-4.4,7.6],[-5.3,5.1],[-8.1,5.9],[-7.8,7.1],[-16.2,9.5],[-16.5,8.3],[-19.1,9.0],[-15.0,22.5],[4.9,16.7],[5.7,16.6],[5.8,16.1],[6.3,15.4],[11.6,9.9],[10.8,7.2],[11.9,6.8],[10.9,2.8],[15.0,-12.6],[21.2,-19.6]],"lp":[[11.6,9.9],[6.3,15.4],[5.8,16.1],[5.7,16.6],[5.7,17.5],[6.3,18.9],[8.9,21.4],[8.3,21.8],[8.0,22.7],[8.0,23.6],[8.1,23.9],[8.2,24.3],[22.8,39.4],[23.1,39.6],[23.2,39.9],[23.5,40.0],[23.8,40.2],[24.1,40.2],[24.4,40.3],[44.0,40.5],[44.9,40.2],[45.5,39.3],[45.6,39.0],[45.7,38.6],[45.7,38.3],[60.7,38.3],[62.3,37.8],[63.4,35.7],[63.5,27.2],[63.4,26.4],[62.9,25.7],[62.3,25.0],[61.6,24.7],[60.2,24.6],[60.2,18.5],[60.1,17.6],[59.6,16.8],[59.0,16.3],[58.3,15.8],[57.5,15.7],[33.0,15.5],[25.3,8.7],[24.7,8.3],[24.1,8.1],[23.8,8.1],[23.5,8.0],[23.2,8.0],[22.0,8.4],[17.1,12.8],[14.7,10.4],[14.1,10.0],[13.8,9.9],[13.5,9.7],[13.2,9.7],[12.9,9.6],[12.6,9.7]],"lf":[[-22.3,-61.6],[-34.8,-47.8],[-24.5,-38.4],[-29.3,-33.4],[-18.2,-23.3],[-14.4,-27.4],[-11.4,-24.6],[-10.0,-25.9],[-5.8,-22.0],[5.4,-34.4],[-7.0,-45.8],[-6.5,-46.4]],"pp":[[11.6,9.9],[12.1,9.7],[13.6,9.7],[14.8,10.5],[16.1,11.7],[17.1,12.8],[21.9,8.5],[22.5,8.2],[22.8,8.1],[23.2,8.0],[23.6,8.0],[23.9,8.1],[24.2,8.1],[24.5,8.2],[24.9,8.4],[25.2,8.7],[33.0,15.5],[49.4,15.7],[49.3,15.4],[49.3,15.1],[49.2,14.8],[48.9,14.6],[48.7,14.3],[48.1,14.1],[34.9,13.5],[34.0,13.2],[33.7,13.0],[33.6,12.7],[33.3,12.4],[33.2,12.1],[20.0,-3.3],[17.9,-5.1],[19.3,-11.7],[22.6,-15.2],[22.8,-15.5],[23.1,-16.4],[23.1,-17.1],[23.0,-17.4],[23.0,-17.7],[22.8,-18.0],[22.7,-18.3],[22.1,-18.7],[21.2,-19.6],[15.0,-12.6],[10.9,2.8],[11.9,6.8],[10.8,7.2]]},"hkbroadwood":{"tw":[[3.2,5.9],[4.1,5.6],[3.8,4.2],[7.5,3.2],[7.4,2.8],[8.4,2.4],[8.0,0.8],[11.8,-0.2],[10.2,-6.1],[6.4,-5.0],[5.9,-6.6],[4.7,-6.3],[4.5,-6.8],[0.8,-5.8],[0.4,-7.2],[-0.3,-7.0],[-0.7,-8.3],[-0.2,-8.5],[-1.1,-11.5],[-1.5,-11.4],[-2.3,-14.0],[-9.5,-12.1],[-6.6,-0.8],[-7.1,-0.7],[-5.9,3.9],[-5.2,3.7],[-2.1,14.9],[5.2,12.8],[4.4,10.3],[4.9,10.2],[4.1,7.1],[3.6,7.3]],"pod":[[-2.5,16.3],[-1.8,16.8],[20.4,10.4],[20.5,10.7],[64.5,-1.9],[35.6,-27.0],[-10.8,-13.7]]},"hkshueyan":{"ra":[[7.4,-34.4],[3.5,-34.5],[1.4,-13.2],[10.1,-12.3],[10.7,-12.2],[14.5,-6.9],[13.3,-6.2],[15.5,-1.1],[17.0,-1.6],[17.1,-1.2],[17.2,-0.9],[17.2,-0.6],[17.4,-0.0],[17.5,0.6],[17.6,0.9],[17.7,1.4],[17.7,1.8],[17.9,2.7],[17.9,3.2],[18.0,3.5],[18.0,4.4],[18.1,4.8],[18.1,7.6],[35.3,9.3],[35.3,8.2],[35.4,7.9],[35.4,3.9],[35.3,3.5],[35.3,2.4],[35.2,2.1],[35.2,1.4],[35.1,1.1],[35.1,0.8],[35.0,0.4],[35.0,0.1],[34.9,-0.2],[34.9,-0.6],[34.8,-0.9],[34.7,-1.3],[34.7,-1.6],[34.6,-2.0],[34.6,-2.4],[34.4,-3.0],[34.4,-3.4],[34.2,-4.0],[34.1,-4.4],[34.1,-4.8],[33.9,-5.4],[33.8,-5.8],[33.6,-6.4],[33.6,-6.8],[33.4,-7.4],[33.3,-7.8],[33.1,-8.4],[32.9,-8.7],[32.9,-9.0],[32.7,-9.3],[32.6,-9.6],[32.4,-9.9],[32.3,-10.2],[32.1,-10.5],[32.0,-10.9],[31.8,-11.5],[31.6,-11.8],[31.4,-12.4],[31.2,-12.7],[31.1,-13.0],[30.9,-13.3],[30.8,-13.6],[30.6,-14.0],[30.4,-14.3],[30.3,-14.6],[30.1,-14.9],[30.0,-15.2],[29.8,-15.5],[29.7,-15.8],[29.5,-16.1],[29.4,-16.4],[29.2,-16.7],[28.9,-16.9],[28.7,-17.5],[28.4,-17.8],[28.3,-18.2],[28.0,-18.5],[27.8,-18.8],[27.7,-19.2],[27.4,-19.5],[27.2,-19.8],[24.6,-22.9],[24.3,-23.4],[23.9,-23.8],[23.5,-24.1],[23.3,-24.4],[22.5,-25.2],[22.3,-25.5],[21.9,-25.7],[20.7,-26.9],[20.4,-27.1],[20.0,-27.5],[19.1,-28.2],[18.9,-28.5],[18.5,-28.6],[18.1,-29.0],[17.8,-29.1],[17.4,-29.6],[17.1,-29.7],[16.4,-30.2],[16.2,-30.5],[15.7,-30.8],[15.3,-30.3],[14.9,-30.6],[13.9,-31.2],[13.4,-31.6],[12.9,-31.8],[12.4,-32.1],[11.8,-32.3],[11.5,-32.6],[11.0,-32.8],[10.5,-33.1],[9.7,-33.4],[9.4,-33.6],[7.7,-34.2]],"ls":[[-22.6,-36.5],[-22.3,-38.8],[-23.3,-39.0],[-25.0,-39.2],[-26.1,-39.4],[-26.5,-39.5],[-27.6,-32.9],[-90.3,-21.2],[-90.1,-19.9],[-89.8,-18.7],[-89.0,-14.3],[-87.2,-14.6],[-86.7,-12.5],[-63.5,-16.9],[-62.9,-14.5],[-61.3,-5.9],[-84.8,-1.6],[-84.1,1.8],[-86.1,2.1],[-85.0,8.3],[-59.7,3.7],[-58.5,3.4],[-54.8,2.8],[-53.6,2.5],[-33.0,-1.2],[-31.9,-1.3],[-30.4,-1.6],[-29.5,-1.6],[-27.4,-1.4],[-26.6,-1.4],[-26.1,-1.3],[-23.1,-1.2],[-2.6,0.9],[-2.5,0.6],[-1.8,-6.6],[-5.4,-7.1],[-4.4,-15.6],[-3.7,-23.0],[-0.3,-22.7],[1.0,-34.9],[-8.3,-35.5],[-9.3,-35.7],[-10.8,-35.7]],"am":[[-85.1,8.7],[-86.4,2.2],[-83.7,1.7],[-84.4,-2.0],[-61.6,-6.3],[-63.7,-16.7],[-87.1,-12.2],[-87.5,-14.2],[-89.5,-13.8],[-90.8,-20.9],[-46.6,-29.4],[-43.9,-15.5],[-30.1,-17.5],[-31.4,-1.6]]},"hkvictoriacentre":{"pod":[[-26.8,-42.1],[-41.1,-24.9],[-21.0,-8.1],[-34.6,8.5],[9.4,45.1],[45.7,18.3]],"b1":[[-31.1,-16.5],[-24.9,-11.4],[-21.5,-15.4],[-17.0,-11.6],[-13.7,-15.4],[-18.3,-19.3],[-17.1,-20.7],[-12.6,-16.9],[-9.5,-20.6],[-14.0,-24.5],[-10.6,-28.6],[-16.7,-33.8],[-20.2,-29.6],[-27.5,-35.7],[-30.6,-32.0],[-23.3,-25.9],[-24.5,-24.4],[-31.7,-30.5],[-35.0,-26.7],[-27.7,-20.6]],"b2":[[-31.8,5.1],[-28.2,8.1],[-31.0,11.5],[-18.1,22.1],[-15.3,18.8],[-12.1,21.5],[-8.9,17.7],[-12.2,14.9],[-10.6,13.1],[-7.3,15.8],[-3.9,11.8],[-7.2,9.1],[-4.4,5.8],[-17.2,-5.0],[-20.1,-1.6],[-23.8,-4.7],[-27.1,-0.6],[-23.5,2.4],[-25.0,4.3],[-28.6,1.2]],"b3":[[18.5,-4.4],[15.0,-0.2],[9.1,-5.2],[6.0,-1.6],[11.9,3.4],[10.7,4.9],[4.7,-0.1],[1.3,4.0],[7.3,9.0],[4.1,12.8],[11.4,18.9],[14.6,15.1],[21.3,20.6],[24.7,16.6],[18.1,11.0],[19.3,9.5],[26.0,15.2],[29.1,11.4],[22.4,5.9],[25.9,1.7]]},"hkstmarycwb":{"ch":[[6.7,4.4],[6.3,4.2],[7.1,2.3],[8.4,3.0],[10.9,-2.4],[5.4,-5.0],[4.5,-3.3],[3.5,-3.8],[2.4,-3.3],[1.6,-3.4],[0.5,-2.3],[-14.7,-9.5],[-21.1,3.8],[-10.8,8.5],[-5.2,11.3],[-4.8,12.4],[-3.2,13.3],[-2.1,12.8],[0.4,13.8],[1.4,14.4],[3.5,10.0],[4.0,10.3],[5.4,9.7],[7.1,5.8]],"of":[[30.8,-0.7],[31.5,-8.4],[12.6,-9.9],[12.4,-7.0],[10.3,-7.1],[10.1,-5.4],[10.3,-4.9],[10.4,-4.4],[10.6,-4.1],[10.9,-3.8],[11.5,-3.7],[12.7,-3.7],[13.7,-3.5],[13.7,-2.3],[13.6,-1.1],[16.4,-0.9],[16.5,-1.8]],"ar":[[-0.9,15.6],[-3.8,16.3],[-6.7,16.3],[-9.6,15.5],[-12.2,14.1],[-26.7,-0.5],[-26.5,-4.0],[-24.1,-8.9],[-14.6,-11.8],[31.7,-8.4],[31.0,2.2],[12.9,2.3],[12.9,7.9]]},"hkkingyinlei":{"h":[[-30.0,16.3],[-18.0,5.8],[-17.2,6.1],[-18.4,9.9],[-13.9,11.4],[-12.5,7.5],[-7.0,9.4],[-7.7,11.5],[-2.5,13.7],[4.9,14.9],[10.4,14.3],[10.4,12.2],[16.7,12.0],[16.4,-6.1],[-6.9,-9.9],[-12.1,4.8],[-18.9,2.4],[-22.3,5.5],[-23.6,4.0],[-33.4,12.7]],"o":[[-20.7,-2.9],[-13.2,-1.8],[-7.8,-15.6],[20.5,-11.7],[21.1,13.3],[-19.7,7.5],[-27.0,13.6],[-32.3,8.6]],"ar":[[-48.2,-3.7],[-5.4,-42.8],[7.7,-45.7],[17.6,-45.4],[46.5,-9.8],[53.3,21.9],[48.1,44.3],[-10.7,36.2],[-19.3,25.8],[-34.0,21.6],[-37.1,12.1]]},"hkstjude":{"ch":[[-26.4,-3.2],[-23.0,12.6],[-7.6,9.1],[-7.1,11.2],[25.4,4.1],[21.5,-13.7]],"o":[[-26.5,-3.3],[21.5,-13.7],[25.4,4.1],[-7.3,11.2],[-7.7,9.3],[-23.0,12.6]]},"hknpmethodist":{"ch":[[12.4,18.5],[16.5,13.0],[17.9,9.1],[17.1,-6.1],[13.3,-7.1],[9.7,-8.5],[6.1,-10.3],[2.7,-12.3],[-0.5,-14.6],[-3.5,-17.3],[-6.2,-20.3],[-11.9,-27.5],[-17.4,-26.2],[-12.6,-4.3],[-15.1,2.7],[-13.5,5.9],[-6.8,16.5],[0.1,20.5],[2.0,20.9]],"o":[[-17.4,-26.3],[-11.9,-27.4],[-6.1,-20.2],[-2.5,-16.4],[2.0,-12.8],[6.0,-10.3],[10.3,-8.2],[17.1,-6.1],[17.9,9.0],[16.5,13.0],[13.3,17.2],[11.1,18.8],[2.6,20.9],[0.8,20.8],[-5.7,17.1],[-7.5,15.4],[-13.2,6.3],[-15.1,2.7],[-12.6,-4.3]]}};
+const DI = {"hksunbeam": {"tw": [25.1, 77.6]}, "hklinfa": {"h": [6.2, 13.7]}, "hkhawpar": {"h": [59.4, 77.7]}, "hkleegarden2": {"tw": [19.1, 125], "pod": [4.7, 19.1]}, "hkleegarden3": {"tw": [28, 138.4], "pod": [8.3, 28]}, "hkleetheatre": {"tw": [20.8, 105.5], "pod": [4.5, 20.8]}, "hkhanglung": {"tw": [3.7, 89.8]}, "hkparklane": {"tw": [3.6, 82.9]}, "hkeastpoint": {"pod": [3.9, 19], "tn": [19, 86.9], "to": [19, 86.9]}, "hkcentrallib": {"tw": [12.1, 64.1], "pod": [4.5, 12.1]}, "hkqueenscollege": {"m": [4.4, 11.4], "oh": [4.5, 12.4], "sc": [4.4, 9.4], "q2": [4.7, 10]}, "hkstpaulhosp": {"tw": [5.4, 101.3]}, "hkwindsorhouse": {"tw": [29.3, 138.4], "pod": [3.5, 29.3]}, "hkcitycorp": {"tw": [4, 122.5], "pod": [3.8, 11.2]}, "hklesommet": {"pod": [21.6, 42.1], "b1": [23.7, 178.4], "b2": [23.7, 172.5]}, "hkislandlodge": {"tw": [4.5, 153.9], "pod": [4.4, 31.8]}, "hkcitygarden": {"tw": [4.7, 85], "pod": [4.7, 16.4], "b1": [15.1, 85], "b2": [15.1, 85], "b3": [15.1, 84.8], "b4": [12.2, 84.8], "b5": [12.2, 84.8], "b6": [12.2, 84.8], "b7": [12.6, 85.1], "b8": [12.6, 85], "b9": [12.6, 84.9], "b10": [12.6, 84.9], "b11": [12.7, 85], "b12": [12.7, 85.1], "b13": [4.7, 84.8], "b14": [4.5, 84.8], "mm": [4.5, 15.1], "sc": [4.5, 12.6]}, "hknpferry": {"p": [3.8, 10.5]}, "hksanatorium": {"cb": [15.2, 32.7], "lp": [11.2, 151.7], "lf": [14.1, 46.6], "pp": [12.4, 22.3]}, "hkbroadwood": {"tw": [74, 225.7], "pod": [73.8, 97.1]}, "hkshueyan": {"ra": [157.8, 251.2], "ls": [136.7, 178.7]}, "hkvictoriacentre": {"pod": [3.5, 32.9], "b1": [4, 109.2], "b2": [4, 110], "b3": [4, 109.4]}, "hkstmarycwb": {"ch": [5.7, 24.4], "of": [6.1, 18.4]}, "hkkingyinlei": {"h": [148, 160.5]}, "hkstjude": {"ch": [19.2, 37.2]}, "hknpmethodist": {"ch": [24.5, 79.2]}};
+// ---- shared helpers (block-scoped; copied into each of the lm50 HK modules)
+const PI = Math.PI, HP = PI/2, TAU = PI*2;
+const lerp = (a, b, t) => a + (b - a)*t, cl01 = t => t < 0 ? 0 : t > 1 ? 1 : t, sm = t => { t = cl01(t); return t*t*(3 - 2*t); };
+const dsS = c => typeof c === 'string' ? {c, ds:true} : Object.assign({ds:true}, c);
+// triangle batches: many parts of one colour spec become one LTris call
+const mkB = () => { const M = new Map(); return {
+  p(col){ const k = typeof col === 'string' ? col : JSON.stringify(col); let e = M.get(k); if (!e){ e = {col, a:[]}; M.set(k, e); } return e.a; },
+  flush(g){ for (const e of M.values()) if (e.a.length) LTris(g, e.a, e.col); M.clear(); } }; };
+const quadP = (o, a, b, c, d) => o.push(...a, ...b, ...c, ...a, ...c, ...d);
+const triP = (o, a, b, c) => o.push(...a, ...b, ...c);
+function segP(o, a, b, r, n){
+  n = n || 4; const dx = b[0]-a[0], dy = b[1]-a[1], dz = b[2]-a[2], L = Math.hypot(dx, dy, dz); if (L < 1e-4) return;
+  const d = [dx/L, dy/L, dz/L], up = Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  let ux = d[1]*up[2]-d[2]*up[1], uy = d[2]*up[0]-d[0]*up[2], uz = d[0]*up[1]-d[1]*up[0]; const ul = Math.hypot(ux, uy, uz); ux /= ul; uy /= ul; uz /= ul;
+  const vx = d[1]*uz-d[2]*uy, vy = d[2]*ux-d[0]*uz, vz = d[0]*uy-d[1]*ux;
+  const ring = p => { const R = []; for (let i = 0; i < n; i++){ const t = (i + 0.5)/n*TAU, c = Math.cos(t)*r, s = Math.sin(t)*r; R.push([p[0]+ux*c+vx*s, p[1]+uy*c+vy*s, p[2]+uz*c+vz*s]); } return R; };
+  const A = ring(a), Bq = ring(b);
+  for (let i = 0; i < n; i++){ const j = (i+1) % n; quadP(o, A[i], A[j], Bq[j], Bq[i]); }
+}
+const rotQ = (cx, cz, ry) => { const c = Math.cos(ry || 0), s = Math.sin(ry || 0); return (x, y, z) => [cx + x*c + z*s, y, cz - x*s + z*c]; };
+function boxP(o, w, h, d, x, y, z, ry){
+  const R = rotQ(x, z, ry), hw = w/2, hd = d/2;
+  const P = [R(-hw, y, -hd), R(hw, y, -hd), R(hw, y, hd), R(-hw, y, hd), R(-hw, y+h, -hd), R(hw, y+h, -hd), R(hw, y+h, hd), R(-hw, y+h, hd)];
+  for (const [a, b, c, e] of [[0,1,2,3],[4,7,6,5],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]]) quadP(o, P[a], P[b], P[c], P[e]);
+}
+// a box from plan point a to b (width w across), y0..y1
+function wallP(o, a, b, w, y0, y1){ const dx = b[0]-a[0], dz = b[1]-a[1], L = Math.hypot(dx, dz); if (L < 1e-3) return; boxP(o, L, y1 - y0, w, (a[0]+b[0])/2, y0, (a[1]+b[1])/2, -Math.atan2(dz, dx)); }
+function loftP(o, secs, cap){
+  const n = secs[0].length;
+  for (let s = 0; s < secs.length - 1; s++) for (let i = 0; i < n; i++){ const j = (i+1) % n; quadP(o, secs[s][i], secs[s][j], secs[s+1][j], secs[s+1][i]); }
+  if (cap){ const t = secs[secs.length - 1], c = [0, 0, 0]; for (const p of t){ c[0] += p[0]/n; c[1] += p[1]/n; c[2] += p[2]/n; } for (let i = 0; i < n; i++) o.push(...c, ...t[i], ...t[(i+1) % n]); }
+}
+// open strip loft (no wrap-around)
+function stripP(o, secs){ for (let s = 0; s < secs.length - 1; s++) for (let i = 0; i < secs[s].length - 1; i++) quadP(o, secs[s][i], secs[s][i+1], secs[s+1][i+1], secs[s+1][i]); }
+const area2 = P => { let s = 0; for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length]; s += a[0]*b[1] - b[0]*a[1]; } return s/2; };
+const cenP = P => { let x = 0, z = 0; for (const p of P){ x += p[0]; z += p[1]; } return [x/P.length, z/P.length]; };
+const bbP = P => { let a = [1e9, 1e9, -1e9, -1e9]; for (const p of P){ a[0] = Math.min(a[0], p[0]); a[1] = Math.min(a[1], p[1]); a[2] = Math.max(a[2], p[0]); a[3] = Math.max(a[3], p[1]); } return a; };
+const shiftP = (P, dx, dz) => P.map(p => [p[0] + dx, p[1] + dz]);
+function offP(P, d){
+  const n = P.length, s = area2(P) > 0 ? 1 : -1, L = [];
+  for (let i = 0; i < n; i++){ const a = P[i], b = P[(i+1) % n], ex = b[0]-a[0], ez = b[1]-a[1], l = Math.hypot(ex, ez) || 1; L.push([a[0] - ez/l*s*d, a[1] + ex/l*s*d, ex, ez]); }
+  const out = [];
+  for (let i = 0; i < n; i++){ const p = L[(i + n - 1) % n], q = L[i], den = p[2]*q[3] - p[3]*q[2];
+    if (Math.abs(den) < 1e-6){ out.push([q[0], q[1]]); continue; }
+    const t = ((q[0]-p[0])*q[3] - (q[1]-p[1])*q[2])/den; let x = p[0] + p[2]*t, z = p[1] + p[3]*t;
+    const ox = P[i][0], oz = P[i][1], dd = Math.hypot(x - ox, z - oz), mx = Math.abs(d)*2.5;
+    if (dd > mx){ x = ox + (x - ox)/dd*mx; z = oz + (z - oz)/dd*mx; }
+    out.push([x, z]); }
+  return out;
+}
+const outN = (P, i) => { const s = area2(P) > 0 ? 1 : -1, a = P[i], b = P[(i+1) % P.length], ex = b[0]-a[0], ez = b[1]-a[1], l = Math.hypot(ex, ez) || 1; return [ez/l*s, -ex/l*s]; };
+const inPoly = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++){ const a = P[i], b = P[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0]-a[0])*(z-a[1])/(b[1]-a[1]) + a[0]) c = !c; } return c; };
+const dSeg = (x, z, a, b) => { const ex = b[0]-a[0], ez = b[1]-a[1], L2 = ex*ex + ez*ez || 1, t = cl01(((x-a[0])*ex + (z-a[1])*ez)/L2); return Math.hypot(x - a[0] - ex*t, z - a[1] - ez*t); };
+const dPoly = (P, x, z) => { let d = 1e9; for (let i = 0; i < P.length; i++) d = Math.min(d, dSeg(x, z, P[i], P[(i+1) % P.length])); return d; };
+const dLine = (L, x, z) => { let d = 1e9; for (let i = 0; i < L.length - 1; i++) d = Math.min(d, dSeg(x, z, L[i], L[i+1])); return d; };
+const triang = P => THREE.ShapeUtils.triangulateShape(P.map(p => new THREE.Vector2(p[0], p[1])), []);
+// clip a polygon to the half plane a*x + b*z + c >= 0
+function clipP(P, a, b, c){ const out = [], f = p => a*p[0] + b*p[1] + c;
+  for (let i = 0; i < P.length; i++){ const p = P[i], q = P[(i+1) % P.length], fp = f(p), fq = f(q);
+    if (fp >= 0) out.push(p); if ((fp >= 0) !== (fq >= 0)){ const t = fp/(fp - fq); out.push([p[0] + (q[0]-p[0])*t, p[1] + (q[1]-p[1])*t]); } }
+  return out; }
+// walls of a plan polygon from y0 (number or f(x, z)) up to ytop (number or f) and its top cap
+function prismP(o, P, y0, ytop, noTop, bottom){
+  const f = typeof ytop === 'function' ? ytop : () => ytop, f0 = typeof y0 === 'function' ? y0 : () => y0;
+  for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length]; quadP(o, [a[0], f0(a[0], a[1]), a[1]], [b[0], f0(b[0], b[1]), b[1]], [b[0], f(b[0], b[1]), b[1]], [a[0], f(a[0], a[1]), a[1]]); }
+  if (!noTop) for (const t of triang(P)) for (const k of t){ const p = P[k]; o.push(p[0], f(p[0], p[1]), p[1]); }
+  if (bottom) for (const t of triang(P)) for (const k of t){ const p = P[k]; o.push(p[0], f0(p[0], p[1]), p[1]); }
+}
+const flatP = (o, P, y) => { for (const t of triang(P)) for (const k of t){ const p = P[k]; o.push(p[0], typeof y === 'function' ? y(p[0], p[1]) : y, p[1]); } };
+// floor bands round a polygon every `step` between y0 and y1
+function bandsP(o, P, y0, y1, step, bh, off, edges){
+  off = off || 0.12;
+  for (let i = 0; i < P.length; i++){ if (edges && !edges(i)) continue;
+    const a = P[i], b = P[(i+1) % P.length]; if (Math.hypot(b[0]-a[0], b[1]-a[1]) < 0.3) continue; const [nx, nz] = outN(P, i);
+    for (let y = y0 + step; y < y1 - 0.3; y += step) quadP(o, [a[0]+nx*off, y, a[1]+nz*off], [b[0]+nx*off, y, b[1]+nz*off], [b[0]+nx*off, y+bh, b[1]+nz*off], [a[0]+nx*off, y+bh, a[1]+nz*off]);
+  }
+}
+// vertical strips about `sp` apart, `w` wide, `off` proud of the walls (a fin with depth when dep is given)
+function mullP(o, P, y0, y1, sp, w, off, edges, dep){
+  for (let i = 0; i < P.length; i++){ if (edges && !edges(i)) continue;
+    const a = P[i], b = P[(i+1) % P.length], ex = b[0]-a[0], ez = b[1]-a[1], L = Math.hypot(ex, ez); if (L < sp*0.6) continue;
+    const [nx, nz] = outN(P, i), n = Math.max(1, Math.round(L/sp)), ux = ex/L, uz = ez/L;
+    for (let k = 0; k <= n; k++){
+      const t = k/n, x = a[0] + ex*t + nx*off, z = a[1] + ez*t + nz*off;
+      if (dep) { boxP(o, w, y1 - y0, dep, x + nx*dep/2, y0, z + nz*dep/2, -Math.atan2(uz, ux)); continue; }
+      const p = [x - ux*w/2, z - uz*w/2], q = [x + ux*w/2, z + uz*w/2];
+      quadP(o, [p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]]); }
+  }
+}
+// window slots in bays along every edge, rows every fh
+function winsP(o, P, y0, y1, fh, sp, ww, wh, off, edges){
+  for (let i = 0; i < P.length; i++){ if (edges && !edges(i)) continue;
+    const a = P[i], b = P[(i+1) % P.length], ex = b[0]-a[0], ez = b[1]-a[1], L = Math.hypot(ex, ez); if (L < sp) continue;
+    const [nx, nz] = outN(P, i), n = Math.floor(L/sp), ux = ex/L, uz = ez/L, s0 = (L - n*sp)/2 + sp/2;
+    for (let y = y0; y + wh <= y1 + 0.01; y += fh) for (let k = 0; k < n; k++){
+      const s = s0 + k*sp, x = a[0] + ux*s + nx*off, z = a[1] + uz*s + nz*off;
+      quadP(o, [x - ux*ww/2, y, z - uz*ww/2], [x + ux*ww/2, y, z + uz*ww/2], [x + ux*ww/2, y + wh, z + uz*ww/2], [x - ux*ww/2, y + wh, z - uz*ww/2]); }
+  }
+}
+function lineRingP(o, P, y, r, n){ for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length]; segP(o, [a[0], y, a[1]], [b[0], y, b[1]], r, n || 3); } }
+function lineP(o, L, y, r, n){ for (let i = 0; i < L.length - 1; i++) segP(o, [L[i][0], typeof y === 'function' ? y(L[i][0], L[i][1]) : y, L[i][1]], [L[i+1][0], typeof y === 'function' ? y(L[i+1][0], L[i+1][1]) : y, L[i+1][1]], r, n || 3); }
+// railing along a polyline: posts every `sp`, top rail
+function railP(o, L, yf, h, sp, closed){
+  const Q = closed ? L.concat([L[0]]) : L;
+  for (let i = 0; i < Q.length - 1; i++){ const a = Q[i], b = Q[i+1], d = Math.hypot(b[0]-a[0], b[1]-a[1]), n = Math.max(1, Math.round(d/sp));
+    for (let k = 0; k < n; k++){ const t = k/n, x = a[0] + (b[0]-a[0])*t, z = a[1] + (b[1]-a[1])*t, y = yf(x, z); boxP(o, 0.12, h, 0.12, x, y, z, 0); }
+    const ya = yf(a[0], a[1]), yb = yf(b[0], b[1]); segP(o, [a[0], ya + h, a[1]], [b[0], yb + h, b[1]], 0.06, 3); }
+}
+function treeP(B, x, y, z, s, crown, trunk, tall){
+  const th = (tall ? 4.5 : 2.6)*s;
+  segP(B.p(trunk || '#5d4a3a'), [x, y, z], [x, y + th, z], 0.22*s, 3);
+  const c = B.p(crown || '#557f3c'), R = (tall ? 1.9 : 2.3)*s, cy = y + th + R*0.5, top = [x, cy + R*(tall ? 2.2 : 0.85), z], bot = [x, cy - R*0.6, z], ring = [];
+  for (let i = 0; i < 6; i++){ const a = i/6*TAU + s; ring.push([x + Math.cos(a)*R, cy, z + Math.sin(a)*R]); }
+  for (let i = 0; i < 6; i++){ const j = (i+1) % 6; triP(c, top, ring[j], ring[i]); triP(c, bot, ring[i], ring[j]); }
+}
+// resample a closed polygon to n points evenly by perimeter
+function resP(P, n){ const L = [0]; for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length]; L.push(L[i] + Math.hypot(b[0]-a[0], b[1]-a[1])); }
+  const T = L[P.length], out = []; let j = 0;
+  for (let k = 0; k < n; k++){ const s = k/n*T; while (j < P.length - 1 && L[j+1] < s) j++; const a = P[j], b = P[(j+1) % P.length], t = (s - L[j])/((L[j+1] - L[j]) || 1); out.push([a[0] + (b[0]-a[0])*t, a[1] + (b[1]-a[1])*t]); }
+  return out; }
+// the polygon boundary point in direction th from c (ray cast; last hit)
+function rayP(P, c, th){ const dx = Math.cos(th), dz = Math.sin(th); let best = 0;
+  for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length], ex = b[0]-a[0], ez = b[1]-a[1], den = dx*ez - dz*ex; if (Math.abs(den) < 1e-9) continue;
+    const t = ((a[0]-c[0])*ez - (a[1]-c[1])*ex)/den, u = ((a[0]-c[0])*dz - (a[1]-c[1])*dx)/den; if (t > 0 && u >= 0 && u <= 1) best = Math.max(best, t); }
+  return best; }
+// ground of the app under a landmark, relative to its base (local y); rot must be 0. Falls back to flat ground outside the app/kit.
+function mkG(lat, lon){
+  try { if (typeof hC === 'function' && typeof sgXY === 'function' && LMCTX && LMCTX.u && LMCTX.u.base){ const q = sgXY(lat, lon), b = LMCTX.u.base.value; return (x, z) => hC(q[0] + x, q[1] - z) - b; } } catch (e){}
+  return () => 0;
+}
+const gMin = (G, P) => { let m = 1e9; for (const p of P) m = Math.min(m, G(p[0], p[1])); const c = cenP(P); return Math.min(m, G(c[0], c[1])); };
+const gMax = (G, P) => { let m = -1e9; for (const p of P) m = Math.max(m, G(p[0], p[1])); const c = cenP(P); return Math.max(m, G(c[0], c[1])); };
+// custom night emissive add-on for one material (vLP = local position, uTime / uNight from the kit)
+function lmPatch(spec, glsl, tag){
+  const m = lmMat(spec); if (m.userData.hkc) return m; m.userData.hkc = 1;
+  const base = m.onBeforeCompile;
+  m.onBeforeCompile = function hkcGlow(sh){
+    base(sh);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLP = transformed;');
+    const code = '\n{ vec3 lp = vLP; vec3 ledC = vec3(0.0);\n' + glsl + '\n totalEmissiveRadiance += ledC * uNight; }\n';
+    const fs = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLP;');
+    sh.fragmentShader = fs.indexOf('totalEmissiveRadiance += em * uNight;') >= 0 ? fs.replace('totalEmissiveRadiance += em * uNight;', 'totalEmissiveRadiance += em * uNight;' + code) : fs.replace('#include <aomap_fragment>', code + '#include <aomap_fragment>');
+  };
+  const ck = 'hkc|' + (tag || '') + '|' + glsl.length + '|' + String(base).length;
+  m.customProgramCacheKey = () => ck;
+  return m;
+}
+
+
+// ---- hk50a kit (shared with hk50e) (block-scoped)
+const LL = (lat, lon, x, z) => ({lat:+(lat - z/110734.9).toFixed(7), lon:+(lon + x/103014.2).toFixed(7)});
+const cenA = P => { let a = 0, x = 0, z = 0; for (let i = 0; i < P.length; i++){ const p = P[i], q = P[(i+1) % P.length], c = p[0]*q[1] - q[0]*p[1]; a += c; x += (p[0] + q[0])*c; z += (p[1] + q[1])*c; } return Math.abs(a) < 1e-6 ? cenP(P) : [x/(3*a), z/(3*a)]; };
+// oriented frame of a plan polygon: u along the long side, v across; ob.p(u, v) -> plan [x, z]
+function obE(P, ang){
+  let best = null;
+  const tryA = an => { const c = Math.cos(an), s = Math.sin(an); let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+    for (const p of P){ const u = p[0]*c + p[1]*s, v = -p[0]*s + p[1]*c; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+    const A = (u1 - u0)*(v1 - v0); if (!best || A < best.A - 1e-6) best = {A, an, u0, u1, v0, v1}; };
+  if (ang !== undefined) tryA(ang); else for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length]; if (Math.hypot(b[0]-a[0], b[1]-a[1]) > 0.5) tryA(Math.atan2(b[1]-a[1], b[0]-a[0])); }
+  let {an, u0, u1, v0, v1} = best;
+  if (ang === undefined && v1 - v0 > u1 - u0){ an += HP; const t0 = u0, t1 = u1; u0 = v0; u1 = v1; v0 = -t1; v1 = -t0; }
+  const c = Math.cos(an), s = Math.sin(an), uc = (u0 + u1)/2, vc = (v0 + v1)/2, cx = uc*c - vc*s, cz = uc*s + vc*c;
+  const p = (u, v) => [cx + u*c - v*s, cz + u*s + v*c];
+  return {cx, cz, a:an, c, s, L:u1 - u0, W:v1 - v0, p, ry:-an,
+    loc:(x, z) => { const dx = x - cx, dz = z - cz; return [dx*c + dz*s, -dx*s + dz*c]; },
+    rect:(a0, a1, b0, b1) => [p(a0, b0), p(a1, b0), p(a1, b1), p(a0, b1)]};
+}
+// 3-D point in an oriented frame
+const o3 = (ob, u, y, v) => { const q = ob.p(u, v); return [q[0], y, q[1]]; };
+// box in an oriented frame (u0..u1, v0..v1, y0..y1)
+function boxO(o, ob, u0, u1, v0, v1, y0, y1){ const q = ob.p((u0 + u1)/2, (v0 + v1)/2); boxP(o, u1 - u0, y1 - y0, v1 - v0, q[0], y0, q[1], ob.ry); }
+// hip roof over the oriented rectangle u0..u1 x v0..v1 at eaves y, rise h (ridge along the longer side)
+function hipO(o, ob, u0, u1, v0, v1, y, h){
+  const du = u1 - u0, dv = v1 - v0, P = (u, v, yy) => o3(ob, u, yy, v);
+  if (du >= dv){ const k = dv/2, vc = (v0 + v1)/2, r1 = P(u0 + k, vc, y + h), r2 = P(u1 - k, vc, y + h), A = P(u0, v0, y), B = P(u1, v0, y), C = P(u1, v1, y), E = P(u0, v1, y);
+    triP(o, A, r1, r2); triP(o, A, r2, B); triP(o, C, r2, r1); triP(o, C, r1, E); triP(o, E, r1, A); triP(o, B, r2, C); }
+  else { const k = du/2, uc = (u0 + u1)/2, r1 = P(uc, v0 + k, y + h), r2 = P(uc, v1 - k, y + h), A = P(u0, v0, y), B = P(u1, v0, y), C = P(u1, v1, y), E = P(u0, v1, y);
+    triP(o, A, r1, B); triP(o, B, r1, r2); triP(o, B, r2, C); triP(o, C, r2, E); triP(o, E, r2, r1); triP(o, E, r1, A); }
+}
+// gable roof (ridge along u when alongU, else along v) with the two gable triangles in `og` (walls) when given
+function gableO(o, ob, u0, u1, v0, v1, y, h, alongU, og){
+  const P = (u, v, yy) => o3(ob, u, yy, v);
+  if (alongU){ const vc = (v0 + v1)/2, A = P(u0, v0, y), B = P(u1, v0, y), C = P(u1, v1, y), E = P(u0, v1, y), r1 = P(u0, vc, y + h), r2 = P(u1, vc, y + h);
+    quadP(o, A, B, r2, r1); quadP(o, C, E, r1, r2); if (og){ triP(og, A, r1, E); triP(og, B, C, r2); } }
+  else { const uc = (u0 + u1)/2, A = P(u0, v0, y), B = P(u1, v0, y), C = P(u1, v1, y), E = P(u0, v1, y), r1 = P(uc, v0, y + h), r2 = P(uc, v1, y + h);
+    quadP(o, A, r1, r2, E); quadP(o, B, C, r2, r1); if (og){ triP(og, A, B, r1); triP(og, C, E, r2); } }
+}
+// tile ribs (pan and roll tiles) down both slopes of a gable / hip whose ridge runs along u (or v)
+function ribsO(o, ob, u0, u1, v0, v1, y, h, alongU, sp){
+  sp = sp || 0.55; const P = (u, v, yy) => o3(ob, u, yy, v), e = 0.05;
+  if (alongU){ const vc = (v0 + v1)/2; for (let u = u0 + sp/2; u < u1; u += sp){ for (const vv of [v0, v1]){ const a = P(u - 0.07, vv, y + e), b = P(u + 0.07, vv, y + e), c = P(u + 0.07, vc, y + h + e), d = P(u - 0.07, vc, y + h + e); quadP(o, a, b, c, d); } } }
+  else { const uc = (u0 + u1)/2; for (let v = v0 + sp/2; v < v1; v += sp){ for (const uu of [u0, u1]){ const a = P(uu, v - 0.07, y + e), b = P(uu, v + 0.07, y + e), c = P(uc, v + 0.07, y + h + e), d = P(uc, v - 0.07, y + h + e); quadP(o, a, b, c, d); } } }
+}
+// arch head profile: height above the springing at t in [0, 1] across a clear span s (kind 'r' round, 'p' pointed, 's' segmental)
+function archF(kind, s, t){ const x = 2*t - 1;
+  if (kind === 'p'){ const R = s*0.8, ax = Math.abs(x)*s/2, c = R - s/2; return Math.sqrt(Math.max(0, R*R - (ax + c)*(ax + c))); }
+  if (kind === 's') return s*0.18*(1 - x*x);
+  return s/2*Math.sqrt(Math.max(0, 1 - x*x)); }
+// an arcade wall along plan segment a -> b (outward normal side = +n): n bays of arches between piers, from y0 to yTop,
+// openings `oh` high to the springing; spandrels and piers in oW, the dark recess behind the openings in oD (optional)
+function arcadeP(oW, oD, a, b, y0, yTop, nb, oh, pw, dep, kind){
+  const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); if (L < 1) return;
+  const ux = dx/L, uz = dz/L, nx = uz, nz = -ux, bay = L/nb, s = bay - pw, P = (t, y, w) => [a[0] + ux*t + nx*w, y, a[1] + uz*t + nz*w];
+  for (let i = 0; i <= nb; i++){ const t = i*bay, q = P(t, 0, 0); boxP(oW, pw, oh + (yTop - y0 - oh), dep, q[0], y0, q[2], -Math.atan2(uz, ux)); }
+  const ys = y0 + oh, N = 8;
+  for (let i = 0; i < nb; i++){ const t0 = i*bay + pw/2;
+    for (let k = 0; k < N; k++){ const ta = k/N, tb = (k + 1)/N, xa = t0 + s*ta, xb = t0 + s*tb, ha = Math.min(yTop - ys, archF(kind, s, ta)), hb = Math.min(yTop - ys, archF(kind, s, tb));
+      for (const w of [dep/2, -dep/2]) quadP(oW, P(xa, ys + ha, w), P(xb, ys + hb, w), P(xb, yTop, w), P(xa, yTop, w));
+      quadP(oW, P(xa, ys + ha, dep/2), P(xa, ys + ha, -dep/2), P(xb, ys + hb, -dep/2), P(xb, ys + hb, dep/2)); }
+    if (oD){ const q0 = P(t0, 0, -dep/2 - 1.6), q1 = P(t0 + s, 0, -dep/2 - 1.6); quadP(oD, [q0[0], y0, q0[2]], [q1[0], y0, q1[2]], [q1[0], yTop, q1[2]], [q0[0], yTop, q0[2]]); }
+  }
+  // top beam
+  const m = P(L/2, 0, 0); boxP(oW, L + pw, 0.35, dep + 0.1, m[0], yTop - 0.05, m[2], -Math.atan2(uz, ux));
+}
+// balustrade along a segment: rail, base, balusters every sp
+function balP(o, a, b, y, h, sp){ const L = Math.hypot(b[0]-a[0], b[1]-a[1]); if (L < 0.5) return; const n = Math.max(1, Math.round(L/sp));
+  wallP(o, a, b, 0.3, y, y + 0.15); wallP(o, a, b, 0.32, y + h - 0.12, y + h);
+  for (let k = 0; k <= n; k++){ const t = k/n; boxP(o, 0.13, h - 0.27, 0.13, a[0] + (b[0]-a[0])*t, y + 0.15, a[1] + (b[1]-a[1])*t, 0); } }
+// chimney stack
+function chimP(o, oc, x, z, y0, y1, w){ boxP(o, w, y1 - y0, w*0.8, x, y0, z, 0); boxP(oc, w + 0.25, 0.3, w*0.8 + 0.25, x, y1, z, 0); }
+// abstract shop signs (no letters): flat coloured panels hung off a facade edge, self-lit at night
+const SIGNC = ['#c83c32', '#e0b23a', '#2f7fb8', '#3c9a5c', '#d8d2c4', '#8a3c8c', '#e07a2e'];
+function signsP(B, a, b, y0, y1, n, out, rng){
+  const dx = b[0]-a[0], dz = b[1]-a[1], L = Math.hypot(dx, dz); if (L < 2) return; const ux = dx/L, uz = dz/L, nx = uz*out, nz = -ux*out;
+  for (let i = 0; i < n; i++){ const t = (i + 0.5)/n*L, w = Math.min(L/n*0.8, 2.5 + rng()*3), h = 0.9 + rng()*1.4, y = y0 + rng()*(y1 - y0 - h), col = SIGNC[(rng()*SIGNC.length) | 0];
+    const x = a[0] + ux*t + nx*0.25, z = a[1] + uz*t + nz*0.25;
+    boxP(B.p({c:col, glow:col, gk:0.55}), w, h, 0.18, x, y, z, -Math.atan2(uz, ux)); }
+}
+// per-floor window bands on every edge of P: glass band in og (lit spec), spandrel in the walls
+function floorsP(og, P, y0, y1, fh, gh, off){ off = off || 0.06;
+  for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length]; if (Math.hypot(b[0]-a[0], b[1]-a[1]) < 0.8) continue; const [nx, nz] = outN(P, i);
+    for (let y = y0; y + 0.5 < y1; y += fh){ const t = Math.min(y + gh, y1 - 0.1); quadP(og, [a[0]+nx*off, y, a[1]+nz*off], [b[0]+nx*off, y, b[1]+nz*off], [b[0]+nx*off, t, b[1]+nz*off], [a[0]+nx*off, t, a[1]+nz*off]); } } }
+// a stepped AC / balcony relief on residential facades: small boxes every bay and floor (deterministic)
+function acP(o, P, y0, y1, fh, sp, rng, p){ for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length], ex = b[0]-a[0], ez = b[1]-a[1], L = Math.hypot(ex, ez); if (L < sp) continue;
+  const [nx, nz] = outN(P, i), n = Math.floor(L/sp), ux = ex/L, uz = ez/L;
+  for (let y = y0 + 1.1; y + 0.8 < y1; y += fh) for (let k = 0; k < n; k++){ if (rng() > (p || 0.45)) continue; const t = (k + 0.5)*L/n; boxP(o, 0.9, 0.6, 0.55, a[0] + ux*t + nx*0.3, y, a[1] + uz*t + nz*0.3, -Math.atan2(uz, ux)); } } }
+
+// ---- generic pieces (from hk50a / hk50b)
+// offset a plan polygon: d > 0 outward, d < 0 inward (offP of the shared helpers takes the opposite sign)
+const offO = (P, d) => offP(P, -d);
+function hipAny(o, P, y, h, ins){ const Q = offO(P, -ins), n = P.length;
+  for (let i = 0; i < n; i++){ const j = (i+1) % n; quadP(o, [P[i][0], y, P[i][1]], [P[j][0], y, P[j][1]], [Q[j][0], y + h, Q[j][1]], [Q[i][0], y + h, Q[i][1]]); }
+  flatP(o, Q, y + h); }
+function parP(o, P, y, h, t){ for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length]; wallP(o, a, b, t || 0.25, y, y + h); } }
+const edgeTo = (P, dx, dz, minL) => { let bi = 0, bs = -1e9; for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length], L = Math.hypot(b[0]-a[0], b[1]-a[1]); if (L < (minL || 5)) continue; const [nx, nz] = outN(P, i), sc = nx*dx + nz*dz + L*0.002; if (sc > bs){ bs = sc; bi = i; } } return bi; };
+const E = (P, i) => [P[i], P[(i+1) % P.length]];
+const place = (key, lat, lon) => SG_PLACES.push({type:key, lat, lon, rot:0});
+// a secondary key built from part of a target's rings: rings shifted by -c, placed at the anchor + c
+const placeSub = (key, k, c) => SG_PLACES.push(Object.assign({type:key, rot:0}, LL(TGT[k][0], TGT[k][1], c[0], c[1])));
+const ringsC = (k, names) => cenA([].concat(...names.map(n => D[k][n])));
+const stripU = (P, ob, a, b) => { const n = [ob.c, ob.s]; let Q = clipP(P, n[0], n[1], -(a + ob.cx*n[0] + ob.cz*n[1])); Q = clipP(Q, -n[0], -n[1], b + ob.cx*n[0] + ob.cz*n[1]); return Q; };
+const stripV = (P, ob, a, b) => { const n = [-ob.s, ob.c]; let Q = clipP(P, n[0], n[1], -(a + ob.cx*n[0] + ob.cz*n[1])); Q = clipP(Q, -n[0], -n[1], b + ob.cx*n[0] + ob.cz*n[1]); return Q; };
+const TGT = {hkstatetheatre:[22.290441, 114.195442], hksunbeam:[22.291416, 114.19992], hklinfa:[22.279568, 114.192924], hkhawpar:[22.275337, 114.195348], hknoonday:[22.282598, 114.183816], hkleegarden2:[22.27874, 114.185428], hkleegarden3:[22.277857, 114.185259], hkleetheatre:[22.278296, 114.183128], hkhanglung:[22.280212, 114.185953], hkparklane:[22.281174, 114.186364], hkeastpoint:[22.280434, 114.184266], hkcentrallib:[22.27991, 114.189642], hkqueenscollege:[22.281049, 114.191597], hkstpaulhosp:[22.278623, 114.188048], hkwindsorhouse:[22.280371, 114.186468], hkcitycorp:[22.286276, 114.190262], hklesommet:[22.288032, 114.195005], hkislandlodge:[22.292361, 114.201709], hkcitygarden:[22.290298, 114.194178], hknpferry:[22.294152, 114.200875], hkoistreet:[22.28903, 114.193041], hksanatorium:[22.269462, 114.182846], hkbroadwood:[22.272118, 114.186283], hkshueyan:[22.28603, 114.198201], hkvictoriacentre:[22.287235, 114.190333], hkstmarycwb:[22.278505, 114.188825], hkkingyinlei:[22.266753, 114.180866], hkstjude:[22.289298, 114.197843], hknpmethodist:[22.288535, 114.196207]};
+// page ground relative to the landmark's placed base; offline (kit: base 0) relative to the ground at the anchor, so the preview stands at y ~ 0
+const G0 = k => { const G = mkG(TGT[k][0], TGT[k][1]); try { if (LMCTX && LMCTX.u && LMCTX.u.base && LMCTX.u.base.value === 0){ const g = G(0, 0); return (x, z) => G(x, z) - g; } } catch (e){} return G; };
+// LandsD levels: the reference ring's base (mPD) sits on the page ground under that ring; every other LandsD base / top keeps its real offset
+function mkZ(k, ref, c){
+  const G1 = G0(k), G = c ? (x, z) => G1(x + c[0], z + c[1]) : G1, P = c ? shiftP(D[k][ref], -c[0], -c[1]) : D[k][ref], g0 = gMin(G, P) + 0.15, b0 = DI[k][ref][0];
+  return {G, g0, y:m => g0 + (m - b0), top:nm => g0 + DI[k][nm][1] - b0, base:nm => g0 + DI[k][nm][0] - b0,
+    foot:(Q, y) => Math.min(gMin(G, Q), y) - 4};
+}
+// foundation / plinth from below the lowest page ground to y
+const found = (B, col, P, Z, y) => prismP(B.p(col), P, Z.foot(P, y), y, true);
+// curtain-wall or punched-window tower: lit glass body (m:1), spandrel bands per floor, mullions / piers, roof slab
+function towerT(B, P, y0, y1, o){
+  prismP(B.p(o.g), P, y0, y1, true);
+  if (o.sb) bandsP(B.p(o.sb), P, y0, y1 - 0.4, o.fh || 3.8, o.bh || 1.1, 0.08);
+  if (o.mu) mullP(B.p(o.mu), P, y0, y1, o.sp || 1.6, o.mw || 0.16, 0.1, null, o.md);
+  if (o.pier) mullP(B.p(o.pier), P, y0, y1, o.psp || 4.5, o.pw || 0.8, 0.05, null, o.pd || 0.6);
+  flatP(B.p(o.roof || '#8f9295'), P, y1);
+}
+// roof furniture: parapet band, a plant room set in from the edge
+function roofT(B, P, y, o){
+  if (o.par) parP(B.p(o.par), P, y, o.ph || 1.2, 0.35);
+  if (o.plant){ const Q = offO(P, -(o.ins || 3.5)); if (Math.abs(area2(Q)) > 20) prismP(B.p(o.plant), Q, y, y + (o.plh || 4.5)); }
+}
+// podium: lit shop fronts at street level, cladding above with floor bands, a canopy on the street edges
+function podT(B, P, y0, y1, o){
+  prismP(B.p(o.w), P, y0, y1);
+  floorsP(B.p(o.shop || {c:'#4d5357', glow:'#ffe2b0', gk:0.55}), P, y0 + 0.3, Math.min(y1, y0 + 4.6), 5, 3.6, 0.07);
+  if (o.g) floorsP(B.p(o.g), P, y0 + 5.2, y1 - 0.8, o.fh || 4.2, o.gh || 2.2, 0.07);
+  if (o.can) for (let i = 0; i < P.length; i++){ const [a, b] = E(P, i), L = Math.hypot(b[0]-a[0], b[1]-a[1]); if (L < 6) continue; const [nx, nz] = outN(P, i);
+    boxP(B.p(o.can), L*0.92, 0.35, 2.2, (a[0]+b[0])/2 + nx*1.1, y0 + 4.8, (a[1]+b[1])/2 + nz*1.1, -Math.atan2(b[1]-a[1], b[0]-a[0])); }
+}
+// lancet window: rectangle + pointed head, on the outside of plan segment a -> b at position t (m), width w, sill y0, springing y1
+function lancetP(o, a, b, t, w, y0, y1, off){
+  const dx = b[0]-a[0], dz = b[1]-a[1], L = Math.hypot(dx, dz), ux = dx/L, uz = dz/L, s = outSide(a, b), nx = uz*s, nz = -ux*s, of = off || 0.07;
+  const P = (q, y) => [a[0] + ux*q + nx*of, y, a[1] + uz*q + nz*of], h = w*0.85;
+  quadP(o, P(t - w/2, y0), P(t + w/2, y0), P(t + w/2, y1), P(t - w/2, y1)); triP(o, P(t - w/2, y1), P(t + w/2, y1), P(t, y1 + h));
+}
+let OUTS = 1; const outSide = () => OUTS;
+// lancets along every edge of P longer than minL, spaced sp
+function lancetsP(o, P, y0, y1, sp, w, minL){
+  OUTS = area2(P) > 0 ? 1 : -1;
+  for (let i = 0; i < P.length; i++){ const [a, b] = E(P, i), L = Math.hypot(b[0]-a[0], b[1]-a[1]); if (L < (minL || sp)) continue; const n = Math.max(1, Math.floor(L/sp)), s0 = (L - n*sp)/2 + sp/2;
+    for (let k = 0; k < n; k++) lancetP(o, a, b, s0 + k*sp, w, y0, y1); }
+  OUTS = 1;
+}
+// buttresses along the edges of P (every sp), depth d, stepped once
+function buttP(o, P, y0, y1, sp, d, w, minL){
+  for (let i = 0; i < P.length; i++){ const [a, b] = E(P, i), L = Math.hypot(b[0]-a[0], b[1]-a[1]); if (L < (minL || sp)) continue; const [nx, nz] = outN(P, i), ux = (b[0]-a[0])/L, uz = (b[1]-a[1])/L, n = Math.max(1, Math.round(L/sp)), ry = -Math.atan2(uz, ux);
+    for (let k = 0; k <= n; k++){ const t = k/n*L, x = a[0] + ux*t, z = a[1] + uz*t;
+      boxP(o, w, (y1 - y0)*0.6, d, x + nx*d/2, y0, z + nz*d/2, ry); boxP(o, w*0.9, (y1 - y0)*0.4, d*0.6, x + nx*d*0.3, y0 + (y1 - y0)*0.6, z + nz*d*0.3, ry); } }
+}
+// colonnade / verandah on the outside of segment a -> b: columns every sp, an entablature, a floor slab, optional balustrade
+function colonP(oC, oS, a, b, y0, y1, sp, depth, r, bal){
+  const dx = b[0]-a[0], dz = b[1]-a[1], L = Math.hypot(dx, dz); if (L < 2) return; const ux = dx/L, uz = dz/L, nx = uz*OUTS, nz = -ux*OUTS, n = Math.max(1, Math.round(L/sp)), ry = -Math.atan2(uz, ux);
+  for (let k = 0; k <= n; k++){ const t = k/n*L, x = a[0] + ux*t + nx*depth, z = a[1] + uz*t + nz*depth; segP(oC, [x, y0, z], [x, y1 - 0.6, z], r, 8); boxP(oC, r*2.6, 0.3, r*2.6, x, y0, z, ry); boxP(oC, r*2.6, 0.3, r*2.6, x, y1 - 0.9, z, ry); }
+  const m = [(a[0]+b[0])/2 + nx*depth/2, (a[1]+b[1])/2 + nz*depth/2]; boxP(oS, L, 0.6, depth + r*2.2, m[0], y1 - 0.6, m[1], ry);
+  if (bal){ const p = [a[0] + nx*depth, a[1] + nz*depth], q = [b[0] + nx*depth, b[1] + nz*depth]; balP(oS, p, q, y0, 1.0, 0.45); }
+}
+
+// =====================================================================================================================
+// ★ State Theatre, 277-291 King's Road, North Point (opened 1952 as the Empire Theatre; George W. Grey and Liu Sun-fo; Grade I, 2017; conserved
+// for New World Development by Purcell / WilkinsonEyre, completion anticipated 2026).
+// docomomo (State Theatre report): the auditorium roof "is suspended from free parabola-like arches" of concrete that "rise high over the
+// building"; the arches have "a vertical tangent in their lower part" and act as "enlarged columns", "roughly 4 m" apart; the concrete hangers
+// "taking only tension forces" are "nine in number"; auditorium about 20 m wide, about 35 m long, maximum height 13 m; annex zone roughly 7 m;
+// arch top "approx. 27 m over street level". Purcell: "parabolic lattice beam trusses with the roof deck slung beneath"; a bas relief by Mei
+// Yutian above the main entrance. Walk in Hong Kong heritage assessment: a curved corner elevation with a streamlined deep canopy along the curve.
+// Plan: OSM w427345195 (outline) and w427345131 (the 20 m auditorium between the two annex strips). Five arches about 4.4 m apart over the
+// auditorium and nine hangers per arch: the count is read from the cited spacing and photographs (estimate); lattice web, chord depths, front
+// block height (13 m) and facade colours are approximations. The relief is shown as a plain raised panel (no figures).
+// =====================================================================================================================
+LANDMARKS.hkstatetheatre = {zh:'皇都戏院', en:'State Theatre', cat:'old', r:28, h:27, lt:{m:0, c:'#ffe6c0', k:0.75, anim:'breathe'},
+  build(){
+    const g = new THREE.Group(), B = mkB(), G = G0('hkstatetheatre'), P = D.hkstatetheatre.o, Pa = D.hkstatetheatre.aud;
+    const CR = '#e9e1cf', CR2 = '#d8cdb6', CO = '#cfc9bd', CO2 = '#b9b3a6', SL = '#d9d3c8', GL = {c:'#3a4044', glow:'#ffd9a0', gk:0.6};
+    // auditorium frame: u across the 20 m hall (west -> east), +v towards King's Road (the curved front)
+    const ob = obE(Pa, Math.atan2(5.5 - 11.3, 11.9 + 8.1)), hu = ob.W > ob.L ? ob.W/2 : ob.L/2;
+    let v0 = 1e9, v1 = -1e9; for (const p of P){ const q = ob.loc(p[0], p[1]); v0 = Math.min(v0, q[1]); v1 = Math.max(v1, q[1]); }
+    let a0 = 1e9, a1 = -1e9; for (const p of Pa){ const q = ob.loc(p[0], p[1]); a0 = Math.min(a0, q[1]); a1 = Math.max(a1, q[1]); }
+    const uA = ob.L/2 - 0.2, front = ob.p(0, v1), y0 = G(front[0], front[1]) + 0.15, yAn = y0 + 7, yF = y0 + 13, yAud = y0 + 13, yTop = y0 + 27;
+    prismP(B.p('#8e8a84'), P, Math.min(gMin(G, P), y0) - 4, y0, true);
+    // annex strips either side of the hall (7 m) and the front block on King's Road (13 m, estimate): the outline cut by the frame
+    const side = s => stripU(P, ob, s < 0 ? -40 : uA, s < 0 ? -uA : 40);
+    for (const s of [-1, 1]){ const Q = side(s); if (Q.length < 3) continue; prismP(B.p(CR), Q, y0, yAn); flatP(B.p('#9b978f'), Q, yAn + 0.02); parP(B.p(CR2), Q, yAn, 0.9, 0.25);
+      winsP(B.p({c:'#40484c', glow:'#ffe2b4', gk:0.4}), Q, y0 + 3.6, yAn - 0.8, 3.4, 2.6, 1.3, 1.6, 0.06); }
+    const Pf = stripV(P, ob, a1, 40), Ph = stripV(stripU(P, ob, -uA, uA), ob, -40, a1);
+    // the hall: thin concrete walls, roof deck slung beneath the arches with a shallow curve (rise estimate)
+    prismP(B.p(CO), Ph, y0, yAud - 1.4);
+    { const N = 10, rise = 1.4, yR = (u) => yAud - rise + rise*(1 - Math.pow(u/uA, 2));
+      const bb = (() => { let m = [1e9, -1e9]; for (const p of Ph){ const q = ob.loc(p[0], p[1]); m[0] = Math.min(m[0], q[1]); m[1] = Math.max(m[1], q[1]); } return m; })();
+      const secs = []; for (let i = 0; i <= N; i++){ const u = -uA + 2*uA*i/N; secs.push([o3(ob, u, yR(u), bb[0]), o3(ob, u, yR(u), bb[1])]); }
+      const R = B.p('#bdb7aa'); for (let i = 0; i < N; i++) quadP(R, secs[i][0], secs[i+1][0], secs[i+1][1], secs[i][1]);
+      for (const vv of [bb[0], bb[1]]){ const W = B.p(CO); for (let i = 0; i < N; i++){ const ua = -uA + 2*uA*i/N, ub = ua + 2*uA/N; quadP(W, o3(ob, ua, yAud - 1.4, vv), o3(ob, ub, yAud - 1.4, vv), o3(ob, ub, yR(ub), vv), o3(ob, ua, yR(ua), vv)); } }
+      // ribbed slab: shallow ribs across the deck
+      for (let k = 1; k < 8; k++){ const v = lerp(bb[0], bb[1], k/8); for (let i = 0; i < N; i++){ const ua = -uA + 2*uA*i/N, ub = ua + 2*uA/N; segP(B.p(CO2), o3(ob, ua, yR(ua) + 0.12, v), o3(ob, ub, yR(ub) + 0.12, v), 0.12, 3); } } }
+    // the parabola-like arches: lattice of two concrete chords with a diagonal web, vertical at the foot (enlarged columns at the hall walls)
+    const NA = 5, sp = (a1 - a0 - 4)/(NA - 1), AC = B.p('#d6d0c3'), AW = B.p('#cbc4b6');
+    const arch = (t, d) => { const s = Math.abs(t), yy = Math.pow(Math.max(0, 1 - Math.pow(s, 2.2)), 0.55); return [t*(uA + 0.4 - d*0.35), y0 + (yTop - y0 - d)*yy]; };
+    for (let i = 0; i < NA; i++){ const v = a0 + 2 + sp*i, M = 28, out = [], inn = [];
+      for (let k = 0; k <= M; k++){ const t = -1 + 2*k/M, a = arch(t, 0), b = arch(t, 1.6); out.push(o3(ob, a[0], a[1], v)); inn.push(o3(ob, b[0], Math.max(y0, b[1]), v)); }
+      for (let k = 0; k < M; k++){ segP(AC, out[k], out[k+1], 0.32, 4); if (inn[k][1] > yAud - 1 || inn[k+1][1] > yAud - 1) segP(AC, inn[k], inn[k+1], 0.24, 4); }
+      for (let k = 1; k < M; k++){ if (inn[k][1] < yAud - 0.5) continue; segP(AW, out[k], inn[k + (k % 2 ? 1 : -1)], 0.12, 3); segP(AW, out[k], inn[k], 0.1, 3); }
+      // nine hangers down to the roof deck
+      for (let h = 1; h <= 9; h++){ const t = -0.8 + 1.6*(h - 1)/8, b = arch(t, 1.6); if (b[1] < yAud + 0.3) continue; const u = b[0]; segP(AW, o3(ob, u, b[1], v), o3(ob, u, yAud - 1.4 + 1.4*(1 - Math.pow(u/uA, 2)), v), 0.09, 3); }
+      // feet: the arch legs carried down the hall walls as broad piers
+      for (const s of [-1, 1]) boxO(B.p(CO2), ob, s*uA - 0.45, s*uA + 0.45, v - 0.4, v + 0.4, y0, yAud - 0.5); }
+    // the front block: curved corner elevation, deep streamlined canopy, colour blocks, the relief panel over the entrance
+    if (Pf.length > 2){
+      prismP(B.p(CR), Pf, y0, yF); flatP(B.p('#9b978f'), Pf, yF + 0.02); parP(B.p(CR2), Pf, yF, 1.0, 0.3);
+      const fi = edgeTo(Pf, ob.p(0, 1)[0] - ob.cx, ob.p(0, 1)[1] - ob.cz, 3);
+      floorsP(B.p(GL), Pf, y0 + 0.3, y0 + 4.0, 5, 3.6, 0.07);
+      winsP(B.p({c:'#3f474b', glow:'#ffe2b4', gk:0.45}), Pf, y0 + 6.2, yF - 1.4, 3.3, 2.4, 1.2, 1.8, 0.07);
+      // canopy: a band offset round the front edges (those facing the street)
+      for (let i = 0; i < Pf.length; i++){ const [a, b] = E(Pf, i), L = Math.hypot(b[0]-a[0], b[1]-a[1]); if (L < 1.2) continue; const [nx, nz] = outN(Pf, i), q = ob.loc((a[0]+b[0])/2, (a[1]+b[1])/2);
+        if (nx*(ob.p(0, 1)[0] - ob.cx) + nz*(ob.p(0, 1)[1] - ob.cz) < 0.2 || q[1] < a1 + 1) continue;
+        boxP(B.p(SL), L + 0.35, 0.45, 3.2, (a[0]+b[0])/2 + nx*1.6, y0 + 4.3, (a[1]+b[1])/2 + nz*1.6, -Math.atan2(b[1]-a[1], b[0]-a[0]));
+        boxP(B.p({c:'#efe7d6', glow:'#fff0d0', gk:0.5}), L + 0.35, 0.12, 0.2, (a[0]+b[0])/2 + nx*3.2, y0 + 4.45, (a[1]+b[1])/2 + nz*3.2, -Math.atan2(b[1]-a[1], b[0]-a[0])); }
+      // colour blocks overlapping on the upper front (muted tones) and the relief panel at the centre of the curve
+      const [a, b] = E(Pf, fi), [nx, nz] = outN(Pf, fi), L = Math.hypot(b[0]-a[0], b[1]-a[1]), ry = -Math.atan2(b[1]-a[1], b[0]-a[0]), m = [(a[0]+b[0])/2, (a[1]+b[1])/2];
+      boxP(B.p('#c9b79a'), Math.min(L*0.9, 9), yF - y0 - 6, 0.35, m[0] + nx*0.2, y0 + 5.2, m[1] + nz*0.2, ry);
+      boxP(B.p({c:'#e3d9c3', glow:'#fff2d6', gk:0.35}), Math.min(L*0.75, 7.5), yF - y0 - 7.4, 0.3, m[0] + nx*0.45, y0 + 5.9, m[1] + nz*0.45, ry);
+      for (let k = 0; k < 6; k++) boxP(B.p('#d2c7b0'), Math.min(L*0.75, 7.5)*(0.2 + 0.12*(k % 3)), 0.25, 0.25, m[0] + nx*0.62, y0 + 6.6 + k*0.85, m[1] + nz*0.62, ry);
+    }
+    B.flush(g); return g; }};
+place('hkstatetheatre', ...TGT.hkstatetheatre);
+
+// =====================================================================================================================
+// ★ Lin Fa Kung, Lin Fa Kung Street West, Tai Hang (probably 1863; declared monument 2014). LegCo brief (L.N. 130 of 2014): "Its front hall is a
+// structure in half-octagonal shape and with a double-eaves-tented roof" (重檐攢尖頂), "connected to the rectangular main (rear) hall without
+// internal courtyard in-between"; "the main hall with a pitched roof" sits on rocks where "a big boulder is exposed on the ground surface"; "its
+// front hall is built on a granite arched terrace"; "an arched opening with a balustrade" in the middle of the facade; "two staircases on the left
+// and right ends of the front hall"; the ridge "richly ornamented with Shiwan" figurines in the middle, plaster moulding at both ends; "modern stone
+// effect ceramic tiles" on the external grey brick walls; on a hill slope "facing the sea".
+// Plan: LandsD ring (base 6.2, top 13.7 mPD: 7.5 m) = OSM w545009671; the half-octagon (front, north-west) and the 14 x 6.4 m rear hall are read
+// off that ring. Terrace height, eaves levels, roof pitches and tile colours are approximations. Place of worship: buildings only, no figures — the
+// ridge ornament is a coloured band.
+// =====================================================================================================================
+LANDMARKS.hklinfa = {zh:'大坑莲花宫', en:'Lin Fa Kung (Tai Hang)', cat:'old', r:12, h:8, lt:{m:0, c:'#ffdcae', k:0.85, anim:'breathe'},
+  build(){
+    const g = new THREE.Group(), B = mkB(), Z = mkZ('hklinfa', 'h'), P = D.hklinfa.h;
+    const ob = obE(P, -48.2*PI/180), Q = (u, v) => ob.p(u, v), y0 = Z.g0, yT = Z.top('h');
+    const ST = '#d3cbbb', ST2 = '#bdb4a2', GR = '#a8a39a', GR2 = '#8f8a80', TL = '#5f6a5e', TL2 = '#4f5a4f', GT = '#3f7a52', RD = '#a33a2a';
+    const yt = y0 + 1.6, ye1 = y0 + 4.3, ye2 = y0 + 5.7, yr = y0 + 4.6;
+    // front hall: the half-octagon read off the ring (u across, v towards the back / the hill)
+    const FH = [[-4.5, 0.4], [-4.5, -3.1], [-1.8, -5.6], [2.2, -5.5], [4.9, -3.0], [5.0, 0.4]].map(q => Q(q[0], q[1]));
+    const RH = ob.rect(-6.9, 7.0, 0.4, 6.8);
+    found(B, GR2, P, Z, y0);
+    // the boulder under the rear hall
+    { const rk = B.p('#8b867b'), c = Q(1.5, 3.8), R = []; for (let j = 0; j < 9; j++){ const an = j/9*TAU; R.push([c[0] + Math.cos(an)*(4.2 + 0.8*Math.sin(3*an)), c[1] + Math.sin(an)*(2.6 + 0.5*Math.cos(2*an))]); }
+      loftP(rk, [R.map(p => [p[0], y0 - 0.5, p[1]]), R.map(p => [lerp(p[0], c[0], 0.2), yt + 0.2, lerp(p[1], c[1], 0.2)])], true); }
+    // granite arched terrace under the front hall: piers and shallow arches on the front faces
+    prismP(B.p(GR), offO(FH, 0.15), y0, yt);
+    for (let i = 0; i < FH.length - 1; i++){ const [a, b] = [FH[i], FH[i+1]], L = Math.hypot(b[0]-a[0], b[1]-a[1]), [nx, nz] = outN(FH, i), n = Math.max(1, Math.round(L/2.0));
+      for (let k = 0; k < n; k++){ const t = (k + 0.5)/n, x = lerp(a[0], b[0], t) + nx*0.17, z = lerp(a[1], b[1], t) + nz*0.17, w = L/n - 0.55;
+        boxP(B.p('#4a4740'), w, 0.85, 0.08, x, y0 + 0.15, z, -Math.atan2(b[1]-a[1], b[0]-a[0]));
+        for (let s = 0; s < 5; s++){ const t0 = s/5, ah = 0.35*Math.sin(PI*(t0 + 0.1)); boxP(B.p('#4a4740'), w/5, ah, 0.08, x + (b[0]-a[0])/L*w*(t0 - 0.4), y0 + 1.0, z + (b[1]-a[1])/L*w*(t0 - 0.4), -Math.atan2(b[1]-a[1], b[0]-a[0])); } } }
+    // the two staircases at the left and right ends of the front hall (rising along the side faces to the terrace)
+    for (const s of [-1, 1]) for (let k = 0; k < 6; k++){ const q = Q(s*(5.4 + 0.1), -2.6 + k*0.42); boxP(B.p(GR), 1.1, (yt - y0)*(k + 1)/6, 0.45, q[0], y0, q[1], ob.ry); }
+    // front hall walls (stone-effect tiles over grey brick), granite door frame, the central arched opening with a balustrade
+    prismP(B.p(ST), FH, yt, ye1, true);
+    bandsP(B.p(ST2), FH, yt, ye1, 0.6, 0.06, 0.04);
+    { const a = FH[2], b = FH[3], [nx, nz] = outN(FH, 2), m = [(a[0]+b[0])/2 + nx*0.08, (a[1]+b[1])/2 + nz*0.08], ry = -Math.atan2(b[1]-a[1], b[0]-a[0]);
+      boxP(B.p(GR), 2.4, 2.6, 0.2, m[0], yt, m[1], ry); boxP(B.p({c:'#3a2a22', glow:'#ffcf8a', gk:0.7}), 1.7, 2.0, 0.26, m[0], yt, m[1], ry);
+      for (let k = 0; k < 7; k++){ const t = (k - 3)/3*0.85, x = m[0] + (b[0]-a[0])/4*t + nx*0.12, z = m[1] + (b[1]-a[1])/4*t + nz*0.12; boxP(B.p(GR), 0.12, 2.0*Math.sqrt(1 - t*t*0.6) + 0.1, 0.12, x, yt + 0.1, z, ry); }
+      const p0 = [m[0] - (b[0]-a[0])*0.3 + nx*0.5, m[1] - (b[1]-a[1])*0.3 + nz*0.5], p1 = [m[0] + (b[0]-a[0])*0.3 + nx*0.5, m[1] + (b[1]-a[1])*0.3 + nz*0.5];
+      balP(B.p(GR), p0, p1, yt, 0.85, 0.3); }
+    for (const i of [1, 3]){ const [a, b] = [FH[i], FH[i+1]], [nx, nz] = outN(FH, i), m = [(a[0]+b[0])/2 + nx*0.08, (a[1]+b[1])/2 + nz*0.08]; boxP(B.p({c:'#3d342c', glow:'#ffd29a', gk:0.5}), 0.9, 1.2, 0.18, m[0], yt + 1.0, m[1], -Math.atan2(b[1]-a[1], b[0]-a[0])); }
+    // double eaves of the tented roof: lower skirt, short drum, upper pyramid to the apex
+    const FHo = offO(FH, 0.75), FHi = offO(FH, -1.0), FHd = offO(FH, -1.15), ap = Q(0.25, -1.4);
+    loftP(B.p(TL), [FHo.map(p => [p[0], ye1 - 0.25, p[1]]), FHi.map(p => [p[0], ye1 + 0.8, p[1]])]);
+    prismP(B.p(ST), FHd, ye1 + 0.5, ye2, true);
+    bandsP(B.p(RD), FHd, ye2 - 0.55, ye2, 1, 0.3, 0.05);
+    const FHu = offO(FHd, 0.7);
+    loftP(B.p(TL), [FHu.map(p => [p[0], ye2 - 0.1, p[1]]), FHu.map(p => [lerp(p[0], ap[0], 0.55), lerp(ye2, yT - 0.4, 0.62), lerp(p[1], ap[1], 0.55)]), FHu.map(() => [ap[0], yT - 0.4, ap[1]])]);
+    lineRingP(B.p(GT), FHo, ye1 - 0.2, 0.12, 4); lineRingP(B.p(GT), FHu, ye2 - 0.05, 0.12, 4);
+    for (const p of FHu) segP(B.p(TL2), [p[0], ye2 + 0.02, p[1]], [ap[0], yT - 0.35, ap[1]], 0.1, 3);
+    boxP(B.p('#c8a24a'), 0.45, 0.4, 0.45, ap[0], yT - 0.45, ap[1], ob.ry); segP(B.p('#c8a24a'), [ap[0], yT - 0.1, ap[1]], [ap[0], yT, ap[1]], 0.16, 6);
+    // rear (main) hall: walls on the rock, pitched roof with the ridge along its length, gables at the ends, ornamented ridge
+    prismP(B.p(ST), RH, yt, yr, true); bandsP(B.p(ST2), RH, yt, yr, 0.6, 0.06, 0.04);
+    winsP(B.p({c:'#3d342c', glow:'#ffd29a', gk:0.45}), RH, yt + 1.2, yt + 2.3, 3, 2.8, 0.9, 1.1, 0.06);
+    const rh = yT - 0.75 - yr;
+    gableO(B.p(TL), ob, -7.2, 7.3, 0.1, 7.1, yr, rh, true, B.p(ST2)); ribsO(B.p(TL2), ob, -7.2, 7.3, 0.1, 7.1, yr, rh, true, 0.45);
+    boxO(B.p('#7d807b'), ob, -6.8, 6.9, 3.35, 3.85, yr + rh - 0.1, yr + rh + 0.3);
+    { const cols = ['#3f7f5a', '#c8a24a', '#2f6aa0', '#b5523a', '#c8a24a', '#3f7f5a']; for (let k = 0; k < 6; k++){ const u0 = -3.6 + 7.2*k/6; boxO(B.p({c:cols[k], glow:cols[k], gk:0.15}), ob, u0 + 0.06, u0 + 1.14, 3.4, 3.8, yr + rh + 0.3, yr + rh + 0.75); } }
+    for (const s of [-1, 1]){ const q = Q(s*6.4, 3.6); boxP(B.p('#e2dccd'), 0.6, 0.7, 0.5, q[0], yr + rh + 0.2, q[1], ob.ry); }
+    B.flush(g); return g; }};
+place('hklinfa', ...TGT.hklinfa);
+
+// =====================================================================================================================
+// ★ Haw Par Mansion (Villa Haw Par), 15A Tai Hang Road (1935, for the Aw family of Tiger Balm; Grade I 2009). Wikipedia: "three-storey Haw Par
+// Mansion", "Chinese Renaissance style"; DEVB: "Chinese Eclectic architectural style", a "Western architectural design approach in its concept and
+// layout" with "decorations of traditional Chinese architectural features, such as the moon gates"; Localiiz: "a façade built from ivory stones and
+// red bricks topped with glazed green tiles".
+// Plan: LandsD ring (base 59.4, top 77.7 mPD: 18.3 m) = OSM w671185103, read in a frame along its long north-east side: the three-storey main block,
+// the projecting bays on the front (north-west, towards Tai Hang Road and the harbour), the rotated wing at the east end. Storey heights, which parts
+// rise to three storeys, roof forms (green-tiled hip and tented roofs with raised ends), verandah arches and the red-brick banding are approximations.
+// =====================================================================================================================
+LANDMARKS.hkhawpar = {zh:'虎豹别墅', en:'Haw Par Mansion', cat:'old', r:24, h:19, lt:{m:0, c:'#ffe8c4', k:0.8, anim:'breathe'},
+  build(){
+    const g = new THREE.Group(), B = mkB(), Z = mkZ('hkhawpar', 'h'), P = D.hkhawpar.h, ob = obE(P, -35*PI/180), Q = (u, v) => ob.p(u, v);
+    const IV = '#ece3cf', IV2 = '#ddd2b9', RB = '#a5503a', RB2 = '#8f4231', GT = '#4f8a52', GT2 = '#3f7444', GLD = '#c8a24a', y0 = Z.g0, yT = Z.top('h');
+    const f1 = y0 + 4.2, f2 = y0 + 7.8, f3 = y0 + 11.4, GLs = {c:'#3c4a50', glow:'#ffe0b0', gk:0.5};
+    found(B, '#8e8a84', P, Z, y0);
+    // two storeys over the whole ring: ivory walls, red-brick string courses and quoins
+    prismP(B.p(IV), P, y0, f2, true);
+    bandsP(B.p(RB), P, y0 + 0.2, f2, 3.6, 0.35, 0.06);
+    prismP(B.p(RB2), offO(P, 0.05), y0, y0 + 0.9, true);
+    mullP(B.p(RB), P, y0, f2, 4.2, 0.55, 0.05, null, 0.12);
+    winsP(B.p(GLs), P, y0 + 1.2, f2 - 0.6, 3.6, 2.6, 1.1, 2.0, 0.07);
+    flatP(B.p('#9c968a'), P, f2 + 0.02); parP(B.p(IV2), P, f2, 0.6, 0.3);
+    { const Po = offO(P, -0.15); for (let i = 0; i < Po.length; i++){ const [a, b] = E(Po, i); if (Math.hypot(b[0]-a[0], b[1]-a[1]) > 2) balP(B.p(IV2), a, b, f2 + 0.6, 0.55, 0.32); } }
+    // front verandahs: arched openings on the two front bays and between them (ground and first floor)
+    OUTS = 1;
+    for (const [u0, u1, v] of [[-13.5, -10.3, -12.2], [0.7, 5.5, -12.3], [-10.3, 0.7, -11.0]]){ const a = Q(u0, v), b = Q(u1, v), ab = area2([Q(u0, v), Q(u1, v), Q(u1, v + 1)]) > 0;
+      for (const yb of [y0, f1]) arcadeP(B.p(IV2), B.p(GLs), ab ? b : a, ab ? a : b, yb + 0.2, yb + 3.3, Math.max(1, Math.round((u1 - u0)/2.6)), 2.0, 0.45, 0.35, 'r'); }
+    // third storey on the main block, with a green-glazed hip roof to the LandsD roof level
+    const M3 = [-16.6, 5.8, -8.6, 4.6], Pm = ob.rect(M3[0], M3[1], M3[2], M3[3]);
+    prismP(B.p(IV), Pm, f2, f3, true); bandsP(B.p(RB), Pm, f2, f3, 1.8, 0.3, 0.06); mullP(B.p(RB), Pm, f2, f3, 3.6, 0.5, 0.05, null, 0.1);
+    winsP(B.p(GLs), Pm, f2 + 0.8, f3 - 0.5, 3.6, 2.4, 1.0, 1.9, 0.07);
+    const roof = (u0, u1, v0, v1, y, h, ov) => { hipO(B.p(GT), ob, u0 - ov, u1 + ov, v0 - ov, v1 + ov, y, h);
+      const du = u1 - u0 + 2*ov, dv = v1 - v0 + 2*ov, k = Math.min(du, dv)/2, hu = du >= dv;
+      const r1 = o3(ob, hu ? u0 - ov + k : (u0 + u1)/2, y + h, hu ? (v0 + v1)/2 : v0 - ov + k), r2 = o3(ob, hu ? u1 + ov - k : (u0 + u1)/2, y + h, hu ? (v0 + v1)/2 : v1 + ov - k);
+      segP(B.p(GT2), r1, r2, 0.22, 4);
+      for (const [cu, cv] of [[u0 - ov, v0 - ov], [u1 + ov, v0 - ov], [u1 + ov, v1 + ov], [u0 - ov, v1 + ov]]){ const c = o3(ob, cu, y, cv), r = Math.hypot(c[0]-r1[0], c[2]-r1[2]) < Math.hypot(c[0]-r2[0], c[2]-r2[2]) ? r1 : r2;
+        segP(B.p(GT2), [c[0], y + 0.05, c[2]], r, 0.16, 4); const up = o3(ob, cu + (cu < (u0 + u1)/2 ? -0.5 : 0.5), y + 0.55, cv + (cv < (v0 + v1)/2 ? -0.5 : 0.5)); segP(B.p(GT2), [c[0], y + 0.05, c[2]], up, 0.14, 3); }
+      for (const r of [r1, r2]) boxP(B.p(GLD), 0.35, 0.6, 0.35, r[0], y + h, r[2], ob.ry); };
+    roof(M3[0], M3[1], M3[2], M3[3], f3, yT - f3 - 0.3, 0.9);
+    // front bays and the east wing: green-glazed tented roofs over the second-floor terraces' pavilions
+    for (const [u0, u1, v0, v1] of [[-13.5, -10.3, -12.2, -8.6], [0.7, 5.5, -12.3, -8.6], [6.0, 10.2, -14.6, -10.6]]){ const Pb = ob.rect(u0, u1, v0, v1);
+      prismP(B.p(IV), Pb, f2, f2 + 3.0, true); winsP(B.p(GLs), Pb, f2 + 0.7, f2 + 2.6, 3, 1.6, 0.9, 1.7, 0.07); roof(u0, u1, v0, v1, f2 + 3.0, 2.4, 0.6); }
+    { const W = [Q(7.7, 8.8), Q(13.9, 14.8), Q(18.6, 10.1), Q(12.5, 4.4)], c = cenP(W), Wo = offO(W, 0.6);
+      loftP(B.p(GT), [Wo.map(p => [p[0], f2 + 0.6, p[1]]), Wo.map(() => [c[0], f2 + 3.4, c[1]])]); boxP(B.p(GLD), 0.4, 0.7, 0.4, c[0], f2 + 3.3, c[1], 0); }
+    B.flush(g); return g; }};
+place('hkhawpar', ...TGT.hkhawpar);
+
+// =====================================================================================================================
+// ★ Hong Kong Central Library, 66 Causeway Road (opened 17 May 2001; Ho Chiu-fan, government senior architect). Wikipedia: "12-storey high"; an
+// "arch-shaped doorway atop the front facade" symbolising the Gate to Knowledge, "built from a triangle, a square and a circle" (sky = circle,
+// land = square, triangle = accretion of knowledge); the building faces Victoria Harbour (north-west, over Causeway Road and Victoria Park).
+// Plan and levels: LandsD tower ring (base 12.1, top 64.1 mPD) on the podium ring (base 4.5, top 12.1 mPD); the outline is OSM w856995407.
+// Model: the gateway in the middle of the north-west front — a square frame of two pylons and a lintel, the round arch inside it, a triangular
+// pediment on top reaching the LandsD roof level; the main roof 6 m below it, ribbon windows between cream piers. Gateway width, the arch radius,
+// the floor rhythm and the cladding / glass colours are approximations.
+// =====================================================================================================================
+LANDMARKS.hkcentrallib = {zh:'香港中央图书馆', en:'Hong Kong Central Library', cat:'new', r:67, h:60, lt:{m:1, c:'#ffecc8', k:0.6},
+  build(){
+    const g = new THREE.Group(), B = mkB(), Z = mkZ('hkcentrallib', 'pod'), P = D.hkcentrallib.tw, Pp = D.hkcentrallib.pod, ob = obE(P);
+    const CM = '#e4d9bf', CM2 = '#d2c5a6', CM3 = '#c4b58f', GLs = {c:'#466a72', m:1}, y0 = Z.g0, yP = Z.top('pod'), yT = Z.top('tw'), yR = yT - 6;
+    const sF = ob.c*(-0.6) + ob.s*(-0.8) > 0 ? 1 : -1, hU = ob.L/2, hV = ob.W/2; // the frame's long axis is u; the front (north-west) is a long side at v = sF*hV
+    found(B, '#8e8a84', Pp, Z, y0);
+    // podium: glazed street level under a cream band
+    prismP(B.p(CM2), Pp, y0, yP, true); floorsP(B.p({c:'#3f4a4e', glow:'#ffe2b4', gk:0.55}), Pp, y0 + 0.4, y0 + 4.6, 6, 4.0, 0.07);
+    flatP(B.p('#8f9a86'), Pp, yP + 0.03); parP(B.p(CM), Pp, yP, 1.1, 0.3);
+    // tower: cream piers and spandrels, blue-green ribbon glazing, ten storeys over the podium
+    const fh = (yR - yP)/10;
+    prismP(B.p(GLs), P, yP, yR, true);
+    bandsP(B.p(CM), P, yP, yR, fh, fh*0.38, 0.08);
+    mullP(B.p(CM), P, yP, yR, 4.2, 0.9, 0.05, null, 0.45);
+    prismP(B.p(CM), offO(P, 0.15), yR - 2.2, yR, true); flatP(B.p('#9a968c'), P, yR); parP(B.p(CM2), P, yR, 1.2, 0.35);
+    prismP(B.p(CM2), ob.rect(-hU + 12, hU - 12, -hV + 9, hV - 9), yR, yR + 3.5);
+    // the gateway: square frame (two pylons + lintel), round arch inside, triangular pediment above
+    const v = sF*(hV + 0.2), d = sF*2.2, W = 13, pw = 3.2, yL0 = yR - 4.5, yL1 = yR - 1.0;
+    const box = (u0, u1, va, vb, ya, yb, col) => boxO(B.p(col), ob, u0, u1, Math.min(va, vb), Math.max(va, vb), ya, yb);
+    for (const s of [-1, 1]) box(s*W - pw/2*1, s*W + pw/2*1, v - sF*0.6, v + d, y0, yL1, CM3);
+    for (const s of [-1, 1]) for (let k = 0; k < 4; k++) box(s*W - pw/2 - 0.2, s*W + pw/2 + 0.2, v - sF*0.6, v + d + 0.2, y0 + k*(yL1 - y0)/4, y0 + k*(yL1 - y0)/4 + 0.6, CM2);
+    box(-W - pw/2, W + pw/2, v - sF*0.6, v + d, yL0, yL1, CM3);
+    // round arch: the circle in the square, springing from the pylons' inner faces
+    const Ra = W - pw/2, ys = yL0 - Ra, N = 18, AR = B.p(CM);
+    for (let k = 0; k < N; k++){ const a0 = PI*k/N, a1 = PI*(k + 1)/N;
+      for (const [r0, r1] of [[Ra - 1.4, Ra]]){ const P0 = o3(ob, -Math.cos(a0)*r0, ys + Math.sin(a0)*r0, v), P1 = o3(ob, -Math.cos(a1)*r0, ys + Math.sin(a1)*r0, v), P2 = o3(ob, -Math.cos(a1)*r1, ys + Math.sin(a1)*r1, v), P3 = o3(ob, -Math.cos(a0)*r1, ys + Math.sin(a0)*r1, v);
+        const e = q => o3(ob, ob.loc(q[0], q[2])[0], q[1], v + d); quadP(AR, P0, P1, P2, P3); quadP(AR, e(P3), e(P2), e(P1), e(P0)); quadP(AR, P1, P0, e(P0), e(P1)); }
+      // spandrel infill between the arch and the lintel
+      const x0 = -Math.cos(a0)*Ra, x1 = -Math.cos(a1)*Ra, y0a = ys + Math.sin(a0)*Ra, y1a = ys + Math.sin(a1)*Ra;
+      quadP(B.p(CM2), o3(ob, x0, y0a, v + d*0.5), o3(ob, x1, y1a, v + d*0.5), o3(ob, x1, yL0, v + d*0.5), o3(ob, x0, yL0, v + d*0.5)); }
+    // the glazed opening within the arch and the square, recessed, with transoms
+    box(-Ra + 0.2, Ra - 0.2, v + sF*0.4, v + sF*0.6, yP, yL0, {c:'#4f7c86', m:1});
+    for (let y = yP + fh; y < yL0 - 0.5; y += fh) box(-Ra, Ra, v + sF*0.6, v + sF*0.95, y, y + 0.45, CM);
+    for (let k = -3; k <= 3; k++) box(k*Ra/4 - 0.18, k*Ra/4 + 0.18, v + sF*0.6, v + sF*0.9, yP, ys + Math.sqrt(Math.max(0, Ra*Ra - Math.pow(k*Ra/4, 2))), CM2);
+    // entrance canopy at street level
+    box(-Ra, Ra, v, v + sF*4.5, y0 + 5.2, y0 + 5.8, CM2);
+    // pediment: the triangle on the lintel, its apex at the LandsD roof level
+    { const PW = W + pw/2 + 1.0, a = o3(ob, -PW, yL1, v + d), b = o3(ob, PW, yL1, v + d), c = o3(ob, 0, yT, v + d), a2 = o3(ob, -PW, yL1, v - sF*1.5), b2 = o3(ob, PW, yL1, v - sF*1.5), c2 = o3(ob, 0, yT, v - sF*1.5), T = B.p(CM3);
+      triP(T, a, b, c); triP(T, b2, a2, c2); quadP(T, a, c, c2, a2); quadP(T, c, b, b2, c2);
+      const cr = B.p({c:'#efe6cf', glow:'#fff2d8', gk:0.4}); segP(cr, o3(ob, -PW, yL1 + 0.3, v + d + sF*0.15), o3(ob, 0, yT + 0.2, v + d + sF*0.15), 0.25, 4); segP(cr, o3(ob, PW, yL1 + 0.3, v + d + sF*0.15), o3(ob, 0, yT + 0.2, v + d + sF*0.15), 0.25, 4);
+      segP(cr, o3(ob, -PW, yL1 + 0.15, v + d + sF*0.15), o3(ob, PW, yL1 + 0.15, v + d + sF*0.15), 0.25, 4); }
+    B.flush(g); return g; }};
+place('hkcentrallib', ...TGT.hkcentrallib);
+
+// =====================================================================================================================
+// Generic key builders (from hk50a): office / civic towers on LandsD rings with LandsD base and top levels (rev. 2026-10-20), residential
+// towers. Facade colours, mullion / pier rhythm and roof furniture are approximations unless a source is named.
+// =====================================================================================================================
+function officeKey(k, o){
+  const dk = o.dk || k, c = o.c || null;
+  LANDMARKS[k] = Object.assign({zh:o.zh, en:o.en, cat:'new', r:o.r, h:o.h, lt:{m:1, c:o.lc || '#e2ecff', k:0.6}}, o.nolabel ? {label:false} : {}, {
+    build(){
+      const g = new THREE.Group(), B = mkB(), Z = mkZ(dk, o.ref, c), T = {}; for (const n in D[dk]) T[n] = c ? shiftP(D[dk][n], -c[0], -c[1]) : D[dk][n];
+      for (const cl of (o.clip ? (Array.isArray(o.clip[0]) ? o.clip : [o.clip]) : [])) for (const n in T) T[n] = clipP(T[n], cl[0], cl[1], cl[2] + (c ? cl[0]*c[0] + cl[1]*c[1] : 0));
+      // half-planes [a, b, c] (anchor-local, a x + b z + c >= 0) applied only below 24.8 m (the app's hull is taken from the lower 25 m): they keep the
+      // hull off a neighbour that shares a party wall, while the tower above keeps its full ring
+      const sc = cl => [cl[0], cl[1], cl[2] + (c ? cl[0]*c[0] + cl[1]*c[1] : 0)], low = (P, L) => { for (const cl of L || []) P = clipP(P, ...sc(cl)); return P; }, yc = Math.max(Z.g0 + 1, 25.6);
+      for (const nm of o.pods || []){ const P = low(o.podClip ? clipP(T[nm], ...o.podClip) : T[nm], (o.low || []).concat(o.podLow || [])), y0 = Z.base(nm), y1 = Z.top(nm); if (P.length < 3 || Math.abs(area2(P)) < 5) continue; found(B, '#8e8a84', P, Z, y0); podT(B, P, y0, y1, {w:o.pw || '#b8b2a8', g:o.pg || {c:'#4f5a60', m:1}}); roofT(B, P, y1, {par:o.pw || '#b8b2a8', ph:0.9}); }
+      for (const tw of o.tws){ if (T[tw.nm].length < 3 || Math.abs(area2(T[tw.nm])) < 5) continue; const P = T[tw.nm], yb = tw.yb !== undefined ? Z.y(tw.yb) : Z.base(tw.nm), y1 = Z.top(tw.top || tw.nm), Q = tw.off ? offO(P, tw.off) : P;
+        if (o.low && yc > yb){ found(B, '#8e8a84', low(P, o.low), Z, yb); towerT(B, low(Q, o.low), yb, Math.min(yc, y1), tw.t); if (y1 > yc) towerT(B, Q, yc, y1, tw.t); }
+        else { found(B, '#8e8a84', P, Z, yb); towerT(B, Q, yb, y1, tw.t); }
+        if (tw.crown) tw.crown(B, g, Q, y1, Z); else roofT(B, Q, y1, {par:tw.t.par || tw.t.sb || '#9a9a96', ph:1.4, plant:tw.t.plant || '#8f918f', ins:3.5, plh:4.5}); }
+      B.flush(g); return g; }});
+  if (c) placeSub(k, dk, c); else place(k, ...TGT[k]);
+}
+
+function resiT(B, P, y0, y1, o, rng){
+  prismP(B.p(o.w), P, y0, y1, true);
+  floorsP(B.p(o.g), P, y0 + 0.9, y1 - 0.6, o.fh || 3.15, o.gh || 1.7, 0.07);
+  if (o.ac) acP(B.p(o.ac), P, y0, y1, o.fh || 3.15, 3.2, rng, 0.35);
+  if (o.st) mullP(B.p(o.st), P, y0, y1, o.sp || 5.5, 0.5, 0.12, null, 0.35);
+  flatP(B.p('#8f8f8c'), P, y1);
+}
+function resiKey(k, o){
+  const dk = o.dk || k, c = o.c || null;
+  LANDMARKS[k] = Object.assign({zh:o.zh, en:o.en, cat:'new', r:o.r, h:o.h, lt:{m:1, c:'#ffe6c4', k:0.6}}, o.nolabel ? {label:false} : {}, {
+    build(){
+      const g = new THREE.Group(), B = mkB(), Z = mkZ(dk, o.ref, c), T = {}, rng = LMCTX.rng; for (const n in D[dk]) T[n] = c ? shiftP(D[dk][n], -c[0], -c[1]) : D[dk][n];
+      // half-planes [a, b, c] (anchor-local, a x + b z + c >= 0) applied only below 24.8 m (the app's hull is taken from the lower 25 m): they keep the
+      // hull off a neighbour that shares a party wall, while the tower above keeps its full ring
+      const sc = cl => [cl[0], cl[1], cl[2] + (c ? cl[0]*c[0] + cl[1]*c[1] : 0)], low = (P, L) => { for (const cl of L || []) P = clipP(P, ...sc(cl)); return P; }, yc = Math.max(Z.g0 + 1, 25.6);
+      for (const nm of o.pods || []){ const P = low(o.podClip ? clipP(T[nm], ...o.podClip) : T[nm], (o.low || []).concat(o.podLow || [])), y0 = Z.base(nm), y1 = Z.top(nm); found(B, '#8e8a84', P, Z, y0); if (o.podPlain){ prismP(B.p(o.pw), P, y0, y1); floorsP(B.p('#4a4d4f'), P, y0 + 1.2, y1 - 0.8, 3.2, 1.0, 0.07); } else podT(B, P, y0, y1, {w:o.pw, g:{c:'#4d585e', m:1}}); flatP(B.p('#7f8f78'), offO(P, -1), y1 + 0.05); parP(B.p(o.pw), P, y1, 1.1, 0.25); }
+      for (const tw of o.tws){ const P = T[tw.nm], yb = tw.yb !== undefined ? Z.y(tw.yb) : Z.base(tw.nm), y1 = Z.top(tw.nm);
+        found(B, '#8e8a84', P, Z, yb);
+        resiT(B, P, yb, y1, o.t, rng);
+        if (o.crown) o.crown(B, g, P, y1, Z); else { parP(B.p(o.t.st || o.t.w), P, y1, 1.4, 0.3); const Q = offO(P, -2.5); if (Math.abs(area2(Q)) > 30) prismP(B.p(o.t.w), Q, y1, y1 + 5.5); } }
+      B.flush(g); return g; }});
+  if (c) placeSub(k, dk, c); else place(k, ...TGT[k]);
+}
+
+// =====================================================================================================================
+// Office, hotel, hospital and residential towers of Causeway Bay, North Point, Fortress Hill and Happy Valley on their LandsD rings (Building
+// dataset rev. 2026-10-20: base / top mPD, roof level, no masts). Every level below is a LandsD level unless marked "estimate". Glass and
+// cladding colours, mullion / pier rhythm, crowns and roof plant are approximations (no published specification found).
+// =====================================================================================================================
+
+// Lee Garden Two, 28 Yun Ping Road. LandsD: podium (unnamed ring, the outline of OSM w199305182) base 4.7 top 19.1, tower base 19.1 top 125.0 mPD
+// (105.9 m). Both rings are long and bent (a slab along the street with a lobe to the south and a branch to the north): the labelled key is the
+// middle of the slab; the east end, the south lobe, the north branch and the two west strips of podium are unlabelled keys, cut along the slab
+// (s) and across it (t), so that no hull covers Tang Lung Chau Market, Hotel Pennington or Pennington Commercial Building in the angles.
+const LG2 = {zh:'利园二期', en:'Lee Garden Two', ref:'pod', lc:'#e6ecff', pods:['pod'], pw:'#c9c2b6', pg:{c:'#4c5960', m:1},
+  tws:[{nm:'tw', t:{g:{c:'#48606c', m:1}, sb:'#b9b3a7', fh:3.9, bh:0.9, mu:'#d4d0c8', sp:1.6, roof:'#8f8e8a'}, crown:() => {}}]};
+const LGs = (lo, hi) => [lo === null ? null : [0.833, 0.553, -lo], hi === null ? null : [-0.833, -0.553, hi]].filter(Boolean);
+const LGt = (lo, hi) => [lo === null ? null : [-0.553, 0.833, -lo], hi === null ? null : [0.553, -0.833, hi]].filter(Boolean);
+const LGc = cl => { let R = D.hkleegarden2.pod; for (const c of cl) R = clipP(R, ...c); return cenA(R); };
+officeKey('hkleegarden2', Object.assign({}, LG2, {r:36, h:121, clip:LGs(-25, 30).concat(LGt(-11.5, 8.5)),
+  tws:[{nm:'tw', t:LG2.tws[0].t, crown:(B, g, P, y1) => { const c = cenA(P); prismP(B.p('#aaa69e'), [[c[0] - 8, c[1] - 5], [c[0] + 8, c[1] - 5], [c[0] + 8, c[1] + 5], [c[0] - 8, c[1] + 5]], y1, y1 + 5); }}]}));
+for (const [k, en, r, cl] of [['hkleegarden2_b', 'Lee Garden Two east end', 29, LGs(30, null).concat(LGt(-11.5, 8.5))], ['hkleegarden2_c', 'Lee Garden Two south wing', 16, LGt(null, -11.5)],
+    ['hkleegarden2_d', 'Lee Garden Two podium (north)', 26, LGt(8.5, null)], ['hkleegarden2_e', 'Lee Garden Two podium (west)', 22, LGs(-60, -25)], ['hkleegarden2_f', 'Lee Garden Two podium (west end)', 24, LGs(null, -60)]])
+  officeKey(k, Object.assign({}, LG2, {dk:'hkleegarden2', nolabel:true, en, r, h:k === 'hkleegarden2_b' || k === 'hkleegarden2_c' ? 121 : 15, clip:cl, c:LGc(cl),
+    low:k === 'hkleegarden2_b' ? LGt(-7.7, null) : null}));
+// (the east end keeps its lower 25 m 3 m off Pennington Commercial Building, which shares the slab's south wall)
+
+// Lee Garden Three, 1 Sunning Road (2013). LandsD: podium base 8.3 top 28.0, tower base 28.0 top 138.4 mPD (110.4 m). Glass curtain wall with
+// close vertical fins.
+officeKey('hkleegarden3', {zh:'利园三期', en:'Lee Garden Three', r:44, h:132, ref:'pod', lc:'#e4eeff',
+  pods:['pod'], pw:'#bcc0c2', pg:{c:'#4c5a62', m:1},
+  tws:[{nm:'tw', t:{g:{c:'#557584', m:1}, sb:'#8ea2ac', fh:4.2, bh:0.4, mu:'#dde3e6', sp:1.2, mw:0.12, md:0.55, roof:'#8c9092'},
+    crown:(B, g, P, y1) => { parP(B.p('#dde3e6'), P, y1, 5.0, 0.25); prismP(B.p('#a2abb0'), offO(P, -4.5), y1, y1 + 4.5); }}]});
+
+// Lee Theatre Plaza, 99 Percival Street (on the site of the Lee Theatre, 1925-1991). LandsD: podium base 4.5 top 20.8, tower base 20.8 top 105.5
+// mPD; the tower ring's rounded north-west front comes from LandsD. Blue-green glass.
+// The podium is cut on the line from its inner corner (west of it, north of the wing's south edge: the south-west wing, an unlabelled key), so
+// that no hull covers the tenements in the angle; the sliver west of that line along Percival Street stays with the main key.
+{ const Pp = D.hkleetheatre.pod, W = [-0.968, 0.253, -9.97], Ew = [0.968, -0.253, 9.97], N = [0.271, -0.962, 5.14], S = [-0.271, 0.962, -5.4];
+  D.hkleetheatre.pE = clipP(Pp, ...Ew); D.hkleetheatre.pS = clipP(clipP(Pp, ...W), ...S); D.hkleetheatre.pW = clipP(clipP(Pp, ...W), ...N);
+  for (const n of ['pE', 'pS', 'pW']) DI.hkleetheatre[n] = DI.hkleetheatre.pod; }
+officeKey('hkleetheatre', {zh:'利舞台广场', en:'Lee Theatre Plaza', r:40, h:102, ref:'pod', lc:'#e4eeff',
+  pods:['pE', 'pS'], pw:'#c3c5c4', pg:{c:'#4b5a62', m:1},
+  tws:[{nm:'tw', t:{g:{c:'#3f6f7c', m:1}, sb:'#86a6ae', fh:3.9, bh:0.45, mu:'#cfdadd', sp:1.5, roof:'#8c9091'},
+    crown:(B, g, P, y1) => { parP(B.p('#cfdadd'), P, y1, 2.6, 0.3); const Q = offO(P, -3.5); prismP(B.p({c:'#4d7a86', m:1}), Q, y1, y1 + 4.5); parP(B.p({c:'#e2eef2', glow:'#e6f4ff', gk:0.45}), Q, y1 + 4.5, 0.7, 0.3); }}]});
+officeKey('hkleetheatre_b', {dk:'hkleetheatre', nolabel:true, zh:'利舞台广场', en:'Lee Theatre Plaza podium', r:22, h:16, ref:'pod', lc:'#e4eeff',
+  c:cenA(D.hkleetheatre.pW), pods:['pW'], pw:'#c3c5c4', pg:{c:'#4b5a62', m:1}, tws:[]});
+
+// Hang Lung Centre, 2-20 Paterson Street. LandsD: one ring, base 3.7 top 89.8 mPD (86.1 m). Dark glass in light horizontal spandrels.
+officeKey('hkhanglung', {zh:'恒隆中心', en:'Hang Lung Centre', r:34, h:87, ref:'tw', lc:'#ffe8c8',
+  tws:[{nm:'tw', t:{g:{c:'#3c4247', m:1}, sb:'#c9c1b2', fh:3.6, bh:1.3, mu:'#b8b0a2', sp:1.8, roof:'#8f8d88'}}]});
+
+// The Park Lane Hong Kong, 310 Gloucester Road (hotel facing Victoria Park). LandsD: base 3.6 top 82.9 mPD (79.3 m). Light slab with ribbon windows.
+officeKey('hkparklane', {zh:'柏宁酒店', en:'The Park Lane Hong Kong', r:52, h:80, ref:'tw', lc:'#ffe6c2',
+  tws:[{nm:'tw', t:{g:{c:'#40494e', m:1}, sb:'#ddd8cc', fh:3.2, bh:1.2, pier:'#d3cdc0', psp:4.0, pw:0.5, pd:0.3, roof:'#8f8e8a'}}]});
+
+// East Point Centre, 555 Hennessy Road (department store in the podium). LandsD: podium "Old Wing" base 3.9 top 19.0, two tower rings (New
+// Wing, Old Wing) base 19.0 top 86.9 mPD.
+// Below 25 m the plan keeps 3 m off Macau Yat Yuen Centre, which shares the podium's west wall (the low clip of officeKey).
+officeKey('hkeastpoint', {zh:'东角中心（崇光）', en:'East Point Centre (SOGO)', r:54, h:84, ref:'pod', lc:'#ffe8c8', low:[[1, 0.04, 42.1]],
+  pods:['pod'], pw:'#d1cbc0', pg:{c:'#4d5357', m:1},
+  tws:[{nm:'tn', t:{g:{c:'#3f474b', m:1}, sb:'#cfc8bb', fh:3.5, bh:1.1, mu:'#c2bbae', sp:2.0, roof:'#8f8e8a'}},
+       {nm:'to', t:{g:{c:'#3f474b', m:1}, sb:'#cfc8bb', fh:3.5, bh:1.1, mu:'#c2bbae', sp:2.0, roof:'#8f8e8a'}}]});
+
+// St Paul's Hospital Block A, 2 Eastern Hospital Road. LandsD: base 5.4 top 101.3 mPD (95.9 m). White hospital tower, punched window bands.
+officeKey('hkstpaulhosp', {zh:'圣保禄医院', en:"St Paul's Hospital", r:28, h:97, ref:'tw', lc:'#fff0dc',
+  tws:[{nm:'tw', t:{g:{c:'#4a565c', m:1}, sb:'#ecebe6', fh:3.6, bh:1.6, pier:'#e2e0d9', psp:3.6, pw:0.45, pd:0.25, roof:'#9a9994'},
+    crown:(B, g, P, y1) => { parP(B.p('#ecebe6'), P, y1, 1.6, 0.3); const Q = offO(P, -3); prismP(B.p('#d6d4cd'), Q, y1, y1 + 5); }}]});
+
+// Windsor House, 311 Gloucester Road. LandsD: podium base 3.5 top 29.3, tower base 29.3 top 138.4 mPD.
+officeKey('hkwindsorhouse', {zh:'皇室堡', en:'Windsor House', r:52, h:137, ref:'pod', lc:'#e4ecff',
+  pods:['pod'], pw:'#c2c4c4', pg:{c:'#4a5860', m:1},
+  tws:[{nm:'tw', t:{g:{c:'#4e6876', m:1}, sb:'#97a7ae', fh:3.9, bh:0.6, mu:'#d0d6d8', sp:1.5, roof:'#8d9092'},
+    crown:(B, g, P, y1) => { parP(B.p('#d0d6d8'), P, y1, 3.0, 0.3); prismP(B.p('#a3abae'), offO(P, -5), y1, y1 + 5); }}]});
+
+// Citicorp Centre, 18 Whitfield Road. LandsD: podium base 3.8 top 11.2, tower base 4.0 top 122.5 mPD (118.5 m).
+officeKey('hkcitycorp', {zh:'万国宝通中心', en:'Citicorp Centre', r:41, h:121, ref:'pod', lc:'#e4ecff',
+  pods:['pod'], pw:'#c4c4c0', pg:{c:'#4b585f', m:1},
+  tws:[{nm:'tw', t:{g:{c:'#3e5865', m:1}, sb:'#a7b2b6', fh:3.8, bh:0.8, mu:'#cfd4d6', sp:1.6, roof:'#8d9092'},
+    crown:(B, g, P, y1) => { parP(B.p('#cfd4d6'), P, y1, 2.5, 0.3); prismP(B.p('#a7aeb1'), offO(P, -4), y1, y1 + 4.5); }}]});
+
+// Island Lodge, 180 Java Road (residential). LandsD: podium base 4.4 top 31.8, tower base 4.5 top 153.9 mPD (149.4 m) - the tower ring runs
+// down through the podium.
+resiKey('hkislandlodge', {zh:'港涛轩', en:'Island Lodge', r:30, h:150, ref:'pod', pods:['pod'], pw:'#cfc9bc',
+  t:{w:'#e7e3da', g:{c:'#4b5d66', m:1}, ac:'#d4cfc4', st:'#cbc4b4', fh:3.1, gh:1.8}, tws:[{nm:'tw'}]});
+
+// Le Sommet, 28 Fortress Hill Road (two residential towers over a podium that holds a Caritas centre). LandsD: podium base 21.6 top 42.1,
+// Block 1 base 23.7 top 178.4, Block 2 base 23.7 top 172.5 mPD.
+resiKey('hklesommet', {zh:'豪廷峰', en:'Le Sommet', r:64, h:156, ref:'pod', pods:['pod'], pw:'#cdc6b8', podPlain:true,
+  t:{w:'#e9e5dc', g:{c:'#4a5e68', m:1}, ac:'#d5d0c5', st:'#c7bfae', fh:3.15, gh:1.9}, tws:[{nm:'b1'}, {nm:'b2'}]});
+
+// Victoria Centre, 15 Watson Road (three residential towers on a car-park podium). LandsD: podium base 3.5 top 32.9, Blocks 1 / 2 / 3 base 4.0
+// top 109.2 / 110.0 / 109.4 mPD.
+resiKey('hkvictoriacentre', {zh:'维多利中心', en:'Victoria Centre', r:50, h:107, ref:'pod', pods:['pod'], pw:'#d2ccbf', podPlain:true,
+  t:{w:'#ece8df', g:{c:'#4b5d66', m:1}, ac:'#d6d1c6', st:'#d0c9b9', fh:3.0, gh:1.7}, tws:[{nm:'b1'}, {nm:'b2'}, {nm:'b3'}]});
+
+// Broadwood Twelve, 12 Broadwood Road (residential). LandsD: podium base 73.8 top 97.1, tower base 74.0 top 225.7 mPD (151.7 m).
+resiKey('hkbroadwood', {zh:'乐天峰', en:'Broadwood Twelve', r:65, h:152, ref:'tw', pods:['pod'], pw:'#c9c3b6', podPlain:true,
+  t:{w:'#e3dfd6', g:{c:'#4c6470', m:1}, ac:'#d0cbc0', st:'#bfb8a8', fh:3.2, gh:2.0}, tws:[{nm:'tw'}]});
+
+// =====================================================================================================================
+// Heritage, civic, religious and estate keys of hk50c. Levels from LandsD (Building dataset rev. 2026-10-20) unless marked "estimate"; colours,
+// window rhythm and roof furniture are approximations unless a source is named.
+// =====================================================================================================================
+// levels with the street level `st` (mPD) set on the lowest page ground under P (for rings whose LandsD base is not the street: podium tops,
+// hillside platforms)
+function mkZs(k, P, st, c){
+  const G1 = G0(k), G = c ? (x, z) => G1(x + c[0], z + c[1]) : G1, g0 = gMin(G, P) + 0.15;
+  return {G, g0, y:m => g0 + (m - st), top:nm => g0 + DI[k][nm][1] - st, base:nm => g0 + DI[k][nm][0] - st, foot:(Q, y) => Math.min(gMin(G, Q), y) - 4};
+}
+const RES = {w:'#e8e4da', g:{c:'#4b5d66', m:1}, ac:'#d4cfc4', st:'#cbc4b4', fh:3.05, gh:1.7};
+
+// Sunbeam Theatre (Kiu Fai Mansion), 423 King's Road (theatre opened 1972 in the podium). LandsD: "Kiu Fai Mansion" ring base 25.1 top 77.6 mPD
+// (52.5 m) over the podium (its west edge is a party wall with the Chinese Goods Centre: the plan keeps 3 m off it); street level 4.4 mPD (neighbouring LandsD bases), so the podium is 20.7 m. The theatre front on King's Road: a
+// broad blank panel where the theatre's sign hangs (no letters) over a canopy and the entrance; residential floors above.
+LANDMARKS.hksunbeam = {zh:'新光戏院（侨辉大厦）', en:'Sunbeam Theatre (Kiu Fai Mansion)', cat:'old', r:40, h:74, lt:{m:1, c:'#ffe6c4', k:0.6},
+  build(){
+    const g = new THREE.Group(), B = mkB(), P = clipP(D.hksunbeam.tw, 0.973, -0.230, 30.0), Z = mkZs('hksunbeam', P, 4.4), rng = LMCTX.rng, y0 = Z.g0, yP = Z.y(25.1), yT = Z.top('tw');
+    found(B, '#8e8a84', P, Z, y0);
+    podT(B, P, y0, yP, {w:'#cfc6b4', g:{c:'#4b5357', glow:'#ffe2b4', gk:0.35}, can:'#7a7670', fh:5, gh:1.2});
+    flatP(B.p('#8f8d88'), P, yP + 0.02); parP(B.p('#cfc6b4'), P, yP, 1.1, 0.3);
+    const i = edgeTo(P, -0.2, 0.98, 20), [a, b] = E(P, i), [nx, nz] = outN(P, i), L = Math.hypot(b[0]-a[0], b[1]-a[1]), m = [(a[0]+b[0])/2, (a[1]+b[1])/2], ry = -Math.atan2(b[1]-a[1], b[0]-a[0]);
+    boxP(B.p({c:'#b8302a', glow:'#ff6a4a', gk:0.45}), Math.min(L*0.55, 26), 7, 0.4, m[0] + nx*0.5, y0 + 9, m[1] + nz*0.5, ry);
+    boxP(B.p({c:'#e7c35a', glow:'#ffd77a', gk:0.5}), Math.min(L*0.55, 26) - 1.2, 5.6, 0.3, m[0] + nx*0.75, y0 + 9.7, m[1] + nz*0.75, ry);
+    boxP(B.p('#6b6b68'), Math.min(L*0.7, 34), 0.4, 3.0, m[0] + nx*1.5, y0 + 5.0, m[1] + nz*1.5, ry);
+    const Q = offO(P, -0.6); resiT(B, Q, yP, yT, RES, rng); parP(B.p(RES.st), Q, yT, 1.3, 0.3);
+    B.flush(g); return g; }};
+place('hksunbeam', ...TGT.hksunbeam);
+
+// Noonday Gun, Causeway Bay waterfront (fired daily at noon): a small naval gun in its enclosure opposite Gloucester Road. Position: OSM node
+// n1019305706 (historic=cannon); the enclosure's wall (OSM w1093888957, along the Gloucester Road side) and railing (w1093888958) from OSM.
+// The gun, its mount and the wall / railing heights are approximations (gun proportions after photographs; no dimensions published).
+LANDMARKS.hknoonday = {zh:'怡和午炮', en:'Noonday Gun', cat:'old', r:12, h:3, lt:{m:0, c:'#ffe8c8', k:0.7, anim:'breathe'},
+  build(){
+    const g = new THREE.Group(), B = mkB(), G = G0('hknoonday'), y0 = G(0, 0) + 0.1;
+    const Wl = [[-8.8, 4.2], [-5.0, 10.0], [11.9, 0.7]], Rl = [[11.9, 0.7], [10.7, -1.0], [7.0, -6.5]];
+    // paved platform round the gun, the low wall and the railing
+    prismP(B.p('#b9b4aa'), [[-3, -3], [3.2, -3], [3.2, 3], [-3, 3]], y0 - 2, y0 + 0.25);
+    for (let k = 0; k < Wl.length - 1; k++) wallP(B.p('#c9c3b6'), Wl[k], Wl[k+1], 0.35, y0 - 1, y0 + 1.1);
+    railP(B.p('#2f3438'), Rl, (x, z) => y0, 1.1, 1.2, false);
+    // the gun: a grey mount and a dark barrel pointing out over the typhoon shelter (north)
+    boxP(B.p('#6e7275'), 1.4, 0.7, 1.6, 0, y0 + 0.25, 0, 0);
+    boxP(B.p('#5a5e61'), 0.9, 0.45, 1.1, 0, y0 + 0.95, 0, 0);
+    segP(B.p('#2b2e30'), [0, y0 + 1.3, 0.5], [0, y0 + 1.42, -1.9], 0.11, 8);
+    segP(B.p('#2b2e30'), [0, y0 + 1.28, 0.75], [0, y0 + 1.3, 0.3], 0.19, 8);
+    boxP(B.p({c:'#e8e2d0', glow:'#fff2d6', gk:0.5}), 0.3, 0.6, 0.3, 2.5, y0 + 0.25, 2.5, 0);
+    B.flush(g); return g; }};
+place('hknoonday', ...TGT.hknoonday);
+
+// Queen's College, 120 Causeway Road (campus of 1950). LandsD: main school ring base 4.4 top 11.4 mPD (7.0 m), Old Boys' Memorial Hall base 4.5
+// top 12.4 mPD (7.9 m); two small school buildings (LandsD "QUEEN'S COLLEGE", 4.4 / 9.4 and 4.7 / 10.0 mPD). Light walls with long ribbon windows, flat roofs (approximation).
+LANDMARKS.hkqueenscollege = {zh:'皇仁书院', en:"Queen's College", cat:'old', r:96, h:8, lt:{m:1, c:'#fff0dc', k:0.55},
+  build(){
+    const g = new THREE.Group(), B = mkB(), Z = mkZ('hkqueenscollege', 'm');
+    for (const nm of ['m', 'oh', 'sc', 'q2']){ const P = D.hkqueenscollege[nm], y0 = Z.base(nm), y1 = Z.top(nm);
+      found(B, '#8e8a84', P, Z, y0);
+      prismP(B.p('#e6e0d0'), P, y0, y1, true);
+      floorsP(B.p({c:'#465258', glow:'#ffe6c0', gk:0.5}), P, y0 + 0.9, y1 - 0.8, 3.4, 1.7, 0.07);
+      bandsP(B.p('#c9bfa8'), P, y0, y1, 3.4, 0.35, 0.08);
+      flatP(B.p('#9a968c'), P, y1); parP(B.p('#e6e0d0'), P, y1, 0.9, 0.25); }
+    B.flush(g); return g; }};
+place('hkqueenscollege', ...TGT.hkqueenscollege);
+
+// North Point (East) Ferry Pier. LandsD: pier ring base 3.8 top 10.5 mPD (6.7 m), the outline of OSM w228769725, from the shore out over the
+// harbour; the Island Eastern Corridor passes above its landward end. Concourse building with a deep roof near the shore and a covered pier
+// to the berths; deck on piles, fenders (layout of the roofs and piles approximate).
+LANDMARKS.hknpferry = {zh:'北角码头', en:'North Point Ferry Pier', cat:'new', r:78, h:7, lt:{m:1, c:'#fff0d8', k:0.55},
+  build(){
+    const g = new THREE.Group(), B = mkB(), Z = mkZ('hknpferry', 'p'), P = D.hknpferry.p, ob = obE(P), y0 = Math.max(Z.g0, G0('hknpferry')(0, 0) + 0.1), yT = Z.top('p');
+    const yd = y0 + 1.2, WH = '#e3e1da', RF = '#8b9599';
+    // deck slab and piles
+    prismP(B.p('#a9a59c'), P, y0 - 1.5, yd);
+    for (let u = -ob.L/2 + 3; u < ob.L/2 - 2; u += 6) for (const v of [-ob.W/2 + 2, ob.W/2 - 2]){ const q = ob.p(u, v); if (inPoly(P, q[0], q[1])) segP(B.p('#5d5a54'), [q[0], y0 - 6, q[1]], [q[0], y0 - 1.4, q[1]], 0.45, 6); }
+    // concourse: walls with glazing and a deep flat roof on the wider landward part, covered walkway to the berths (lower roof on columns)
+    const Pw = stripU(P, ob, -ob.L/2, ob.L/2), mid = ob.L*0.1;
+    for (const [u0, u1, yr, wall] of [[-ob.L/2, mid, yT, true], [mid, ob.L/2, yT - 1.2, false]]){ const Q = stripU(Pw, ob, u0, u1); if (Q.length < 3) continue; const Qi = offO(Q, -1.2);
+      if (wall && Math.abs(area2(Qi)) > 20){ prismP(B.p(WH), Qi, yd, yr - 0.8, true); floorsP(B.p({c:'#475359', glow:'#ffe6c0', gk:0.55}), Qi, yd + 0.5, yr - 1.4, 9, 3.0, 0.07); }
+      else for (let u = u0 + 3; u < u1; u += 7) for (const s of [-1, 1]){ const q = ob.p(u, s*(ob.W/2 - 2.5)); if (inPoly(Q, q[0], q[1])) segP(B.p('#d9d7d0'), [q[0], yd, q[1]], [q[0], yr - 0.8, q[1]], 0.25, 6); }
+      prismP(B.p(RF), offO(Q, 0.3), yr - 0.8, yr); parP(B.p({c:'#e9ecee', glow:'#f2f7ff', gk:0.35}), offO(Q, 0.3), yr, 0.25, 0.25); }
+    // fenders along the edges at the berths
+    for (let i = 0; i < P.length; i++){ const [a, b] = E(P, i), L = Math.hypot(b[0]-a[0], b[1]-a[1]); if (L < 12) continue; const [nx, nz] = outN(P, i), n = Math.floor(L/5);
+      for (let k = 1; k < n; k++){ const t = k/n; boxP(B.p('#2c2d2e'), 0.5, 1.6, 0.5, lerp(a[0], b[0], t) + nx*0.3, y0 - 1.0, lerp(a[1], b[1], t) + nz*0.3, -Math.atan2(b[1]-a[1], b[0]-a[0])); } }
+    B.flush(g); return g; }};
+place('hknpferry', ...TGT.hknpferry);
+
+// Oi! (former Royal Hong Kong Yacht Club clubhouse, opened 21 March 1908; Arts and Crafts; Grade II), 12 Oil Street. Wikipedia: a "red-brick complex"
+// of "a main and two ancillary buildings", with Oi! Glassie, Oi! Garden, Oi! Lounge and Oi! Deck opened in 2022. Outlines and names: OSM (Oi! Warehouse
+// w1046894293, the largest, two levels; Oi! Study w1177183402; Oi! Kitchen w1177183401; Reception w1177185786; unnamed brick building
+// w1177185785; Oi! Glassie w1177183405; Oi! Lounge w1177183400), within the arts-centre area r15916411. Which outline is the 1908 club house
+// could not be confirmed from the sources reached: the key is labelled on the arts-centre area and all its buildings are modelled. No LandsD
+// levels for them: storey heights from OSM levels (3.6 m each, estimate); pitched roofs and their tile colour are approximations.
+LANDMARKS.hkoistreet = {zh:'油街实现（前皇家香港游艇会会所）', en:'Oi! (Former Royal Hong Kong Yacht Club)', cat:'old', r:58, h:11, lt:{m:0, c:'#ffe4bc', k:0.7, anim:'breathe'},
+  build(){
+    const g = new THREE.Group(), B = mkB(), G = G0('hkoistreet'), Dk = D.hkoistreet, BR = '#a4513c', BR2 = '#8e4433', TR = '#ece6d8', RT = '#7d4a3a', RT2 = '#6c3f31';
+    const brick = (P, lv, roofH) => { const ob = obE(P), y0 = gMin(G, P) + 0.15, ye = y0 + 3.6*lv + 0.6;
+      prismP(B.p('#8e8a84'), P, Math.min(gMin(G, P), y0) - 4, y0, true);
+      prismP(B.p(BR), P, y0, ye, true); prismP(B.p(BR2), offO(P, 0.05), y0, y0 + 0.6, true);
+      bandsP(B.p(TR), P, y0, ye, 3.6, 0.22, 0.06);
+      winsP(B.p(TR), P, y0 + 0.9, ye - 0.7, 3.6, 2.4, 1.15, 2.1, 0.05); winsP(B.p({c:'#3f4a50', glow:'#ffe2b4', gk:0.5}), P, y0 + 1.0, ye - 0.8, 3.6, 2.4, 0.85, 1.9, 0.07);
+      gableO(B.p(RT), ob, -ob.L/2 - 0.4, ob.L/2 + 0.4, -ob.W/2 - 0.4, ob.W/2 + 0.4, ye, roofH, true, B.p(BR));
+      ribsO(B.p(RT2), ob, -ob.L/2 - 0.4, ob.L/2 + 0.4, -ob.W/2 - 0.4, ob.W/2 + 0.4, ye, roofH, true, 0.4);
+      boxO(B.p(RT2), ob, -ob.L/2 - 0.4, ob.L/2 + 0.4, -0.15, 0.15, ye + roofH - 0.05, ye + roofH + 0.2);
+      const q = ob.p(ob.L*0.3, ob.W*0.15); chimP(B.p(BR), B.p(TR), q[0], q[1], ye, ye + roofH + 1.2, 0.8); };
+    brick(Dk.wh, 2, 3.2); brick(Dk.st, 1, 2.2); brick(Dk.ki, 1, 2.0); brick(Dk.un, 1, 2.4); brick(Dk.re, 1, 1.6);
+    // Oi! Glassie: a glass pavilion; Oi! Lounge: an open shelter
+    { const P = Dk.gl, y0 = gMin(G, P) + 0.15; prismP(B.p('#8e8a84'), P, y0 - 4, y0, true); prismP(B.p({c:'#7fa2ae', glow:'#ffeccc', gk:0.55}), P, y0, y0 + 4.2, true);
+      mullP(B.p('#d8dcdc'), P, y0, y0 + 4.2, 1.5, 0.08, 0.05); prismP(B.p('#d8dcdc'), offO(P, 0.4), y0 + 4.2, y0 + 4.6); }
+    { const P = Dk.lo, y0 = gMin(G, P) + 0.15; for (const p of P) segP(B.p('#6b6f70'), [p[0], y0, p[1]], [p[0], y0 + 3.0, p[1]], 0.12, 6); prismP(B.p('#d0d0cb'), offO(P, 0.3), y0 + 3.0, y0 + 3.35); }
+    B.flush(g); return g; }};
+place('hkoistreet', ...TGT.hkoistreet);
+
+// Hong Kong Sanatorium & Hospital, 2 Village Road, Happy Valley. The phase-1 anchor (OSM w230722326 "Central Block", matched by position) is confirmed
+// by LandsD ("Central Block", base 15.2 top 32.7 mPD) and lies inside the OSM hospital area w230722324. The key also takes in the Li Shu Pui Block
+// (LandsD base 11.2 top 151.7 mPD: 140.5 m, the hospital's tower) and the podium between them (12.4 / 22.3); the Li Shu Fan Block (14.1 / 46.6) is an
+// unlabelled key. Street level 11.2 mPD (the lowest LandsD base of the group). White cladding with window bands (approximation).
+function hsKey(key, o){
+  const R = [].concat(...o.rings.map(n => D.hksanatorium[n])), c = o.main ? null : cenA(D.hksanatorium[o.rings[0]]);
+  LANDMARKS[key] = Object.assign({zh:o.zh, en:o.en, cat:'new', r:o.r, h:o.h, lt:{m:1, c:'#fff0dc', k:0.6}}, o.main ? {} : {label:false}, {
+    build(){
+      const g = new THREE.Group(), B = mkB(), T = n => c ? shiftP(D.hksanatorium[n], -c[0], -c[1]) : D.hksanatorium[n], Z = mkZs('hksanatorium', c ? shiftP(R, -c[0], -c[1]) : R, 11.2, c);
+      for (const n of o.rings){ const P = T(n), y0 = Z.g0, y1 = Z.top(n), yb = Math.max(y0, Z.base(n)); found(B, '#8e8a84', P, Z, yb);
+        if (yb > y0 + 0.5) prismP(B.p('#d9d8d2'), P, y0, yb, true);
+        towerT(B, P, y0, y1, {g:{c:'#4b5a62', m:1}, sb:'#f0efea', fh:3.7, bh:1.5, pier:'#e6e5df', psp:4.0, pw:0.45, pd:0.25, roof:'#9b9a95'});
+        roofT(B, P, y1, {par:'#f0efea', ph:1.3, plant:y1 - y0 > 40 ? '#d4d3cc' : null, ins:4, plh:5}); }
+      B.flush(g); return g; }});
+  if (o.main) place(key, ...TGT.hksanatorium); else placeSub(key, 'hksanatorium', c);
+}
+hsKey('hksanatorium', {main:true, zh:'养和医院', en:'Hong Kong Sanatorium & Hospital', r:74, h:141, rings:['cb', 'pp', 'lp']});
+hsKey('hksanatorium_b', {zh:'养和医院李树芬院', en:'Li Shu Fan Block', r:23, h:33, rings:['lf']});
+
+// Hong Kong Shue Yan University, 10 Wai Tsui Crescent, Braemar Hill. LandsD: Residential & Amenities Complex base 157.8 top 251.2 mPD (93.4 m),
+// Lady Lily Shaw Hall base 136.7 top 178.7 (42.0 m) on the slope below it; the Academic Main Building (OSM w113279491, 6 levels; not drawn by the
+// page) at 6 x 3.6 m (estimate). Every building stands on the page ground under it.
+LANDMARKS.hkshueyan = {zh:'香港树仁大学', en:'Hong Kong Shue Yan University', cat:'new', r:94, h:94, lt:{m:1, c:'#fff0dc', k:0.6},
+  build(){
+    const g = new THREE.Group(), B = mkB(), G = G0('hkshueyan'), Dk = D.hkshueyan, rng = LMCTX.rng;
+    const blk = (P, h, o) => { const y0 = gMin(G, P) + 0.15, y1 = y0 + h; prismP(B.p('#8e8a84'), P, gMin(G, P) - 6, y0, true);
+      towerT(B, P, y0, y1, o); roofT(B, P, y1, {par:o.sb, ph:1.2}); return [y0, y1]; };
+    blk(Dk.ra, 251.2 - 157.8, {g:{c:'#4a5d66', m:1}, sb:'#ecebe5', fh:3.2, bh:1.2, pier:'#dedcd4', psp:3.6, pw:0.4, pd:0.3, roof:'#9b9a95'});
+    blk(Dk.ls, 178.7 - 136.7, {g:{c:'#4a5d66', m:1}, sb:'#e2ddd0', fh:3.8, bh:1.4, pier:'#d6d0c2', psp:4.0, pw:0.5, pd:0.3, roof:'#9b9a95'});
+    blk(Dk.am, 6*3.6, {g:{c:'#4a5d66', m:1}, sb:'#e6e2d8', fh:3.6, bh:1.3, pier:'#d8d3c6', psp:4.0, pw:0.5, pd:0.3, roof:'#9b9a95'});
+    B.flush(g); return g; }};
+place('hkshueyan', ...TGT.hkshueyan);
+
+// St Mary's Church (Sheng Kung Hui), 2A Tai Hang Road, Causeway Bay (1937; Grade II): Chinese Renaissance — red-brick walls, red columns, green
+// glazed tiled roofs. LandsD: church ring base 5.7 top 24.4 mPD (18.7 m) with its porch / tower projection on the north-east side; church
+// office ring base 6.1 top 18.4. Nave ridge height, the tower's tented roof (taken to the LandsD top) and trim colours are approximations.
+LANDMARKS.hkstmarycwb = {zh:'圣公会圣马利亚堂', en:"St Mary's Church (Causeway Bay)", cat:'old', r:33, h:19, lt:{m:0, c:'#ffe4bc', k:0.75, anim:'breathe'},
+  build(){
+    const g = new THREE.Group(), B = mkB(), Z = mkZ('hkstmarycwb', 'ch'), P = D.hkstmarycwb.ch, Po = D.hkstmarycwb.of, ob = obE(P, -154.7*PI/180), y0 = Z.g0, yT = Z.top('ch');
+    const BR = '#a4503c', BR2 = '#8c4232', RC = '#b2352a', GT = '#4f8a52', GT2 = '#3f7444', TR = '#ece4d0';
+    found(B, '#8e8a84', P, Z, y0); found(B, '#8e8a84', Po, Z, Z.base('of'));
+    // nave: u -11.7..13.2, v -9.2..5.6 (from the ring)
+    const N = [-11.7, 13.2, -9.2, 5.6], ye = y0 + 8.5, Pn = ob.rect(N[0], N[1], N[2], N[3]);
+    prismP(B.p(BR), Pn, y0, ye, true); prismP(B.p('#9a958b'), offO(Pn, 0.06), y0, y0 + 0.8, true); bandsP(B.p(TR), Pn, y0, ye, ye - y0 - 0.6, 0.5, 0.07);
+    mullP(B.p(RC), Pn, y0 + 0.8, ye - 0.6, 3.6, 0.5, 0.15, null, 0.35);
+    winsP(B.p({c:'#3c4a52', glow:'#ffd9a0', gk:0.6}), Pn, y0 + 2.2, y0 + 6.4, 6, 3.6, 1.3, 4.0, 0.08);
+    gableO(B.p(GT), ob, N[0] - 0.8, N[1] + 0.8, N[2] - 0.9, N[3] + 0.9, ye, 5.2, true, B.p(BR)); ribsO(B.p(GT2), ob, N[0] - 0.8, N[1] + 0.8, N[2] - 0.9, N[3] + 0.9, ye, 5.2, true, 0.5);
+    boxO(B.p(GT2), ob, N[0] - 0.8, N[1] + 0.8, (N[2] + N[3])/2 - 0.25, (N[2] + N[3])/2 + 0.25, ye + 5.1, ye + 5.6);
+    for (const u of [N[0] - 0.8, N[1] + 0.8]){ const q = o3(ob, u, ye + 5.6, (N[2] + N[3])/2); segP(B.p(GT2), q, [q[0], q[1] + 0.9, q[2]], 0.2, 4); }
+    // porch / tower block on the north-east side: red columns at its foot, a tented green roof to the LandsD top
+    const T = [-13.1, -3.7, 5.6, 10.1], Pt = ob.rect(T[0], T[1], T[2], T[3]), yt = yT - 4.2;
+    prismP(B.p(BR), Pt, y0, yt, true); bandsP(B.p(TR), Pt, y0, yt, 4.2, 0.4, 0.07);
+    for (const u of [T[0] + 0.6, T[1] - 0.6]) for (const v of [T[3] + 0.6]){ const q = ob.p(u, v); segP(B.p(RC), [q[0], y0, q[1]], [q[0], y0 + 4.2, q[1]], 0.3, 8); }
+    boxO(B.p(GT), ob, T[0] - 0.4, T[1] + 0.4, T[3] - 0.2, T[3] + 1.4, y0 + 4.2, y0 + 4.6);
+    winsP(B.p({c:'#3c4a52', glow:'#ffd9a0', gk:0.6}), Pt, y0 + 6, yt - 1, 4, 2.4, 1.0, 2.2, 0.08);
+    hipO(B.p(GT), ob, T[0] - 0.7, T[1] + 0.7, T[2] - 0.7, T[3] + 0.7, yt, yT - yt);
+    { const c = o3(ob, (T[0] + T[1])/2, yT, (T[2] + T[3])/2); boxP(B.p('#c8a24a'), 0.4, 0.8, 0.4, c[0], c[1] - 0.1, c[2], ob.ry); }
+    // church office: two storeys, flat roof
+    { const yb = Z.base('of'), y1 = Z.top('of'); prismP(B.p('#e4dccb'), Po, yb, y1, true); floorsP(B.p({c:'#465258', glow:'#ffe6c0', gk:0.5}), Po, yb + 1.0, y1 - 0.8, 3.6, 1.7, 0.07); flatP(B.p('#9a968c'), Po, y1); parP(B.p(BR), Po, y1, 0.8, 0.25); }
+    B.flush(g); return g; }};
+place('hkstmarycwb', ...TGT.hkstmarycwb);
+
+// King Yin Lei, 45 Stubbs Road (1937; declared monument 2008): Chinese Renaissance mansion of red brick with green glazed tiled roofs. LandsD:
+// base 148.0 top 160.5 mPD (12.5 m); outline from LandsD (OSM w948435415 around it). The main block (east) under a green hip roof and the
+// wing running south-west at an angle; storey heights, roof forms and trim are approximations.
+LANDMARKS.hkkingyinlei = {zh:'景贤里', en:'King Yin Lei', cat:'old', r:37, h:13, lt:{m:0, c:'#ffe4bc', k:0.75, anim:'breathe'},
+  build(){
+    const g = new THREE.Group(), B = mkB(), Z = mkZ('hkkingyinlei', 'h'), P = D.hkkingyinlei.h, ob = obE(P, -1.8*PI/180), y0 = Z.g0, yT = Z.top('h');
+    const BR = '#a4503c', TR = '#ece4d0', GT = '#4f8a52', GT2 = '#3f7444', RC = '#b2352a', ye = y0 + 7.4;
+    found(B, '#8e8a84', P, Z, y0);
+    prismP(B.p(BR), P, y0, ye, true); prismP(B.p('#9a958b'), offO(P, 0.05), y0, y0 + 0.9, true);
+    bandsP(B.p(TR), P, y0, ye, 3.7, 0.3, 0.06); bandsP(B.p(TR), P, ye - 0.6, ye, 1, 0.6, 0.08);
+    winsP(B.p({c:'#3f4a50', glow:'#ffe2b4', gk:0.5}), P, y0 + 1.1, ye - 0.8, 3.7, 2.6, 1.1, 2.0, 0.07);
+    mullP(B.p(RC), P, y0 + 0.9, ye - 0.6, 5.2, 0.45, 0.12, null, 0.3);
+    flatP(B.p('#9a968c'), P, ye + 0.02);
+    // main block roof (u 2.0..24.9, v -8.2..9.9) and the south-west wing's roof (along its own axis)
+    const M = [2.6, 24.4, -7.7, 9.4];
+    hipO(B.p(GT), ob, M[0] - 0.9, M[1] + 0.9, M[2] - 0.9, M[3] + 0.9, ye, yT - ye);
+    { const k = (M[3] - M[2])/2 + 0.9, r1 = o3(ob, M[0] - 0.9 + k, yT, (M[2] + M[3])/2), r2 = o3(ob, M[1] + 0.9 - k, yT, (M[2] + M[3])/2); segP(B.p(GT2), r1, r2, 0.25, 4);
+      for (const r of [r1, r2]) segP(B.p(GT2), r, [r[0], r[1] + 0.8, r[2]], 0.18, 4); }
+    { const W = [ob.p(-21.9, 12.7), ob.p(-9.6, 2.6), ob.p(-3.6, 1.8), ob.p(-3.6, 8.2), ob.p(-10.1, 6.7)], a = ob.p(-21.9, 12.7), b = ob.p(-9.6, 2.6);
+      const ow = obE(W, Math.atan2(b[1] - a[1], b[0] - a[0])); hipO(B.p(GT), ow, -ow.L/2 - 0.6, ow.L/2 + 0.6, -ow.W/2 - 0.6, ow.W/2 + 0.6, ye, 3.0); }
+    B.flush(g); return g; }};
+place('hkkingyinlei', ...TGT.hkkingyinlei);
+
+// St Jude's Church (Catholic), 51 Java Road / Marble Road, North Point. LandsD: base 19.2 top 37.2 mPD (18.0 m) on a 860 m2 ring. A church hall under
+// a pitched roof, ridge along the length, with a cross on the street gable; wall and roof colours, window rhythm and the roof pitch are
+// approximations (no published description reached).
+LANDMARKS.hkstjude = {zh:'天主教圣犹达圣堂', en:"St Jude's Church (North Point)", cat:'new', r:28, h:18, lt:{m:0, c:'#fff0dc', k:0.7, anim:'breathe'},
+  build(){
+    const g = new THREE.Group(), B = mkB(), Z = mkZ('hkstjude', 'ch'), P = D.hkstjude.ch, ob = obE(P), y0 = Z.g0, yT = Z.top('ch'), ye = yT - 5.5;
+    found(B, '#8e8a84', P, Z, y0);
+    prismP(B.p('#e9e5da'), P, y0, ye, true); prismP(B.p('#bdb7aa'), offO(P, 0.05), y0, y0 + 1.0, true);
+    lancetsP(B.p({c:'#3c4a58', glow:'#ffd9a0', gk:0.6}), P, y0 + 3, ye - 3, 3.6, 1.1, 6);
+    gableO(B.p('#8d6c5a'), ob, -ob.L/2 - 0.5, ob.L/2 + 0.5, -ob.W/2 - 0.5, ob.W/2 + 0.5, ye, yT - ye, true, B.p('#e9e5da'));
+    { const q = ob.p(-ob.L/2 - 0.3, 0); boxP(B.p('#f2efe8'), 0.3, 3.2, 0.3, q[0], yT - 0.2, q[1], ob.ry); const r = o3(ob, -ob.L/2 - 0.3, yT + 2.1, 0); boxP(B.p('#f2efe8'), 0.3, 0.3, 1.8, r[0], r[1], r[2], ob.ry); }
+    B.flush(g); return g; }};
+place('hkstjude', ...TGT.hkstjude);
+
+// North Point Methodist Church, 11 Cheung Hong Street, North Point. LandsD: one ring, base 24.5 top 79.2 mPD (54.7 m): a church building of many
+// storeys. Light cladding with window bands; the tall windows of the church floors at the foot (approximation).
+officeKey('hknpmethodist', {zh:'北角卫理堂', en:'North Point Methodist Church', r:32, h:55, ref:'ch', lc:'#fff0dc',
+  tws:[{nm:'ch', t:{g:{c:'#44535b', m:1}, sb:'#e7e3d8', fh:3.6, bh:1.4, pier:'#dbd6ca', psp:3.8, pw:0.45, pd:0.25, roof:'#9b9a95'},
+    crown:(B, g, P, y1) => { parP(B.p('#e7e3d8'), P, y1, 1.4, 0.3); const Q = offO(P, -3.5); if (Math.abs(area2(Q)) > 30) prismP(B.p('#d6d1c4'), Q, y1, y1 + 4); }}]});
+
+// City Garden, 233 Electric Road, North Point (14 residential blocks and a hotel over shopping podiums). The labelled key is the City Garden Hotel
+// (the phase-1 anchor; LandsD: tower base 4.7 top 85.0, podium 4.7 / 16.4 mPD); the 14 blocks (LandsD tops 84.8-85.1 mPD) and the two shopping
+// podiums (Maxi Mall 4.5 / 15.1, City Garden Shopping Centre 4.5 / 12.6) are unlabelled keys, each placed on its own ring so that no hull
+// covers the streets and gardens between them. The blocks rise from the street (4.5 mPD) to their LandsD tops.
+officeKey('hkcitygarden', {zh:'城市花园', en:'City Garden', r:36, h:81, ref:'pod', lc:'#ffe8c8', pods:['pod'], pw:'#cfc9bc', pg:{c:'#4b585f', m:1},
+  tws:[{nm:'tw', t:{g:{c:'#46565e', m:1}, sb:'#e2ddd0', fh:3.2, bh:1.1, pier:'#d5cfc0', psp:3.6, pw:0.4, pd:0.25, roof:'#9b9a95'}}]});
+function cgKey(key, nm, o){
+  const c = cenA(D.hkcitygarden[nm]);
+  LANDMARKS[key] = {zh:o.zh, en:o.en, cat:'new', r:o.r, h:o.h, label:false, lt:{m:1, c:'#ffe6c4', k:0.6},
+    build(){
+      const g = new THREE.Group(), B = mkB(), P = shiftP(D.hkcitygarden[nm], -c[0], -c[1]), Z = mkZs('hkcitygarden', P, 4.5, c), y0 = Z.g0, y1 = Z.top(nm);
+      found(B, '#8e8a84', P, Z, y0);
+      if (o.pod){ podT(B, P, y0, y1, {w:'#d2ccbf', g:{c:'#4b585f', m:1}, can:'#77746e', fh:3.6, gh:1.2}); flatP(B.p('#7f8f78'), P, y1 + 0.03); parP(B.p('#d2ccbf'), P, y1, 1.1, 0.3); }
+      else { resiT(B, P, y0, y1, RES, LMCTX.rng); parP(B.p(RES.st), P, y1, 1.4, 0.3); const Q = offO(P, -2.5); if (Math.abs(area2(Q)) > 30) prismP(B.p('#aaa69c'), Q, y1, y1 + 4.5); }
+      B.flush(g); return g; }};
+  placeSub(key, 'hkcitygarden', c);
+}
+['b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8', 'b9', 'b10', 'b11', 'b12', 'b13', 'b14'].forEach((nm, i) => cgKey('hkcitygarden_' + nm, nm, {zh:'城市花园第' + (i + 1) + '座', en:'City Garden Block ' + (i + 1), r:22, h:81}));
+cgKey('hkcitygarden_mm', 'mm', {zh:'城市中心商场', en:'Maxi Mall (City Garden podium)', r:67, h:11, pod:true});
+cgKey('hkcitygarden_sc', 'sc', {zh:'城市花园商场', en:'City Garden Shopping Centre', r:58, h:8, pod:true});
+
+}
+
+// ===== hk/hk50d: Quarry Bay, Tai Koo, Sai Wan Ho, Shau Kei Wan, Lei Yue Mun and Chai Wan landmarks on their real footprints (City Brush lm50, Hong Kong 1:1).
+// Built from R/lm50/ref_hk50d.json (OSM footprints) + LandsD Building dataset rings and levels (tower / podium pieces, base / top mPD); generated by SC/lm50/hk50d/gen.py.
+// Block-scoped: only LANDMARKS and SG_PLACES are touched. No text, logos or brand colours. Never Math.random (LMCTX.rng()).
+{
+const D = {"hkmonster":{"yc":[[-8.7,-24.8],[-12.6,28.5],[5.7,29.7],[9.5,-23.5]],"mm":[[-52.7,-40.6],[-53.4,-32.2],[-43.7,-31.6],[-44.9,-14.7],[-48.0,-15.1],[-48.6,-6.2],[-45.3,-5.9],[-45.7,-1.7],[-42.6,-1.4],[-43.0,2.8],[-40.0,3.0],[-40.6,11.5],[-36.7,11.8],[-37.3,20.0],[-36.6,20.2],[-28.9,20.6],[-24.8,-38.9]],"yf":[[19.7,-44.4],[28.3,-43.9],[23.0,28.7],[31.7,29.3],[31.9,28.7],[37.1,29.1],[38.4,29.1],[39.7,29.2],[40.2,27.8],[43.8,28.1],[44.9,28.1],[48.1,28.5],[45.6,21.7],[45.4,20.8],[44.7,18.3],[44.2,15.7],[43.6,11.2],[43.4,8.0],[43.4,1.3],[47.4,-52.7],[47.4,-53.7],[47.3,-54.0],[47.0,-55.3],[46.8,-55.9],[46.5,-56.5],[46.2,-56.9],[45.9,-57.1],[45.4,-57.7],[44.4,-58.5],[43.6,-58.9],[42.9,-59.1],[41.9,-59.5],[35.4,-60.2],[32.2,-60.8],[26.4,-61.6],[24.7,-61.8],[21.1,-62.5]],"fc":[[-14.0,-70.8],[-15.1,-55.3],[-6.6,-54.6],[-8.7,-24.8],[9.5,-23.5],[11.1,-45.1],[19.7,-44.4],[21.0,-62.5],[18.3,-62.9],[12.5,-64.1],[10.6,-64.6],[6.4,-65.4]],"om":[[-52.7,-40.6],[-24.8,-38.9],[-23.6,-55.9],[-15.1,-55.3],[-14.0,-70.8],[-22.5,-73.3],[-24.7,-74.1],[-25.3,-74.2],[-54.4,-86.6],[-60.8,-87.0],[-60.9,-68.7],[-57.1,-68.4],[-57.2,-66.7],[-41.4,-65.4],[-41.8,-61.0],[-41.8,-59.8],[-42.6,-48.7],[-52.2,-49.3]],"tp":[[-16.8,19.6],[-17.1,24.3],[-12.3,24.7],[-6.6,-54.6],[-23.6,-55.9],[-29.2,23.4],[-23.3,23.8],[-23.0,19.0]],"yfp":[[11.4,23.1],[18.0,23.6],[17.6,28.3],[23.0,28.7],[28.3,-43.9],[11.1,-45.1],[5.8,27.6],[11.1,27.9]]},"hkcityplaza":{"pod":[[-71.1,-57.9],[-71.1,-45.3],[-76.0,-45.3],[-76.1,42.4],[-71.7,42.4],[-71.6,56.8],[70.6,56.8],[71.3,43.7],[76.0,43.6],[76.3,-45.2],[71.2,-45.2],[71.2,-57.7]],"t1":[[-75.0,-45.3],[-75.0,-40.1],[-69.5,-40.1],[-69.6,-37.5],[-75.0,-37.5],[-75.0,-32.1],[-67.6,-32.1],[-67.6,-21.9],[-62.2,-21.8],[-62.2,-28.3],[-59.2,-28.2],[-59.2,-21.8],[-53.8,-21.8],[-53.8,-32.1],[-45.1,-32.0],[-45.1,-34.5],[-43.7,-34.7],[-43.7,-37.5],[-51.2,-37.4],[-51.2,-40.1],[-43.8,-40.0],[-43.7,-42.7],[-45.1,-42.7],[-45.1,-45.1],[-53.8,-45.2],[-53.8,-55.7],[-59.2,-55.7],[-59.2,-49.4],[-62.2,-49.4],[-62.2,-55.7],[-67.6,-55.7],[-67.6,-45.3]],"t2":[[-8.2,-39.9],[-8.2,-45.1],[-17.9,-45.1],[-17.9,-55.6],[-23.1,-55.6],[-23.1,-49.3],[-25.9,-49.3],[-25.9,-55.6],[-30.8,-55.6],[-30.9,-45.1],[-38.0,-45.1],[-38.0,-42.7],[-39.9,-42.7],[-39.9,-40.0],[-33.7,-40.0],[-33.7,-37.3],[-39.9,-37.4],[-39.9,-34.5],[-38.0,-34.5],[-38.0,-32.0],[-30.9,-32.0],[-30.9,-21.7],[-25.9,-21.7],[-25.9,-28.1],[-23.1,-28.1],[-23.2,-21.7],[-17.9,-21.7],[-17.9,-32.0],[-8.2,-31.9],[-8.2,-37.3],[-15.1,-37.3],[-15.1,-39.9]],"t3":[[7.4,-39.9],[14.1,-39.9],[14.1,-37.2],[7.4,-37.2],[7.4,-32.1],[16.9,-32.0],[16.8,-21.7],[22.0,-21.7],[21.9,-28.1],[24.8,-28.1],[24.8,-21.7],[30.3,-21.7],[30.3,-31.9],[37.8,-31.9],[37.8,-34.7],[39.1,-34.7],[39.1,-37.5],[37.8,-37.6],[33.2,-37.6],[33.2,-39.9],[37.8,-39.8],[39.1,-39.9],[39.1,-42.7],[37.7,-42.7],[37.8,-45.1],[30.3,-45.2],[30.4,-55.5],[24.8,-55.5],[24.8,-49.1],[22.0,-49.2],[22.0,-55.5],[16.9,-55.5],[16.9,-45.2],[7.4,-45.2]],"t4":[[60.0,-55.4],[60.0,-48.9],[57.2,-48.9],[57.3,-55.4],[51.6,-55.4],[51.6,-45.1],[44.1,-45.1],[44.1,-42.7],[42.8,-42.7],[42.6,-39.9],[48.7,-39.8],[48.6,-37.5],[42.8,-37.5],[42.8,-34.7],[44.1,-34.7],[44.0,-31.9],[51.5,-31.8],[51.5,-21.7],[57.3,-21.6],[57.2,-28.0],[60.0,-27.9],[59.9,-21.6],[64.9,-21.6],[64.9,-31.8],[74.3,-31.8],[74.3,-37.5],[67.6,-37.5],[67.6,-39.8],[74.3,-39.8],[74.3,-45.2],[64.9,-45.2],[64.9,-55.4]],"t5":[[64.9,-12.3],[61.9,-12.3],[61.9,-13.4],[53.9,-13.5],[53.9,-12.1],[51.4,-12.1],[51.5,-6.9],[44.1,-7.0],[44.1,-1.7],[47.7,-1.7],[47.7,1.1],[44.0,1.0],[44.0,6.1],[51.5,6.1],[51.4,11.8],[54.1,11.8],[54.1,13.0],[61.9,13.0],[61.9,11.8],[64.9,11.8],[64.9,5.9],[74.3,6.1],[74.3,1.0],[68.2,1.0],[68.2,-1.7],[74.3,-1.8],[74.3,-7.0],[64.9,-7.0]],"t6":[[-65.2,21.2],[-65.2,28.9],[-71.6,28.9],[-71.6,34.1],[-67.8,34.1],[-67.8,36.7],[-71.6,36.7],[-71.6,41.7],[-65.2,41.7],[-65.3,51.7],[-60.1,51.7],[-60.1,45.8],[-57.5,45.8],[-57.6,51.7],[-51.9,51.8],[-51.8,41.7],[-44.3,41.9],[-44.3,39.3],[-42.9,39.3],[-42.9,36.7],[-49.3,36.7],[-49.2,34.2],[-43.9,34.2],[-43.9,31.6],[-45.6,31.6],[-45.6,28.9],[-51.8,28.9],[-51.8,21.3],[-57.1,21.2],[-57.2,25.1],[-59.7,25.1],[-59.7,21.3]],"t7":[[-37.6,34.0],[-32.7,34.1],[-32.8,36.7],[-39.0,36.7],[-39.0,39.4],[-38.0,39.4],[-38.0,41.9],[-31.0,41.9],[-31.1,51.8],[-26.1,51.9],[-26.2,45.7],[-23.3,45.7],[-23.3,51.9],[-18.1,51.9],[-18.1,41.9],[-10.9,42.0],[-10.9,39.5],[-9.6,39.5],[-9.6,36.8],[-15.8,36.8],[-15.8,34.1],[-9.6,34.2],[-9.6,31.6],[-10.9,31.6],[-10.8,28.9],[-18.1,28.9],[-18.0,21.4],[-23.3,21.3],[-23.3,25.2],[-26.0,25.2],[-26.0,21.4],[-31.0,21.3],[-31.0,28.8],[-36.5,28.8],[-36.5,31.4],[-37.6,31.4]],"t8":[[8.4,36.5],[8.3,39.3],[9.9,39.3],[9.8,41.6],[16.8,41.6],[16.8,51.6],[22.0,51.6],[22.0,45.6],[24.8,45.6],[24.8,51.6],[30.2,51.6],[30.2,41.7],[38.0,41.7],[37.9,39.3],[39.0,39.3],[39.0,36.7],[31.8,36.7],[31.8,34.1],[36.7,34.1],[36.8,31.3],[35.5,31.3],[35.5,28.9],[30.2,28.9],[30.3,21.3],[24.7,21.3],[24.7,25.2],[22.1,25.2],[22.1,21.3],[16.8,21.3],[16.8,28.9],[9.8,28.8],[9.7,31.2],[8.4,31.2],[8.4,33.9],[14.6,34.0],[14.5,36.5]],"t9":[[59.6,21.4],[59.5,25.4],[57.0,25.4],[57.0,21.5],[51.5,21.4],[51.4,29.0],[46.3,29.0],[46.2,31.3],[44.8,31.3],[44.9,34.1],[50.1,34.0],[50.1,36.7],[44.0,36.7],[44.0,39.4],[44.9,39.3],[44.9,41.9],[51.5,41.7],[51.4,51.7],[56.9,51.7],[56.9,45.7],[59.6,45.7],[59.5,51.7],[64.9,51.8],[64.9,41.9],[71.8,41.9],[71.8,36.5],[67.5,36.5],[67.5,33.9],[71.8,34.0],[71.8,28.9],[64.9,28.9],[64.9,21.4]],"sp":[[-75.6,75.9],[-75.6,100.4],[-67.7,100.5],[-67.7,103.8],[-59.3,103.8],[-59.3,108.4],[-43.9,108.4],[-43.9,113.7],[-38.4,113.7],[-38.4,119.2],[-33.1,119.2],[-33.1,124.5],[-25.8,124.6],[-25.8,128.2],[-25.9,129.3],[-25.9,129.9],[-20.3,129.9],[-20.3,136.0],[20.9,136.0],[20.9,134.7],[23.0,134.7],[23.4,137.6],[24.0,138.9],[24.8,140.0],[26.0,140.9],[27.2,141.5],[28.6,141.7],[30.0,141.7],[31.3,141.4],[32.6,140.7],[33.7,139.9],[34.5,138.8],[35.0,137.4],[35.2,136.1],[35.2,134.7],[37.9,134.7],[37.8,156.9],[41.0,156.8],[41.0,158.8],[50.1,158.6],[50.1,156.5],[61.0,156.5],[61.0,158.5],[70.2,158.5],[70.3,156.5],[75.9,156.6],[76.0,88.7],[74.8,88.7],[74.8,81.8],[76.0,81.8],[75.7,80.5],[75.1,79.6],[74.0,78.4],[72.7,77.6],[71.4,77.1],[70.0,77.0],[70.0,78.3],[64.1,78.3],[64.1,76.2]],"su1":[[-75.6,100.4],[-73.6,100.4],[-72.5,100.5],[-67.7,100.5],[-67.7,103.8],[-59.3,103.8],[-59.3,108.4],[-30.7,108.4],[-30.7,76.1],[-75.6,75.9]],"su2":[[20.9,91.8],[13.3,83.4],[-12.6,83.3],[-20.4,91.8],[-20.3,136.0],[20.9,136.0]],"su3":[[20.9,97.9],[20.9,134.7],[23.0,134.7],[23.4,137.6],[24.0,138.9],[24.8,140.0],[26.0,140.9],[27.2,141.5],[28.6,141.7],[30.0,141.7],[31.3,141.4],[32.6,140.7],[33.7,139.9],[34.5,138.8],[35.0,137.4],[35.2,136.1],[35.2,134.7],[37.9,134.7],[37.9,98.0]],"c1":[[37.8,156.9],[41.0,156.8],[41.0,158.8],[50.1,158.6],[50.1,156.5],[61.0,156.5],[61.0,158.5],[70.2,158.5],[70.3,156.5],[75.9,156.6],[76.0,88.7],[74.8,88.7],[74.8,81.8],[76.0,81.8],[75.8,80.9],[75.6,80.4],[75.3,80.0],[75.1,79.6],[74.0,78.4],[72.7,77.6],[71.4,77.1],[70.0,77.0],[70.0,78.3],[64.1,78.3],[64.1,81.1],[62.5,81.1],[62.5,83.5],[61.8,83.5],[61.8,85.3],[50.7,85.3],[50.7,83.5],[41.9,83.5],[41.9,85.3],[37.9,85.3]]},"hkcityplaza1":{"tw":[[-19.0,34.8],[-15.8,34.7],[-15.8,36.7],[-6.7,36.4],[-6.7,34.3],[4.2,34.3],[4.2,36.3],[13.4,36.3],[13.5,34.3],[19.2,34.4],[19.3,-33.4],[18.0,-33.4],[18.0,-40.3],[19.3,-40.3],[19.3,-40.6],[18.9,-41.7],[18.7,-42.0],[18.3,-42.5],[17.2,-43.7],[16.0,-44.5],[14.6,-45.1],[13.3,-45.2],[13.3,-43.9],[7.3,-43.9],[7.3,-41.1],[5.8,-41.1],[5.8,-38.6],[5.0,-38.6],[5.0,-36.9],[-6.1,-36.9],[-6.1,-38.6],[-14.8,-38.6],[-14.8,-36.9],[-18.9,-36.9]],"pod":[[-132.4,-46.3],[-132.4,-21.7],[-124.4,-21.6],[-124.4,-18.4],[-116.1,-18.4],[-116.1,-13.7],[-100.6,-13.7],[-100.6,-8.4],[-95.2,-8.4],[-95.2,-3.0],[-89.8,-3.0],[-89.8,2.0],[-85.1,2.4],[-82.5,2.4],[-82.5,6.1],[-82.6,7.2],[-82.6,7.8],[-77.1,7.8],[-77.1,13.8],[-35.8,13.8],[-35.8,12.5],[-33.8,12.5],[-33.4,15.5],[-32.8,16.7],[-31.9,17.8],[-30.8,18.7],[-29.6,19.4],[-28.1,19.6],[-26.8,19.6],[-25.4,19.3],[-24.2,18.6],[-23.1,17.7],[-22.3,16.6],[-21.7,15.3],[-21.5,14.0],[-21.5,12.5],[-18.9,12.5],[-19.0,34.8],[-15.8,34.7],[-15.8,36.7],[-6.7,36.4],[-6.7,34.3],[4.2,34.3],[4.2,36.3],[13.4,36.3],[13.5,34.3],[19.2,34.4],[19.3,-33.4],[18.0,-33.4],[18.0,-40.3],[19.3,-40.3],[19.3,-40.6],[19.1,-41.2],[19.0,-41.6],[18.3,-42.5],[17.2,-43.7],[16.0,-44.5],[14.6,-45.1],[13.3,-45.2],[13.3,-43.9],[7.3,-43.9],[7.3,-46.0]]},"hkcityplaza3":{"tw":[[5.8,-24.7],[2.8,-21.7],[-25.0,-21.7],[-25.0,-16.5],[-29.8,-16.5],[-29.8,12.1],[-25.0,12.1],[-25.0,16.1],[2.8,16.1],[5.6,19.3],[8.8,16.1],[24.6,16.1],[24.5,0.3],[27.6,-2.8],[24.6,-5.9],[24.6,-21.7],[8.8,-21.7]]},"hkcityplaza4":{"tw":[[-12.5,-24.3],[-15.6,-21.3],[-31.3,-21.3],[-31.4,-5.4],[-34.4,-2.4],[-31.4,0.6],[-31.4,16.4],[-15.3,16.4],[-12.6,19.4],[-8.9,16.4],[31.7,16.4],[31.7,12.4],[35.1,12.4],[35.1,10.5],[36.6,10.6],[36.5,-16.2],[31.7,-16.2],[31.8,-21.3],[-9.5,-21.3]]},"hkcambridgehouse":{"tw":[[-14.7,-7.0],[-15.5,-6.4],[-15.8,5.5],[-14.7,6.5],[-6.5,15.3],[5.6,15.6],[15.3,6.4],[15.7,-5.5],[6.3,-15.4],[-5.6,-15.7]],"pod":[[-15.2,-16.1],[-15.3,-13.7],[-21.4,-14.0],[-19.3,-4.2],[-15.8,5.5],[-14.7,6.5],[-9.5,12.2],[-11.4,14.1],[-7.4,20.6],[-2.8,18.4],[-2.0,20.2],[11.4,13.6],[12.9,13.0],[35.7,13.6],[36.5,-11.8],[35.2,-11.8],[32.9,-14.5]]},"hkwestlands":{"tw":[[-13.8,21.5],[20.9,21.2],[20.9,17.4],[24.4,17.4],[24.1,-18.6],[20.5,-18.5],[20.4,-21.9],[-13.9,-21.6],[-13.9,-18.3],[-17.4,-18.3],[-17.2,17.8],[-13.7,17.8]],"pod":[[-13.9,-21.6],[-13.9,-19.5],[-30.4,-19.4],[-30.2,19.2],[-13.7,19.0],[-13.8,21.5],[29.4,21.2],[29.1,-19.3],[28.9,-21.9]]},"hkeastharbour":{"tw":[[3.1,-29.1],[-25.7,-20.2],[-24.2,-15.5],[-25.9,-14.9],[-23.8,-8.5],[-24.9,-8.2],[-13.9,26.7],[-11.2,25.8],[-10.0,29.7],[18.4,20.7],[17.7,18.3],[21.1,17.2],[6.9,-27.1],[4.0,-26.1]],"pod":[[11.3,-27.9],[9.6,-25.9],[7.5,-25.2],[6.9,-27.1],[4.0,-26.1],[3.1,-29.1],[-25.7,-19.9],[-24.2,-15.5],[-25.9,-14.9],[-23.8,-8.5],[-24.9,-8.2],[-13.9,26.7],[-11.2,25.8],[-10.0,29.7],[56.5,8.7]]},"hkkornhillplaza":{"ps":[[7.7,-37.5],[7.4,-37.1],[-37.4,-36.7],[-37.3,-37.4],[-55.8,-37.4],[-60.6,-32.9],[-60.6,-22.7],[-68.1,-15.4],[-68.1,13.2],[-60.7,20.7],[-60.7,28.6],[-42.0,46.3],[-36.8,46.3],[-36.3,46.7],[-27.6,55.1],[-1.5,55.1],[7.3,46.5],[12.7,46.6],[14.6,44.6],[14.9,44.4],[31.1,28.2],[31.7,27.7],[70.5,-10.9],[70.7,-11.2],[97.5,-37.8]],"ap":[[-28.1,12.6],[-37.1,3.7],[-36.5,3.0],[-38.1,1.3],[-36.2,-0.6],[-38.1,-2.7],[-36.3,-4.7],[-38.0,-6.5],[-36.2,-8.4],[-47.0,-19.3],[-56.0,-19.3],[-56.1,10.4],[-32.9,33.8],[3.4,34.1],[27.0,10.4],[27.0,-18.7],[17.9,-18.7],[6.8,-7.8],[8.7,-5.8],[6.8,-4.0],[8.7,-2.2],[6.7,-0.1],[8.3,1.7],[6.6,3.5],[7.4,4.4],[-1.1,13.0]],"pn":[[-32.2,-127.7],[-70.8,-89.3],[-70.8,-88.3],[-70.9,-87.9],[-70.9,-73.7],[-55.7,-73.7],[-55.7,-75.3],[26.4,-75.4],[26.4,-73.4],[54.0,-73.3],[54.0,-81.7],[41.5,-81.8],[41.4,-82.9],[14.6,-109.7],[-3.3,-127.6]],"ot":[[-19.1,-110.6],[-37.1,-92.7],[-35.0,-90.6],[-36.1,-89.4],[-28.7,-81.9],[-27.6,-83.1],[-25.2,-80.5],[-13.8,-91.8],[-2.7,-80.6],[-0.7,-82.5],[0.4,-81.4],[8.6,-89.5],[7.4,-90.6],[9.5,-92.6],[-8.0,-110.5],[-12.1,-106.6],[-15.3,-106.6]]},"hkmtparker":{"tw":[[10.0,15.1],[13.3,14.3],[16.5,13.1],[35.1,4.5],[33.6,-2.0],[30.9,-1.6],[29.8,-1.3],[25.1,-0.9],[23.9,-0.9],[21.7,-0.7],[17.4,0.4],[15.3,1.2],[11.5,3.3],[10.6,3.9],[9.7,4.4],[8.7,4.8],[7.6,5.0],[6.6,5.1],[4.5,5.1],[3.5,5.0],[2.6,4.8],[0.6,4.1],[-0.3,3.5],[-1.2,3.0],[-2.1,2.3],[-2.8,1.6],[-3.5,0.8],[-4.6,-0.9],[-5.5,-2.8],[-5.8,-3.8],[-6.2,-5.8],[-6.2,-6.9],[-8.1,-12.0],[-9.3,-14.5],[-10.6,-16.8],[-14.0,-21.7],[-14.5,-22.3],[-14.7,-22.6],[-15.0,-22.8],[-15.2,-23.1],[-15.8,-23.7],[-25.3,-19.4],[-22.6,-9.5],[-19.6,-2.5],[-18.6,-0.9],[-16.4,3.0],[-13.3,6.9],[-9.6,10.1],[-5.4,12.6],[-3.1,13.6],[-0.7,14.4],[4.1,15.3]]},"hkfilmarchive":{"tw":[[11.7,7.3],[14.2,4.5],[14.3,2.9],[16.2,2.9],[16.4,-0.9],[17.5,-2.0],[16.4,-3.1],[16.2,-6.8],[14.3,-6.9],[14.3,-8.5],[-3.7,-26.7],[-17.0,-13.5],[-15.1,13.3],[-4.8,23.7]]},"hkswhcivic":{"pod":[[17.0,-50.8],[12.7,-47.6],[11.7,-48.9],[-9.5,-33.3],[-8.4,-32.0],[-14.5,-27.5],[-15.6,-28.9],[-29.9,-18.4],[-28.8,-17.1],[-32.2,-14.4],[-32.7,-14.8],[-47.5,-3.9],[-44.2,0.7],[-50.7,5.4],[-50.0,6.5],[-50.8,7.2],[-21.9,52.0],[2.8,34.0],[1.5,31.8],[6.6,28.0],[8.0,30.1],[20.8,20.7],[19.4,18.8],[25.4,14.2],[26.9,16.2],[38.1,8.0],[38.9,7.3],[43.1,4.3],[43.7,3.8],[52.1,-2.3],[53.8,-0.2],[55.6,-1.7],[21.1,-48.7],[19.5,-47.5]],"b1":[[-26.2,17.9],[-23.1,15.6],[-27.9,9.0],[-26.4,7.9],[-21.9,13.6],[-19.1,11.5],[-19.5,10.6],[-17.3,9.1],[-21.6,3.2],[-14.8,-1.9],[-16.2,-3.5],[-15.1,-4.3],[-17.3,-6.8],[-24.3,-1.6],[-25.7,-3.2],[-18.5,-8.5],[-20.2,-11.0],[-21.1,-10.3],[-22.6,-12.1],[-29.4,-7.1],[-33.8,-12.8],[-35.8,-11.5],[-36.3,-12.0],[-39.1,-9.9],[-35.1,-4.1],[-36.9,-3.1],[-40.9,-8.5],[-44.0,-6.3],[-43.5,-5.8],[-45.6,-4.0],[-41.5,1.7],[-48.0,6.6],[-46.8,8.6],[-47.5,9.2],[-45.8,11.7],[-38.5,6.5],[-37.1,8.3],[-44.5,13.4],[-42.9,15.9],[-41.8,15.2],[-40.1,17.3],[-33.5,12.4],[-29.4,17.8],[-27.2,16.5]],"b2":[[-26.2,17.9],[-25.2,19.3],[-27.5,20.9],[-23.2,26.8],[-29.7,31.4],[-28.3,33.6],[-29.3,34.2],[-27.7,36.4],[-20.4,31.2],[-19.2,33.0],[-26.3,38.2],[-24.5,40.8],[-23.4,40.1],[-22.1,42.1],[-15.6,37.1],[-11.1,42.7],[-8.9,41.2],[-8.1,42.2],[-5.3,40.0],[-9.7,33.8],[-8.1,32.6],[-3.5,38.6],[-0.6,36.5],[-1.2,35.7],[0.7,33.9],[-3.2,28.1],[3.3,23.3],[2.0,21.5],[3.1,20.6],[1.0,18.2],[-6.4,23.7],[-7.7,21.8],[-0.3,16.3],[-2.2,14.0],[-3.1,14.6],[-4.4,13.0],[-10.9,17.7],[-15.2,12.0],[-17.6,13.5],[-18.2,12.7],[-21.1,14.8],[-16.7,20.9],[-18.4,21.9],[-23.1,15.6]],"b3":[[26.1,-20.4],[24.9,-21.9],[26.9,-23.5],[22.9,-29.1],[29.4,-34.1],[28.0,-35.8],[29.2,-36.7],[27.3,-39.1],[19.9,-34.0],[18.6,-35.7],[25.9,-40.9],[24.1,-43.4],[23.3,-42.7],[21.7,-44.8],[14.8,-40.1],[10.5,-45.8],[8.3,-44.3],[7.4,-45.5],[4.4,-43.4],[9.3,-36.8],[7.6,-35.7],[2.9,-42.2],[-0.1,-40.1],[0.7,-38.9],[-1.5,-37.2],[2.8,-31.3],[-4.0,-26.2],[-2.5,-24.1],[-3.3,-23.5],[-1.6,-21.0],[5.8,-26.2],[7.0,-24.6],[-0.2,-19.3],[1.5,-16.8],[2.4,-17.4],[4.1,-15.3],[10.7,-20.2],[14.9,-14.7],[17.1,-16.3],[17.7,-15.5],[20.7,-17.7],[16.5,-23.7],[18.1,-24.9],[23.0,-18.2]],"b4":[[23.0,-18.2],[27.4,-12.0],[25.7,-10.6],[21.5,-16.3],[18.5,-14.4],[19.2,-13.6],[17.1,-12.0],[21.1,-6.2],[14.6,-1.2],[16.0,0.7],[14.9,1.4],[17.0,4.1],[24.1,-1.3],[25.3,0.3],[18.0,5.6],[19.8,8.2],[20.7,7.4],[22.4,9.6],[29.3,4.9],[33.6,10.7],[35.6,9.2],[36.3,9.9],[39.1,7.6],[34.9,1.6],[36.7,0.4],[41.0,6.4],[44.0,4.3],[43.5,3.4],[45.6,1.8],[41.3,-4.1],[47.9,-8.9],[46.5,-11.2],[47.4,-11.7],[45.5,-14.3],[38.1,-9.1],[36.9,-10.9],[44.1,-16.1],[42.3,-18.7],[41.5,-18.0],[40.0,-20.0],[33.4,-15.2],[29.2,-20.7],[26.9,-19.2],[26.1,-20.4]]},"hkleikingwan":{"y1":[[27.4,22.5],[20.5,29.3],[18.7,27.6],[23.4,23.0],[21.5,21.0],[20.7,21.9],[19.0,20.3],[15.1,24.0],[8.8,17.7],[5.0,21.3],[11.5,27.7],[10.5,28.7],[4.0,22.4],[0.3,26.0],[6.7,32.4],[2.8,36.3],[4.5,37.9],[3.6,38.9],[5.5,40.8],[10.2,36.0],[10.8,36.7],[12.8,34.8],[13.2,35.2],[11.3,37.1],[11.9,37.8],[4.9,44.6],[7.0,46.7],[8.0,45.6],[9.8,47.2],[17.5,39.5],[19.4,41.4],[16.4,44.3],[22.7,50.6],[25.7,47.6],[23.9,45.8],[28.4,41.4],[30.2,43.3],[33.2,40.3],[26.8,34.0],[23.8,36.9],[22.0,35.1],[30.2,27.0],[28.5,25.4],[29.4,24.5]],"y2":[[27.4,22.5],[29.4,24.5],[30.6,23.4],[32.2,24.9],[40.0,17.4],[41.7,19.2],[38.9,21.9],[45.4,28.5],[48.3,25.6],[46.5,23.7],[50.9,19.3],[52.7,21.2],[55.5,18.5],[49.0,12.0],[46.3,14.6],[44.4,13.0],[52.4,5.0],[50.8,3.3],[51.9,2.1],[50.0,0.1],[43.0,7.0],[41.3,5.3],[46.2,0.4],[44.4,-1.7],[43.4,-0.7],[41.6,-2.3],[37.6,1.7],[31.2,-4.7],[27.7,-1.2],[34.2,5.2],[32.9,6.5],[26.5,0.1],[22.7,3.9],[29.1,10.3],[25.1,14.2],[26.8,15.8],[25.9,16.7],[27.7,18.7],[32.7,13.8],[33.3,14.5],[35.1,12.6],[35.6,13.1],[33.7,14.9],[34.3,15.6]],"y3":[[4.9,44.6],[-2.4,51.9],[-4.0,50.2],[0.8,45.3],[-1.0,43.4],[-2.0,44.3],[-3.6,42.7],[-7.6,46.6],[-14.0,40.2],[-17.6,43.7],[-11.2,50.3],[-12.6,51.5],[-19.0,45.1],[-22.5,48.6],[-16.1,55.0],[-20.0,58.9],[-18.3,60.6],[-19.4,61.5],[-17.4,63.3],[-12.5,58.6],[-11.8,59.2],[-9.6,56.9],[-9.2,57.4],[-11.4,59.6],[-10.8,60.2],[-17.5,66.9],[-15.6,69.0],[-14.5,68.1],[-13.0,69.7],[-4.9,61.7],[-3.0,63.6],[-6.3,66.8],[-0.1,73.0],[3.1,69.8],[1.4,68.1],[5.9,63.7],[7.5,65.4],[10.4,62.6],[4.2,56.4],[1.3,59.2],[-0.5,57.4],[7.5,49.4],[6.0,47.7],[7.0,46.7]],"y4":[[-17.5,66.9],[-24.9,74.2],[-26.6,72.5],[-21.0,67.0],[-23.0,65.1],[-24.2,66.3],[-25.9,64.7],[-30.1,69.0],[-36.6,62.6],[-39.8,65.8],[-33.4,72.2],[-34.5,73.3],[-40.9,66.9],[-44.8,70.8],[-38.4,77.2],[-42.4,81.2],[-40.9,82.8],[-41.7,83.6],[-39.9,85.6],[-34.9,80.8],[-34.3,81.4],[-31.8,79.0],[-31.4,79.4],[-33.9,81.8],[-33.3,82.5],[-40.4,89.5],[-38.2,91.6],[-37.3,90.6],[-36.3,91.7],[-35.7,92.2],[-27.1,83.6],[-25.2,85.6],[-28.2,88.6],[-22.0,94.7],[-19.2,91.7],[-21.0,89.7],[-17.1,85.8],[-15.1,87.8],[-12.2,84.8],[-18.2,78.7],[-21.3,81.7],[-23.2,79.7],[-14.7,71.4],[-16.4,69.9],[-15.6,69.0]],"a1":[[52.5,-57.2],[50.5,-55.1],[57.3,-48.3],[55.6,-46.6],[51.8,-50.4],[50.1,-48.6],[50.8,-47.9],[49.0,-46.3],[52.1,-43.2],[46.0,-37.1],[49.7,-33.3],[55.8,-39.4],[57.1,-38.2],[50.9,-32.1],[54.5,-28.5],[60.7,-34.5],[64.3,-30.8],[66.1,-32.4],[66.9,-31.7],[68.6,-33.4],[64.1,-38.0],[64.7,-38.5],[62.7,-40.5],[63.3,-41.1],[65.3,-39.1],[65.8,-39.6],[73.0,-32.3],[75.1,-34.3],[74.1,-35.3],[76.0,-37.1],[67.8,-45.4],[69.4,-47.1],[72.2,-44.2],[78.9,-50.8],[76.1,-53.7],[74.1,-51.6],[69.6,-56.1],[71.7,-58.1],[68.8,-61.1],[62.1,-54.4],[64.6,-51.9],[62.9,-50.4],[55.5,-57.8],[53.7,-56.0]],"a2":[[29.8,-80.2],[27.8,-78.2],[34.6,-71.3],[33.0,-69.7],[28.7,-74.0],[26.9,-72.1],[27.6,-71.4],[26.0,-69.7],[29.5,-66.1],[23.3,-60.0],[27.1,-56.3],[33.2,-62.3],[34.5,-61.0],[28.3,-54.9],[31.9,-51.4],[38.0,-57.4],[41.9,-53.5],[43.7,-55.1],[44.5,-54.3],[46.3,-56.0],[41.5,-60.8],[42.1,-61.5],[40.2,-63.5],[40.8,-64.0],[42.8,-62.0],[43.3,-62.6],[50.5,-55.1],[52.5,-57.2],[51.5,-58.2],[53.3,-60.1],[45.1,-68.3],[46.8,-69.9],[49.3,-67.2],[56.1,-74.0],[53.6,-76.5],[51.4,-74.4],[46.9,-79.1],[48.9,-81.2],[46.2,-84.2],[39.2,-77.4],[41.6,-75.0],[40.1,-73.4],[32.7,-80.9],[30.8,-79.2]],"a3":[[75.1,-34.3],[73.0,-32.3],[79.8,-25.5],[78.1,-23.7],[73.8,-28.1],[72.1,-26.5],[72.8,-25.7],[71.0,-24.0],[74.7,-20.3],[68.6,-14.2],[72.2,-10.5],[78.3,-16.6],[79.5,-15.4],[73.3,-9.3],[77.2,-5.4],[83.3,-11.5],[88.1,-6.8],[90.2,-9.0],[89.4,-9.9],[93.9,-14.2],[94.7,-13.4],[96.6,-15.4],[90.8,-21.4],[91.2,-21.8],[90.1,-22.8],[91.8,-24.5],[94.2,-22.0],[100.9,-28.6],[98.2,-31.3],[96.2,-29.2],[92.3,-33.1],[94.4,-35.2],[91.3,-38.3],[84.7,-31.7],[87.6,-28.8],[85.9,-27.1],[77.9,-35.2],[76.0,-33.4]],"a4":[[27.8,-78.2],[29.8,-80.2],[28.9,-81.1],[30.7,-82.8],[22.8,-90.9],[24.3,-92.5],[26.9,-89.9],[33.8,-96.7],[31.1,-99.3],[28.9,-97.2],[24.3,-101.9],[26.5,-104.1],[23.8,-106.7],[16.8,-100.0],[19.2,-97.7],[17.7,-96.1],[10.1,-103.8],[8.3,-102.0],[7.1,-103.1],[5.2,-101.2],[12.1,-94.2],[10.4,-92.5],[3.5,-99.6],[1.5,-97.7],[2.8,-96.5],[1.1,-94.8],[6.8,-89.0],[0.7,-82.9],[4.6,-79.1],[10.7,-85.0],[11.9,-83.8],[5.9,-77.7],[9.3,-74.3],[15.3,-80.3],[19.3,-76.4],[21.0,-78.1],[21.9,-77.1],[23.8,-78.8],[19.0,-83.8],[19.6,-84.4],[17.7,-86.3],[18.3,-86.8],[20.1,-84.9],[20.7,-85.5]]},"hktamkung":{"t":[[-12.6,0.4],[-1.1,12.7],[11.9,0.1],[-0.5,-13.1],[-2.9,-10.6],[-2.0,-9.7]],"o":[[14.9,2.6],[1.5,15.0],[-15.0,-2.6],[-1.6,-15.0]]},"hkskwtinhau":{"t":[[1.4,-6.8],[-3.1,-10.1],[-10.5,-0.0],[-5.2,3.9],[-2.6,0.4],[-0.1,2.4],[-2.7,5.8],[3.7,10.4],[13.0,-2.2],[6.1,-6.2],[2.2,-0.8],[-1.2,-3.2]],"o":[[5.2,-3.9],[10.8,0.5],[3.3,10.3],[-2.3,5.9],[-0.4,3.1],[-2.2,1.8],[-3.9,4.1],[-10.7,-0.9],[-3.7,-10.1],[3.0,-5.1],[1.0,-2.5],[2.9,-0.8]]},"hkcoastaldef":{"red":[[47.0,78.0],[57.5,78.0],[68.4,84.7],[73.7,97.6],[70.9,109.4],[64.4,116.5],[55.1,120.1],[41.6,117.6],[34.6,111.4],[30.8,102.4],[31.0,94.5],[33.6,87.8],[38.2,82.4]],"rec":[[-47.8,-4.7],[-55.4,-7.2],[-56.1,-5.0],[-57.8,-5.5],[-53.9,-17.1],[-63.4,-20.3],[-67.6,-7.8],[-69.2,-8.3],[-71.3,-1.9],[-60.3,1.9],[-59.5,-0.3],[-57.9,0.2],[-58.7,2.4],[-51.0,5.0]],"nc":[[119.6,106.4],[119.7,107.6],[119.7,109.8],[126.2,107.6],[125.9,104.9],[124.3,102.8],[118.1,104.8]],"sc":[[65.9,175.6],[63.3,175.8],[62.3,176.1],[61.0,173.0],[54.4,175.3],[57.3,183.5],[66.3,182.3]],"g":[[128.5,182.9],[109.7,181.8],[84.2,188.4],[67.7,195.0],[51.5,197.3],[34.6,207.0],[-13.9,127.7],[-42.4,85.4],[-59.0,64.4],[-76.7,45.8],[-102.1,25.5],[-133.3,5.8],[-138.8,-4.3],[-142.2,-6.0],[-142.8,-6.2],[-127.1,-54.2],[-136.3,-93.6],[-155.3,-134.5],[-142.2,-146.3],[-136.8,-151.8],[-141.7,-164.5],[-146.9,-166.1],[-146.6,-168.5],[-149.2,-170.0],[-141.6,-180.5],[-137.0,-180.8],[-96.6,-199.1],[-80.7,-201.7],[-70.6,-200.0],[-57.0,-195.9],[-50.8,-192.2],[-32.0,-178.9],[-29.9,-176.9],[-28.8,-174.6],[-29.5,-172.1],[-29.8,-170.1],[-29.3,-169.0],[-28.2,-168.2],[-26.1,-168.7],[-23.7,-168.3],[-21.4,-166.9],[-13.5,-159.2],[-6.8,-155.6],[-4.5,-154.2],[-3.4,-152.9],[-2.0,-151.5],[-0.3,-150.0],[0.6,-148.1],[1.7,-146.3],[4.0,-138.5],[5.3,-136.6],[7.6,-134.7],[9.1,-133.3],[11.4,-131.9],[13.6,-131.0],[24.3,-125.2],[25.7,-124.0],[27.2,-122.5],[29.2,-121.2],[32.6,-119.5],[33.7,-117.8],[37.0,-116.6],[43.5,-106.4],[40.2,-103.4],[40.7,-101.0],[42.0,-99.7],[42.8,-99.5],[46.6,-99.1],[48.2,-97.5],[48.4,-94.4],[47.1,-86.8],[47.3,-80.4],[49.1,-74.2],[73.4,-44.0],[106.5,-8.0],[113.4,-2.3],[122.8,2.5],[132.4,8.9],[140.6,35.6],[150.1,44.0],[159.9,49.6]]},"hkeasternhosp":{"mb":[[34.1,-10.0],[-3.1,7.8],[4.4,23.6],[-3.1,27.1],[-10.6,11.2],[-50.7,30.5],[-43.2,46.3],[-50.6,49.7],[-58.1,34.0],[-94.9,51.6],[-93.9,53.5],[-95.2,54.0],[-92.5,59.6],[-97.5,61.9],[-83.5,91.2],[-78.7,88.9],[-76.0,94.6],[-75.2,94.1],[-74.2,96.2],[55.4,34.7],[54.4,32.6],[55.1,32.1],[52.4,26.5],[57.2,24.1],[56.8,23.1],[43.4,-5.4],[38.5,-3.1],[36.0,-8.4],[35.0,-8.0]],"pod":[[101.4,1.4],[111.6,8.5],[122.7,-7.6],[124.1,-9.3],[124.5,-9.6],[125.0,-9.9],[125.7,-10.5],[126.3,-11.2],[126.8,-12.0],[127.3,-12.7],[127.5,-13.2],[127.7,-13.5],[128.3,-15.4],[129.2,-17.1],[140.3,-33.2],[142.0,-32.2],[142.2,-32.6],[142.6,-33.2],[142.7,-33.7],[142.9,-34.0],[143.3,-35.1],[143.7,-36.7],[143.7,-37.1],[143.8,-37.4],[143.9,-37.9],[143.9,-38.6],[144.0,-39.1],[144.0,-40.6],[143.9,-40.9],[143.9,-41.6],[143.8,-41.9],[143.8,-42.3],[143.7,-42.6],[143.5,-43.6],[143.2,-44.5],[143.1,-45.0],[143.0,-45.3],[142.8,-45.7],[142.6,-46.3],[142.4,-46.6],[142.2,-47.0],[142.0,-47.3],[141.7,-47.6],[141.5,-47.9],[141.4,-48.2],[140.5,-49.5],[140.2,-49.8],[140.0,-50.1],[139.3,-50.8],[139.0,-51.0],[138.8,-51.4],[138.5,-51.6],[138.2,-51.7],[137.9,-51.9],[137.6,-52.2],[113.2,-68.8],[113.7,-69.7],[106.5,-74.7],[105.9,-74.0],[89.6,-85.2],[81.5,-73.7],[62.9,-86.6],[57.2,-78.2],[56.8,-78.4],[56.5,-78.5],[56.0,-78.6],[55.2,-78.4],[54.9,-78.2],[54.7,-77.8],[37.7,-53.3],[36.7,-51.7],[35.2,-52.9],[33.1,-50.3],[30.2,-52.3],[29.3,-51.8],[28.9,-52.4],[28.7,-52.9],[28.3,-53.7],[10.3,-45.1],[13.7,-37.9],[-20.8,-21.5],[-21.3,-21.2],[-38.5,-13.1],[-39.0,-14.1],[-52.0,-7.9],[-51.5,-6.9],[-73.3,3.4],[-74.8,-0.0],[-84.5,4.8],[-83.0,8.1],[-90.3,11.8],[-88.8,14.9],[-101.2,20.8],[-88.2,48.4],[-94.9,51.6],[-93.9,53.5],[-95.2,54.0],[-92.5,59.6],[-97.5,61.9],[-83.5,91.2],[-78.7,88.9],[-76.0,94.6],[-75.2,94.1],[-74.2,96.2],[55.4,34.7],[54.4,32.6],[55.1,32.1],[52.4,26.5],[57.2,24.1],[56.8,23.1],[53.2,15.6],[63.4,10.7],[69.9,24.4],[93.3,13.3]]},"hkyouthsquare":{"tw":[[-22.1,-10.7],[-22.9,-5.2],[-24.2,-5.3],[-17.7,3.9],[-21.2,6.8],[3.8,36.9],[31.1,17.5],[33.1,15.6],[34.8,13.5],[36.2,11.2],[37.1,9.3],[38.2,5.2],[38.4,3.2],[38.4,1.2],[37.8,-3.0],[37.2,-5.2],[36.3,-7.3],[35.1,-9.2],[33.7,-11.0],[29.7,-14.2],[27.2,-15.6],[24.5,-16.8],[21.6,-17.7],[18.9,-18.2],[-20.8,-21.9],[-21.1,-22.0],[-58.7,-25.7],[-59.9,-14.5],[-27.2,-11.3],[-27.0,-13.5],[-21.9,-13.1]]},"hkswhpier":{"p":[[13.5,5.5],[6.1,-1.9],[5.2,-1.0],[-3.4,-9.7],[-2.6,-10.6],[-6.1,-14.2],[-12.8,-7.4],[6.7,12.3]],"o":[[-14.7,-7.1],[-6.0,-14.7],[14.7,6.9],[6.8,14.8]]},"hkivechaiwan":{"ac":[[74.2,-62.7],[63.4,-65.3],[62.8,-65.4],[62.7,-65.7],[62.8,-66.3],[62.5,-67.0],[62.0,-67.5],[61.3,-67.9],[60.5,-67.9],[59.7,-67.7],[59.1,-67.1],[51.8,-38.6],[-3.4,-51.4],[-16.2,2.0],[-30.7,-1.6],[-31.5,2.2],[-34.8,1.4],[-36.1,1.2],[-37.2,0.9],[-38.4,0.7],[-45.4,-1.0],[-62.9,72.9],[-61.6,73.1],[-34.5,79.1],[-34.1,77.5],[-23.5,79.4],[-23.8,80.7],[12.7,89.5],[19.5,75.4],[17.7,75.1],[20.2,67.0],[20.6,67.1],[28.4,31.6],[34.6,32.9],[35.4,33.0],[36.2,33.0],[36.8,32.7],[37.4,32.0],[37.7,31.3],[37.7,30.7],[37.6,30.1],[36.8,29.1],[33.0,28.0],[34.4,22.4],[37.9,23.3],[48.4,-18.8],[58.8,-16.2],[59.3,-16.2],[59.9,-16.4],[60.5,-16.9],[60.9,-17.6],[61.2,-18.6],[61.2,-19.3],[60.9,-20.0],[60.1,-20.7],[59.6,-20.9],[61.3,-27.1],[65.0,-26.1]],"lw":[[-16.2,2.0],[-3.4,-51.4],[-26.4,-56.6],[-28.1,-48.8],[-30.9,-49.5],[-31.7,-45.8],[-28.7,-45.2],[-28.8,-44.7],[-24.0,-43.6],[-23.9,-44.2],[-21.2,-43.6],[-20.6,-43.4],[-11.0,-41.0],[-11.5,-38.3],[-12.2,-38.4],[-16.0,-39.3],[-16.4,-39.3],[-16.7,-39.4],[-17.5,-39.2],[-17.8,-39.1],[-18.1,-38.9],[-18.3,-38.5],[-18.7,-37.9],[-18.9,-37.5],[-18.9,-37.1],[-18.7,-36.8],[-18.6,-36.4],[-18.2,-35.8],[-17.9,-35.5],[-17.5,-35.2],[-14.9,-34.5],[-16.6,-28.1],[-35.5,-32.7],[-41.7,-6.9],[-36.2,-5.5],[-36.8,-3.0]],"ad":[[13.6,-128.0],[13.6,-128.8],[13.4,-129.1],[13.3,-129.4],[13.0,-129.7],[12.4,-130.1],[11.9,-130.2],[11.6,-130.2],[11.2,-130.1],[10.9,-130.0],[10.3,-129.6],[10.1,-129.2],[9.9,-128.9],[8.3,-122.4],[1.4,-123.9],[-8.7,-81.3],[16.5,-75.3],[19.1,-86.0],[19.9,-86.0],[20.2,-86.2],[20.6,-86.4],[20.9,-86.6],[21.3,-87.3],[21.5,-87.9],[21.4,-88.4],[21.2,-89.0],[21.0,-89.4],[20.4,-89.8],[20.0,-89.9],[23.1,-103.3],[33.1,-101.0],[36.6,-115.6],[12.1,-121.5]],"g":[[3.0,-126.9],[15.0,-124.3],[16.7,-120.0],[33.8,-116.9],[39.7,-112.3],[34.8,-87.3],[24.8,-89.3],[20.1,-65.3],[30.6,-62.3],[38.1,-62.6],[42.9,-65.1],[56.0,-78.3],[60.5,-79.6],[72.6,-79.6],[80.4,-81.0],[88.7,-86.2],[92.0,-86.5],[89.6,-66.3],[82.3,-39.7],[-12.2,147.3],[-68.0,125.2],[-75.4,115.5],[-29.3,-77.1],[-21.3,-150.0],[7.8,-150.0]]},"hkfireboat":{"g":[[-6.5,-6.3],[-8.1,-6.5],[-11.0,-7.1],[-19.1,-7.9],[-19.8,-7.9],[-20.7,-7.6],[-21.5,-7.2],[-22.3,-6.5],[-22.8,-5.8],[-23.1,-4.9],[-23.2,-3.9],[-23.1,-2.9],[-22.7,-2.0],[-22.1,-1.2],[-20.6,-0.2],[-20.0,0.1],[-12.6,2.1],[-10.2,2.5],[-9.8,2.7],[0.6,4.5],[2.3,4.9],[6.4,5.4],[8.6,5.4],[10.7,5.2],[12.8,4.7],[14.6,4.0],[15.3,3.8],[15.7,3.3],[15.9,2.7],[15.9,2.2],[15.6,1.7],[15.1,1.2],[14.8,1.0],[13.4,-0.3],[10.0,-2.4],[8.2,-3.1],[6.3,-3.7]]},"hkeastcourts":{"tw":[[-30.5,-1.2],[-29.1,0.3],[-29.6,0.9],[-1.9,28.9],[-1.3,28.5],[0.7,30.3],[2.2,28.9],[5.4,32.2],[31.1,7.1],[27.8,3.9],[27.0,3.0],[28.5,1.4],[27.2,-0.0],[28.1,-0.9],[0.3,-29.0],[-0.5,-28.2],[-1.9,-29.6]],"pod":[[-3.5,-28.0],[-9.8,-34.4],[-35.2,-8.9],[-29.9,-3.4],[-29.1,-2.7],[-30.5,-1.2],[-29.1,0.3],[-29.6,0.9],[-1.9,28.9],[-1.3,28.5],[0.7,30.3],[2.2,28.9],[5.4,32.2],[31.1,7.1],[27.0,3.0],[28.5,1.4],[27.2,-0.0],[28.1,-0.9],[0.3,-29.0],[-0.5,-28.2],[-1.9,-29.6]]},"hksalesian":{"m":[[11.7,-19.8],[6.0,-18.6],[7.0,-13.6],[5.6,-13.3],[5.8,-12.1],[3.9,-11.7],[4.3,-9.4],[6.3,-9.7],[6.5,-8.6],[-26.5,-1.8],[-25.1,4.8],[-29.1,6.1],[-24.1,15.4],[-18.6,14.3],[-19.4,10.7],[-3.3,7.4],[-2.6,10.7],[25.2,5.0],[22.6,-8.2],[17.6,-7.2],[16.0,-15.5],[15.6,-15.5]],"pod":[[11.7,-19.8],[6.0,-18.6],[7.0,-13.6],[-31.5,-5.6],[-31.2,-4.4],[-30.6,-1.7],[-29.1,6.1],[-24.1,15.4],[-18.6,14.3],[-19.4,10.7],[-3.3,7.4],[-2.6,10.7],[25.2,5.0],[22.6,-8.2],[17.6,-7.2],[16.0,-15.5],[15.6,-15.5]],"vt":[[21.5,23.7],[21.9,25.8],[26.8,24.8],[25.3,17.9],[25.8,17.3],[26.0,16.9],[26.0,15.8],[25.9,15.4],[25.4,14.7],[24.8,14.3],[24.5,14.2],[23.9,11.2],[14.5,13.3],[17.1,24.5]],"v":[[25.3,18.2],[26.7,24.7],[22.1,25.8],[21.5,23.1],[17.0,24.2],[14.5,13.3],[23.7,11.2],[24.3,14.1],[25.0,14.4],[25.5,14.8],[25.9,15.5],[26.1,16.2],[26.0,16.9],[25.7,17.6]],"o":[[15.9,-15.3],[17.7,-7.0],[22.7,-8.0],[25.4,5.2],[-2.4,10.9],[-3.1,7.5],[-19.4,10.8],[-18.7,14.1],[-23.9,15.3],[-29.3,6.1],[-25.3,4.6],[-26.6,-1.8],[6.4,-8.5],[5.4,-13.2],[7.0,-13.5],[5.9,-18.5],[11.7,-19.7]]},"hkholycross":{"ch":[[-11.4,10.2],[17.5,-12.8],[6.4,-27.2],[-22.6,-4.5]],"tw":[[-5.7,5.6],[-11.4,10.2],[-12.5,8.7],[-14.7,10.5],[-13.7,11.7],[-14.1,12.2],[-12.3,14.7],[-12.6,15.1],[-3.2,27.1],[7.9,18.5],[6.2,16.2],[4.5,17.4],[-2.4,8.4],[-3.0,8.9]],"o":[[1.8,-24.0],[12.7,-10.3],[-15.3,11.6],[-26.1,-2.1]]},"hkchaiwanstn":{"st":[[-13.7,48.4],[8.7,2.4],[50.3,-83.9],[46.9,-85.6],[36.6,-90.6],[35.3,-91.1],[31.1,-93.2],[-51.6,78.3],[-52.1,79.5],[-53.3,81.7],[-58.3,92.5],[-57.4,93.1],[-39.9,101.5],[-39.5,101.8],[-38.7,100.4]],"o":[[35.3,-97.7],[52.9,-88.2],[-33.5,95.8],[-52.9,86.7],[26.3,-78.9],[28.0,-83.9]]},"hkhengfachuen":{"b30":[[-47.1,-259.5],[-45.5,-252.5],[-42.0,-253.4],[-42.3,-254.5],[-40.3,-254.9],[-41.5,-260.3],[-33.5,-262.2],[-34.0,-264.8],[-32.9,-265.0],[-33.6,-268.0],[-42.9,-265.9],[-43.4,-267.9],[-34.0,-270.0],[-34.8,-273.4],[-36.0,-273.1],[-36.6,-275.5],[-44.7,-273.6],[-46.4,-280.7],[-48.5,-280.3],[-48.7,-281.3],[-52.0,-280.5],[-50.1,-271.9],[-52.2,-271.3],[-54.2,-279.9],[-57.2,-279.3],[-57.0,-278.3],[-59.3,-277.8],[-57.7,-270.6],[-65.0,-268.9],[-64.4,-266.5],[-65.4,-266.3],[-64.6,-263.0],[-56.3,-264.9],[-55.9,-262.9],[-64.2,-261.0],[-63.4,-257.7],[-62.4,-257.9],[-61.9,-255.6],[-54.6,-257.3],[-53.4,-251.9],[-50.8,-252.5],[-50.6,-251.4],[-47.6,-252.0],[-49.2,-259.0]],"b47":[[171.1,45.8],[166.0,47.1],[161.0,44.1],[160.3,40.8],[157.7,41.3],[157.4,40.1],[154.6,40.8],[156.7,49.7],[154.5,50.3],[152.4,41.2],[149.4,41.9],[149.7,43.2],[147.0,43.9],[147.8,47.2],[145.1,51.8],[143.0,52.4],[143.6,54.7],[142.3,55.0],[143.1,58.5],[150.1,56.8],[150.6,59.1],[143.6,60.8],[144.3,64.0],[145.7,63.7],[146.3,66.1],[148.6,65.6],[152.8,68.1],[153.7,72.1],[156.4,71.5],[156.7,72.8],[159.7,72.1],[157.4,62.7],[159.7,62.1],[161.8,71.5],[164.6,70.9],[164.3,69.5],[167.3,68.9],[166.4,65.0],[169.0,60.9],[174.3,59.7],[173.8,57.4],[175.1,57.1],[174.3,53.6],[163.9,56.0],[163.4,53.7],[173.8,51.4],[172.9,47.8],[171.6,48.2]],"b48":[[150.7,91.4],[157.8,89.6],[158.4,92.0],[151.2,93.7],[152.2,97.3],[153.5,97.0],[154.0,99.0],[156.2,98.4],[160.5,101.0],[161.5,105.0],[164.0,104.4],[164.3,105.8],[167.4,105.0],[165.2,95.6],[167.4,95.1],[169.8,105.3],[173.1,104.5],[172.8,102.9],[175.2,102.3],[174.3,98.3],[176.7,94.0],[182.3,92.6],[181.7,90.0],[183.0,89.7],[182.2,86.5],[171.4,89.0],[170.8,86.5],[181.6,83.9],[180.9,80.6],[179.7,80.8],[179.1,78.6],[174.2,79.8],[169.1,76.9],[168.4,73.4],[166.1,74.0],[165.6,72.5],[162.2,73.3],[164.5,82.7],[162.2,83.2],[160.1,73.9],[157.0,74.6],[157.3,76.1],[154.7,76.7],[155.7,80.3],[152.8,84.9],[150.8,85.4],[151.4,88.0],[150.0,88.4]],"b49":[[179.1,135.8],[186.2,134.2],[186.8,136.4],[179.7,138.0],[179.8,138.3],[180.4,141.1],[180.5,141.4],[181.6,141.1],[182.3,143.5],[184.5,143.2],[189.0,145.8],[190.0,149.5],[192.2,148.9],[192.5,150.2],[195.8,149.4],[193.7,140.2],[196.0,139.6],[198.2,149.0],[201.1,148.3],[200.8,146.9],[203.2,146.4],[202.6,142.8],[205.9,138.1],[210.4,137.1],[209.8,134.8],[211.6,134.4],[210.8,130.9],[200.3,133.3],[199.7,131.1],[210.3,128.7],[209.4,125.2],[207.9,125.7],[207.3,123.1],[202.0,124.4],[197.6,121.8],[196.7,117.7],[194.3,118.3],[193.7,116.2],[190.5,116.9],[192.8,127.0],[190.6,127.6],[188.3,118.0],[184.9,118.8],[185.3,120.4],[183.0,120.9],[183.9,124.8],[181.2,129.0],[178.9,129.6],[179.5,131.8],[178.2,132.0]],"b50":[[218.0,161.9],[217.2,158.1],[215.5,158.6],[214.9,156.1],[209.9,157.4],[205.5,154.9],[204.6,151.2],[202.0,151.8],[201.7,150.5],[198.7,151.3],[201.0,160.5],[198.6,161.1],[196.4,151.8],[193.5,152.6],[193.8,153.8],[191.2,154.4],[192.2,158.4],[189.9,162.3],[187.3,162.9],[187.8,165.2],[186.4,165.5],[187.2,169.1],[194.4,167.4],[194.9,169.6],[187.7,171.3],[188.5,174.6],[190.0,174.3],[190.5,176.7],[192.3,176.3],[197.2,179.1],[198.1,182.8],[200.5,182.3],[200.8,183.3],[203.9,182.6],[201.6,173.2],[203.9,172.6],[206.3,182.7],[209.7,181.9],[209.3,180.2],[211.3,179.7],[210.5,176.2],[213.3,171.3],[218.6,170.0],[218.0,167.7],[219.3,167.4],[218.5,164.0],[208.3,166.4],[207.7,164.3]],"b22":[[93.7,-230.8],[93.4,-232.0],[90.3,-231.3],[92.3,-222.6],[90.0,-222.1],[88.1,-230.8],[84.9,-230.1],[85.2,-228.4],[82.8,-227.9],[83.8,-223.7],[81.2,-220.0],[78.1,-219.3],[78.2,-219.0],[78.7,-216.7],[77.9,-216.5],[78.7,-213.2],[85.7,-214.8],[86.3,-212.5],[79.2,-210.8],[79.8,-208.3],[80.7,-208.4],[81.3,-205.9],[84.4,-206.6],[88.8,-203.9],[89.8,-199.7],[91.6,-200.1],[92.1,-198.2],[95.4,-199.1],[93.0,-209.2],[95.3,-209.7],[97.7,-199.5],[101.5,-200.5],[101.1,-202.3],[103.0,-202.8],[102.1,-206.5],[105.0,-211.3],[110.3,-212.5],[109.8,-214.7],[111.0,-215.0],[110.2,-218.4],[101.0,-216.3],[100.4,-218.6],[101.1,-218.7],[108.9,-220.6],[109.7,-220.7],[108.9,-224.2],[107.6,-224.0],[107.0,-226.2],[102.2,-225.1],[97.0,-228.0],[96.2,-231.4]],"b24":[[40.7,-214.4],[34.1,-212.9],[34.7,-210.5],[33.5,-210.2],[34.1,-207.3],[41.1,-209.0],[41.7,-206.5],[34.7,-204.9],[35.3,-202.1],[36.8,-202.4],[37.4,-200.0],[44.1,-201.5],[45.8,-194.5],[48.2,-195.0],[48.5,-193.8],[51.5,-194.5],[49.4,-203.0],[51.6,-203.5],[53.7,-194.9],[56.7,-195.7],[56.2,-196.9],[58.7,-197.4],[56.9,-204.5],[64.9,-206.4],[64.2,-208.8],[65.5,-209.2],[64.9,-211.9],[56.1,-210.0],[55.6,-212.4],[64.3,-214.4],[63.6,-217.4],[62.0,-216.9],[61.4,-219.6],[53.9,-217.8],[52.6,-222.9],[50.2,-222.4],[49.9,-223.7],[47.1,-222.9],[48.6,-216.2],[46.5,-215.7],[44.9,-222.2],[41.8,-221.5],[42.0,-220.5],[39.5,-219.8]],"b35":[[1.6,-182.2],[-1.3,-181.4],[-1.0,-179.9],[-3.5,-179.4],[-2.0,-172.5],[-8.9,-171.0],[-8.3,-168.9],[-9.0,-168.6],[-8.1,-165.0],[-1.4,-166.5],[-0.9,-164.4],[-7.7,-162.9],[-7.1,-160.1],[-6.4,-160.2],[-5.8,-157.7],[1.4,-159.3],[2.4,-155.4],[2.5,-154.7],[4.7,-155.1],[5.0,-153.8],[8.1,-154.5],[6.6,-161.2],[8.4,-161.6],[10.0,-154.9],[13.5,-155.7],[13.2,-157.0],[15.6,-157.6],[14.4,-162.8],[22.1,-164.4],[21.5,-166.9],[22.9,-167.2],[22.0,-170.3],[13.7,-168.4],[13.2,-170.5],[21.5,-172.5],[20.7,-175.8],[19.4,-175.5],[18.9,-177.7],[11.1,-176.0],[9.6,-182.7],[7.1,-182.3],[6.9,-183.5],[3.5,-182.7],[5.5,-174.2],[3.6,-173.9]],"b23":[[76.8,-262.0],[75.4,-261.7],[76.1,-257.5],[73.4,-253.0],[70.4,-252.4],[70.9,-249.7],[70.2,-249.6],[70.9,-246.5],[77.7,-248.0],[78.2,-245.7],[71.4,-244.2],[72.1,-241.3],[72.8,-241.4],[73.4,-238.9],[76.5,-239.6],[80.8,-236.6],[81.6,-232.9],[84.2,-233.4],[84.4,-232.1],[87.6,-232.9],[85.4,-242.3],[87.7,-242.7],[89.8,-233.4],[92.9,-234.1],[92.6,-235.4],[95.2,-236.0],[94.3,-240.0],[97.1,-244.3],[102.5,-245.5],[102.1,-247.4],[102.0,-247.7],[103.3,-248.0],[102.5,-251.5],[91.8,-248.9],[91.3,-251.3],[102.0,-253.7],[101.8,-254.2],[101.2,-256.9],[101.2,-257.3],[99.8,-257.0],[99.4,-259.2],[93.9,-258.0],[93.5,-258.2],[89.7,-260.7],[89.3,-260.9],[88.4,-264.8],[86.4,-264.3],[86.1,-266.1],[82.5,-265.2],[84.9,-255.0],[82.6,-254.6],[80.2,-264.7],[77.3,-264.0],[76.6,-263.9],[77.1,-262.4]],"b25":[[50.7,-235.1],[57.7,-236.8],[57.2,-239.2],[58.4,-239.4],[57.7,-242.7],[49.4,-240.7],[48.9,-243.0],[57.2,-244.8],[56.6,-247.6],[55.2,-247.4],[54.6,-249.9],[47.0,-248.2],[45.8,-253.1],[43.3,-252.5],[43.0,-253.7],[40.1,-253.0],[41.6,-246.5],[39.5,-245.9],[37.8,-252.5],[34.9,-251.8],[35.1,-250.6],[32.8,-250.0],[33.9,-245.1],[26.9,-243.5],[27.5,-240.8],[26.3,-240.5],[27.0,-237.6],[34.4,-239.4],[34.9,-237.2],[27.5,-235.5],[28.2,-232.3],[29.4,-232.7],[30.0,-230.2],[37.0,-232.0],[38.2,-226.8],[40.7,-227.3],[40.9,-226.0],[43.8,-226.7],[42.3,-233.1],[44.4,-233.5],[45.9,-227.2],[46.2,-227.2],[48.8,-227.9],[48.5,-229.0],[51.0,-229.6],[49.8,-234.8]],"b41":[[111.7,-117.0],[109.3,-116.5],[110.0,-112.9],[107.3,-108.2],[105.7,-107.7],[106.3,-105.2],[104.6,-104.8],[105.3,-101.8],[112.9,-103.3],[113.4,-100.9],[105.9,-99.2],[106.5,-96.7],[108.2,-97.1],[108.9,-94.5],[110.8,-95.0],[115.0,-92.7],[116.0,-88.1],[118.7,-88.8],[119.1,-87.5],[122.0,-88.0],[119.8,-97.3],[122.1,-97.9],[124.2,-88.6],[127.4,-89.4],[127.1,-90.8],[129.2,-91.2],[128.5,-94.5],[131.4,-99.3],[136.9,-100.5],[136.3,-103.3],[137.7,-103.6],[137.1,-106.4],[126.1,-103.9],[125.6,-106.2],[136.7,-108.7],[135.9,-112.4],[134.2,-112.1],[133.7,-114.3],[128.7,-113.2],[123.5,-116.2],[122.7,-119.7],[120.3,-119.2],[120.0,-120.4],[117.0,-119.6],[119.2,-110.3],[116.9,-109.8],[114.8,-119.2],[111.4,-118.4]],"b37":[[5.0,-107.7],[5.8,-104.8],[13.9,-106.6],[14.4,-104.6],[6.2,-102.8],[7.0,-99.6],[8.2,-99.8],[8.9,-97.3],[15.8,-99.0],[17.0,-94.1],[19.3,-94.7],[19.7,-93.2],[22.6,-93.9],[20.9,-100.7],[23.2,-101.1],[24.8,-94.5],[27.7,-95.1],[27.4,-96.5],[29.8,-96.9],[28.6,-102.1],[36.5,-103.9],[35.8,-106.3],[37.4,-106.7],[36.7,-109.7],[28.1,-107.9],[27.6,-110.2],[36.1,-112.1],[35.3,-115.1],[34.0,-114.7],[33.4,-117.3],[25.5,-115.5],[24.3,-120.7],[21.8,-120.1],[21.4,-121.6],[18.3,-120.8],[19.9,-114.1],[17.9,-113.6],[16.3,-120.3],[13.3,-119.6],[13.5,-118.4],[11.1,-117.8],[12.4,-112.4],[5.9,-111.1],[6.6,-108.1]],"b40":[[108.7,-153.5],[111.0,-143.4],[108.8,-142.8],[106.6,-152.0],[104.0,-151.4],[103.7,-151.3],[103.9,-150.0],[101.6,-149.5],[102.4,-145.9],[99.5,-141.1],[98.0,-140.7],[98.6,-138.2],[96.8,-137.9],[97.6,-134.8],[104.7,-136.4],[105.2,-134.3],[98.1,-132.8],[98.8,-129.7],[100.5,-130.0],[101.1,-127.5],[103.0,-127.9],[107.3,-125.4],[108.2,-121.3],[110.5,-121.8],[110.8,-120.6],[114.1,-121.4],[112.1,-130.6],[114.3,-131.1],[116.5,-121.8],[119.6,-122.6],[119.3,-123.9],[121.6,-124.5],[120.7,-127.9],[123.2,-132.2],[129.3,-133.5],[128.7,-136.1],[129.9,-136.4],[129.2,-139.9],[118.3,-137.3],[117.7,-139.5],[128.7,-142.0],[127.9,-145.3],[126.6,-145.0],[126.1,-147.3],[121.2,-146.2],[115.6,-149.5],[114.8,-152.9],[113.1,-152.6],[112.6,-154.4]],"b36":[[-1.5,-141.0],[-0.9,-138.4],[-2.2,-138.1],[-1.4,-135.0],[5.6,-136.6],[6.2,-134.1],[-0.9,-132.3],[-0.2,-129.3],[1.0,-129.7],[1.5,-127.6],[8.3,-129.1],[9.5,-124.1],[11.9,-124.7],[12.4,-123.2],[15.5,-123.9],[13.9,-130.4],[15.9,-130.9],[17.3,-124.4],[20.6,-125.1],[20.3,-126.6],[23.0,-127.1],[21.7,-132.3],[29.4,-134.2],[28.7,-136.6],[30.1,-137.0],[29.4,-139.9],[21.1,-137.9],[20.5,-140.3],[28.7,-142.2],[28.1,-145.1],[26.8,-144.8],[26.3,-147.2],[18.6,-145.6],[17.5,-150.5],[14.8,-149.9],[14.5,-151.2],[11.3,-150.4],[12.9,-143.6],[11.0,-143.2],[9.4,-150.0],[6.4,-149.3],[6.6,-148.1],[4.2,-147.5],[5.4,-142.5]],"b38":[[38.1,-112.5],[39.4,-112.7],[45.1,-114.1],[45.6,-112.0],[38.7,-110.3],[39.4,-107.2],[40.7,-107.4],[41.1,-105.4],[41.2,-105.1],[48.2,-106.6],[49.4,-101.5],[51.7,-102.1],[52.0,-100.9],[54.7,-101.5],[53.2,-108.3],[55.3,-108.9],[56.9,-102.0],[60.2,-102.8],[59.9,-104.1],[62.2,-104.6],[61.1,-109.7],[68.9,-111.5],[68.7,-112.1],[68.3,-113.9],[69.5,-114.3],[68.9,-117.3],[60.5,-115.3],[60.0,-117.5],[68.4,-119.4],[67.7,-122.5],[66.4,-122.3],[65.9,-124.7],[58.1,-122.9],[57.1,-127.8],[54.5,-127.2],[54.2,-128.6],[51.0,-127.9],[52.5,-121.1],[50.4,-120.7],[48.8,-127.3],[45.8,-126.7],[46.2,-125.4],[43.8,-124.8],[44.9,-119.7],[38.1,-118.0],[38.6,-115.7],[37.5,-115.4]],"b45":[[97.2,7.6],[99.0,7.2],[99.6,9.7],[101.2,9.4],[105.9,12.5],[106.7,16.2],[109.1,15.6],[109.4,17.1],[112.9,16.3],[110.6,6.5],[112.7,6.0],[115.2,16.3],[118.5,15.4],[118.1,13.6],[120.0,13.2],[119.3,9.5],[122.1,4.7],[127.3,3.4],[126.9,1.2],[128.1,0.9],[127.3,-2.8],[116.7,-0.2],[116.3,-2.5],[126.7,-5.0],[125.9,-8.4],[124.6,-8.1],[124.1,-10.3],[119.4,-9.2],[114.2,-12.2],[113.4,-15.5],[110.8,-14.8],[110.4,-16.3],[107.3,-15.5],[109.5,-6.3],[107.1,-5.8],[105.1,-14.7],[102.2,-14.2],[102.5,-12.8],[100.3,-12.3],[101.0,-8.4],[98.2,-4.0],[96.5,-3.5],[97.1,-1.0],[95.4,-0.6],[96.0,2.2],[96.6,2.1],[103.0,0.6],[103.6,2.9],[96.5,4.5]],"b46":[[167.3,24.0],[166.6,20.7],[156.6,23.0],[156.0,20.4],[166.0,18.0],[165.1,14.8],[163.9,15.1],[163.4,12.8],[158.3,14.2],[153.4,11.4],[152.5,7.4],[150.5,7.9],[150.1,6.1],[146.5,7.0],[148.8,16.9],[146.5,17.5],[144.3,8.3],[141.4,9.1],[141.7,10.3],[139.3,10.9],[140.1,14.7],[137.4,19.2],[135.7,19.6],[136.3,22.1],[134.5,22.6],[135.2,25.2],[142.9,23.5],[143.5,26.0],[136.0,27.8],[136.8,31.7],[138.1,31.3],[138.6,33.4],[140.7,32.9],[145.0,35.5],[146.0,39.3],[148.5,38.8],[148.8,39.9],[151.9,39.1],[149.8,29.9],[152.0,29.5],[154.1,38.5],[157.3,37.9],[157.0,36.5],[159.2,36.0],[158.4,32.9],[161.3,27.8],[166.6,26.6],[166.1,24.4]],"b42":[[113.0,-68.7],[120.7,-70.4],[121.2,-68.0],[113.7,-66.1],[114.2,-63.6],[116.0,-64.0],[116.6,-61.5],[118.6,-61.9],[122.7,-59.4],[123.7,-55.3],[126.1,-55.8],[126.4,-54.6],[129.3,-55.1],[129.6,-55.3],[127.5,-64.2],[129.8,-64.7],[132.1,-54.8],[135.9,-55.6],[135.5,-57.1],[137.4,-57.6],[136.5,-61.5],[139.2,-66.2],[144.6,-67.4],[144.0,-70.2],[145.4,-70.4],[144.6,-73.5],[134.2,-71.0],[133.7,-73.5],[144.3,-76.0],[143.5,-79.2],[142.1,-78.8],[141.4,-81.4],[136.2,-80.2],[131.4,-83.1],[130.7,-86.3],[127.9,-85.7],[127.6,-87.1],[124.8,-86.5],[126.9,-77.2],[124.6,-76.6],[122.5,-86.0],[119.2,-85.3],[119.4,-84.0],[117.0,-83.5],[118.1,-79.3],[115.5,-75.2],[113.5,-74.7],[114.0,-72.2],[112.4,-71.8]],"b43":[[87.6,-33.6],[88.3,-30.6],[95.3,-32.2],[95.8,-29.9],[89.4,-28.3],[88.8,-28.2],[89.5,-25.5],[91.3,-25.8],[91.9,-23.3],[93.4,-23.6],[98.0,-20.9],[99.0,-17.3],[101.2,-17.8],[101.6,-16.4],[104.7,-17.2],[102.5,-26.5],[104.9,-27.0],[107.0,-17.7],[109.9,-18.4],[109.6,-19.7],[112.1,-20.3],[112.4,-20.4],[111.5,-24.4],[113.7,-28.2],[119.6,-29.6],[119.1,-31.9],[120.3,-32.1],[119.5,-35.7],[118.3,-35.3],[109.1,-33.2],[108.6,-35.3],[119.0,-37.9],[118.4,-40.3],[116.8,-40.0],[116.2,-43.0],[111.7,-41.9],[106.4,-44.7],[105.4,-48.8],[103.4,-48.4],[103.1,-50.1],[99.5,-49.3],[101.9,-39.0],[99.6,-38.4],[97.3,-47.8],[94.5,-47.2],[94.7,-45.8],[92.3,-45.3],[92.4,-44.5],[93.1,-41.5],[90.4,-37.0],[88.7,-36.5],[89.3,-34.0]],"b31":[[-54.8,-215.9],[-54.1,-212.6],[-52.7,-212.9],[-52.2,-210.6],[-45.3,-212.3],[-44.2,-207.0],[-41.4,-207.6],[-41.1,-206.5],[-38.2,-207.2],[-39.8,-213.5],[-37.7,-214.1],[-36.2,-207.6],[-32.8,-208.4],[-33.1,-209.5],[-30.5,-210.1],[-31.6,-215.4],[-24.0,-217.2],[-24.5,-219.4],[-23.4,-219.7],[-24.0,-222.8],[-32.9,-220.7],[-33.4,-223.0],[-24.6,-225.0],[-25.3,-228.3],[-26.3,-228.1],[-26.9,-230.4],[-35.0,-228.6],[-36.3,-234.0],[-38.5,-233.4],[-38.7,-234.3],[-42.1,-233.5],[-40.7,-227.2],[-42.9,-226.8],[-44.3,-233.1],[-47.2,-232.4],[-47.0,-231.5],[-49.7,-230.9],[-48.4,-225.5],[-55.1,-223.9],[-54.6,-221.5],[-56.0,-221.1],[-55.3,-217.9],[-47.1,-219.8],[-46.7,-217.8]],"b27":[[29.6,-290.2],[27.8,-297.8],[24.2,-297.0],[24.5,-295.6],[22.8,-295.1],[24.3,-288.2],[17.9,-286.9],[18.4,-284.5],[17.0,-284.3],[17.7,-281.3],[25.1,-282.9],[25.7,-280.8],[18.2,-279.2],[18.9,-276.3],[20.2,-276.6],[20.8,-274.0],[27.2,-275.4],[28.8,-268.0],[31.2,-268.5],[31.6,-267.2],[35.1,-268.0],[33.2,-276.7],[34.8,-277.2],[36.8,-268.4],[40.0,-269.2],[39.7,-270.5],[42.2,-271.2],[40.5,-278.1],[41.1,-278.2],[49.9,-280.3],[49.2,-282.7],[50.3,-282.9],[49.5,-286.4],[39.2,-283.9],[38.8,-285.9],[49.1,-288.4],[48.5,-291.3],[47.3,-291.0],[46.7,-293.6],[37.3,-291.3],[35.6,-298.3],[33.4,-297.8],[33.1,-299.0],[30.1,-298.3],[31.9,-290.2],[29.7,-289.6]],"b26":[[2.4,-243.0],[0.1,-242.4],[1.4,-236.6],[-5.2,-235.2],[-4.6,-233.1],[-6.1,-232.9],[-5.4,-229.4],[2.4,-231.2],[3.0,-231.4],[3.5,-229.3],[2.4,-229.1],[-4.8,-227.3],[-4.0,-223.8],[-2.6,-224.0],[-2.3,-222.5],[4.5,-224.1],[6.1,-217.5],[8.3,-218.0],[8.7,-216.4],[11.9,-217.2],[10.0,-225.3],[12.4,-225.9],[14.3,-217.7],[17.1,-218.4],[16.8,-219.7],[19.3,-220.3],[17.6,-227.1],[25.3,-229.1],[25.2,-229.4],[24.8,-231.2],[24.7,-231.5],[26.3,-231.9],[25.7,-234.5],[25.5,-235.0],[17.3,-233.0],[16.8,-235.3],[25.2,-237.3],[24.6,-240.1],[22.8,-239.6],[22.3,-242.2],[14.5,-240.4],[13.3,-245.5],[10.8,-244.9],[10.6,-246.1],[7.6,-245.4],[9.2,-239.1],[7.0,-238.6],[5.6,-244.8],[2.5,-244.2],[2.7,-243.1]],"b34":[[-18.0,-160.6],[-18.5,-162.7],[-10.7,-164.4],[-11.3,-167.3],[-12.5,-167.1],[-13.1,-170.0],[-20.8,-168.2],[-21.9,-173.2],[-24.6,-172.5],[-24.9,-174.0],[-28.2,-173.2],[-26.7,-166.4],[-28.5,-166.0],[-30.2,-172.7],[-33.3,-172.0],[-33.0,-170.6],[-35.2,-170.1],[-34.1,-165.2],[-41.5,-163.4],[-41.0,-161.1],[-41.9,-160.9],[-41.1,-157.5],[-33.7,-159.2],[-33.3,-157.1],[-40.6,-155.5],[-39.9,-152.4],[-38.9,-152.6],[-38.4,-150.4],[-31.1,-152.0],[-29.4,-144.5],[-27.5,-145.0],[-27.2,-143.6],[-23.6,-144.5],[-25.7,-153.4],[-23.8,-153.8],[-21.7,-145.0],[-17.7,-145.8],[-18.0,-147.3],[-16.2,-147.7],[-17.8,-155.1],[-10.1,-156.9],[-10.5,-158.9],[-9.5,-159.1],[-10.2,-162.3]],"b32":[[-87.9,-210.4],[-79.4,-212.3],[-79.0,-210.3],[-87.4,-208.4],[-86.6,-205.1],[-85.6,-205.3],[-85.1,-203.1],[-77.8,-204.7],[-76.5,-199.5],[-74.2,-200.1],[-73.9,-198.9],[-70.9,-199.7],[-72.3,-206.1],[-69.9,-206.6],[-68.4,-200.2],[-65.2,-200.9],[-65.4,-202.1],[-63.4,-202.5],[-64.6,-207.8],[-56.6,-209.6],[-57.1,-211.9],[-55.8,-212.2],[-56.6,-215.5],[-65.9,-213.4],[-66.4,-215.4],[-57.1,-217.5],[-57.8,-220.8],[-59.1,-220.5],[-59.6,-222.9],[-67.7,-221.0],[-69.0,-226.5],[-71.3,-225.9],[-71.5,-226.8],[-74.6,-226.1],[-73.0,-219.7],[-75.4,-219.3],[-76.8,-225.6],[-79.7,-224.9],[-79.5,-224.0],[-82.0,-223.5],[-80.8,-217.9],[-88.2,-216.3],[-87.7,-213.9],[-88.6,-213.7]],"b33":[[-33.7,-196.9],[-35.6,-196.4],[-37.1,-202.9],[-40.4,-202.1],[-40.1,-200.9],[-42.8,-200.3],[-41.5,-195.1],[-48.4,-193.5],[-47.8,-190.9],[-48.8,-190.7],[-48.2,-187.8],[-40.2,-189.7],[-39.7,-187.4],[-47.7,-185.6],[-46.8,-181.9],[-45.9,-182.2],[-45.4,-180.2],[-38.3,-181.8],[-37.1,-176.5],[-34.5,-177.2],[-34.3,-176.2],[-31.1,-176.8],[-32.6,-183.3],[-30.7,-183.6],[-29.2,-177.1],[-25.8,-177.8],[-26.1,-179.1],[-23.5,-179.7],[-24.7,-185.3],[-17.0,-187.0],[-17.6,-189.4],[-16.5,-189.7],[-17.1,-192.5],[-26.2,-190.5],[-26.8,-192.8],[-17.6,-194.9],[-18.3,-197.8],[-19.5,-197.6],[-20.1,-200.1],[-28.0,-198.2],[-29.2,-203.3],[-31.5,-202.9],[-31.8,-204.1],[-35.2,-203.3]],"b28":[[2.4,-269.5],[3.2,-269.6],[5.2,-261.0],[8.1,-261.7],[7.8,-263.2],[10.3,-263.9],[8.8,-271.0],[16.3,-272.7],[15.8,-274.8],[17.1,-275.2],[16.4,-278.4],[8.2,-276.5],[7.7,-278.9],[15.9,-280.8],[15.2,-283.8],[13.5,-283.4],[12.9,-285.8],[5.4,-284.1],[4.2,-289.1],[2.4,-288.6],[2.0,-289.8],[-1.4,-289.0],[0.2,-282.5],[-1.9,-281.9],[-3.5,-288.6],[-6.6,-287.8],[-6.3,-286.4],[-8.6,-285.8],[-7.4,-280.7],[-14.3,-279.1],[-14.3,-278.8],[-13.8,-276.8],[-15.0,-276.3],[-14.4,-273.3],[-6.4,-275.2],[-5.9,-273.0],[-13.8,-271.1],[-13.2,-268.1],[-11.9,-268.4],[-11.3,-266.0],[-4.3,-267.6],[-2.7,-260.6],[-0.3,-261.0],[0.0,-259.8],[3.0,-260.4],[0.8,-269.1]],"b29":[[9.9,-312.4],[9.2,-315.4],[8.0,-315.2],[7.5,-317.6],[-1.9,-315.4],[-3.5,-322.3],[-5.9,-321.8],[-6.2,-323.0],[-9.3,-322.3],[-7.2,-313.7],[-9.5,-313.2],[-11.5,-321.8],[-14.5,-321.1],[-14.2,-319.8],[-16.7,-319.2],[-15.0,-312.1],[-21.0,-310.6],[-20.4,-308.3],[-21.8,-308.0],[-21.1,-305.1],[-13.8,-306.7],[-13.3,-304.5],[-20.6,-302.7],[-19.9,-299.9],[-18.5,-300.2],[-18.0,-297.9],[-11.9,-299.2],[-10.3,-292.0],[-7.9,-292.6],[-7.6,-291.3],[-4.5,-292.0],[-6.6,-300.8],[-4.2,-301.2],[-2.3,-292.6],[0.8,-293.3],[0.5,-294.6],[1.1,-294.7],[2.8,-295.1],[1.2,-302.2],[2.5,-302.4],[10.6,-304.3],[10.0,-306.7],[11.1,-307.1],[10.4,-310.1],[0.0,-307.6],[-0.5,-309.9]],"b39":[[75.8,-81.1],[75.2,-83.6],[76.7,-84.0],[76.0,-86.9],[67.6,-84.9],[67.1,-87.1],[67.4,-87.3],[75.5,-89.0],[74.8,-92.2],[73.4,-91.9],[72.9,-94.3],[65.1,-92.6],[63.9,-97.6],[61.5,-97.0],[61.2,-98.2],[58.1,-97.6],[59.5,-91.0],[57.4,-90.6],[55.9,-97.0],[53.2,-96.3],[53.5,-95.1],[51.0,-94.6],[52.2,-89.5],[45.5,-87.9],[45.9,-85.8],[44.5,-85.5],[45.2,-82.3],[53.3,-84.0],[53.8,-81.8],[45.6,-80.1],[46.4,-77.1],[47.9,-77.4],[48.4,-74.9],[55.1,-76.4],[56.2,-71.5],[58.4,-72.0],[58.8,-70.4],[61.8,-71.1],[60.3,-78.1],[62.4,-78.6],[64.0,-71.6],[67.3,-72.3],[66.9,-74.0],[69.1,-74.5],[68.1,-79.3]],"b19":[[-145.0,-246.2],[-146.8,-248.4],[-147.8,-247.6],[-149.5,-249.7],[-154.8,-245.6],[-159.4,-251.4],[-161.5,-249.7],[-162.2,-250.7],[-164.6,-248.8],[-159.3,-242.1],[-160.8,-240.8],[-166.2,-247.6],[-168.7,-245.5],[-168.0,-244.6],[-170.0,-243.1],[-165.4,-237.3],[-169.4,-234.2],[-168.0,-232.4],[-169.1,-231.4],[-167.1,-228.9],[-161.9,-232.9],[-160.7,-231.3],[-165.9,-227.2],[-163.7,-224.6],[-162.6,-225.5],[-160.9,-223.5],[-157.0,-226.6],[-154.2,-223.1],[-152.3,-224.7],[-150.8,-222.8],[-148.2,-224.8],[-152.4,-230.2],[-150.9,-231.4],[-146.7,-226.0],[-144.1,-228.0],[-145.7,-229.9],[-143.6,-231.4],[-146.4,-235.0],[-141.1,-239.1],[-142.7,-241.1],[-141.6,-241.8],[-143.8,-244.6],[-150.1,-239.6],[-151.3,-241.3]],"b20":[[-124.5,-220.3],[-126.5,-222.7],[-127.5,-221.9],[-129.3,-224.0],[-134.5,-219.9],[-137.4,-223.5],[-139.3,-222.0],[-140.7,-224.0],[-143.4,-221.9],[-139.1,-216.4],[-140.6,-215.2],[-144.9,-220.7],[-147.5,-218.7],[-146.0,-216.7],[-148.0,-215.2],[-145.1,-211.6],[-149.1,-208.5],[-147.3,-206.4],[-148.5,-205.4],[-146.6,-202.9],[-141.4,-206.9],[-140.1,-205.2],[-145.1,-201.1],[-143.3,-198.8],[-142.1,-199.8],[-140.6,-197.9],[-136.7,-200.9],[-134.1,-197.7],[-132.2,-199.2],[-130.6,-197.2],[-128.0,-199.3],[-132.2,-204.5],[-130.6,-205.6],[-126.6,-200.5],[-123.9,-202.5],[-125.2,-204.1],[-123.2,-205.5],[-126.1,-209.2],[-120.8,-213.4],[-122.3,-215.3],[-121.2,-216.0],[-123.2,-218.5],[-129.5,-213.5],[-130.8,-215.3]],"b11":[[-217.1,-210.2],[-211.7,-203.4],[-213.7,-201.9],[-219.1,-208.6],[-221.6,-206.6],[-220.6,-205.4],[-222.1,-204.2],[-217.7,-198.7],[-222.3,-195.0],[-220.9,-193.2],[-222.1,-192.3],[-220.0,-189.8],[-214.3,-194.3],[-212.6,-192.3],[-218.5,-187.7],[-216.4,-185.3],[-215.3,-186.3],[-214.0,-184.5],[-209.3,-188.1],[-206.6,-184.8],[-204.9,-186.0],[-203.7,-184.4],[-201.3,-186.3],[-205.3,-191.3],[-203.4,-193.0],[-199.2,-187.8],[-196.9,-189.7],[-198.1,-191.3],[-196.3,-192.7],[-199.2,-196.3],[-194.7,-199.9],[-196.1,-201.6],[-195.0,-202.5],[-197.0,-205.0],[-202.5,-200.4],[-204.1,-202.4],[-198.5,-207.0],[-200.6,-209.5],[-201.7,-208.5],[-203.0,-210.3],[-207.6,-206.7],[-211.9,-212.3],[-213.8,-210.8],[-214.8,-212.1]],"b21":[[-104.5,-194.8],[-106.3,-197.1],[-107.3,-196.2],[-109.0,-198.4],[-114.3,-194.2],[-117.1,-197.8],[-119.2,-196.2],[-120.4,-197.8],[-122.7,-196.0],[-118.7,-190.8],[-120.4,-189.5],[-124.4,-194.6],[-126.9,-192.6],[-125.7,-191.0],[-127.7,-189.5],[-124.9,-185.9],[-128.8,-182.8],[-127.1,-180.8],[-128.4,-179.8],[-126.4,-177.4],[-121.4,-181.4],[-120.1,-179.8],[-125.2,-175.8],[-123.1,-173.2],[-121.9,-174.2],[-120.3,-172.2],[-116.5,-175.2],[-111.9,-169.4],[-109.9,-171.0],[-109.2,-170.1],[-106.7,-172.0],[-112.0,-178.7],[-110.2,-180.2],[-105.0,-173.4],[-102.3,-175.4],[-103.0,-176.3],[-101.3,-177.7],[-105.9,-183.6],[-100.6,-187.7],[-102.1,-189.6],[-101.1,-190.5],[-103.2,-193.1],[-109.5,-188.1],[-110.7,-189.8]],"b10":[[-197.7,-163.8],[-195.7,-161.3],[-196.7,-160.7],[-195.3,-159.0],[-189.6,-163.4],[-186.8,-159.9],[-185.3,-161.0],[-183.9,-159.3],[-181.4,-161.2],[-185.5,-166.4],[-183.5,-168.1],[-179.3,-162.9],[-177.0,-164.8],[-178.4,-166.5],[-176.7,-168.0],[-179.5,-171.4],[-173.8,-176.0],[-175.0,-177.6],[-176.1,-176.7],[-178.2,-179.4],[-182.7,-175.6],[-184.3,-177.6],[-179.7,-181.3],[-181.5,-183.5],[-180.4,-184.4],[-181.9,-186.3],[-187.7,-181.7],[-190.5,-185.3],[-192.1,-183.9],[-193.6,-185.8],[-196.1,-183.9],[-191.9,-178.6],[-194.0,-177.1],[-198.1,-182.3],[-200.5,-180.4],[-199.0,-178.6],[-200.7,-177.3],[-197.9,-173.7],[-203.6,-169.2],[-202.2,-167.3],[-201.2,-168.2],[-199.2,-165.7],[-194.4,-169.5],[-192.9,-167.5]],"b15":[[-254.7,-180.3],[-249.3,-173.5],[-251.4,-171.7],[-256.8,-178.5],[-259.3,-176.5],[-258.4,-175.4],[-259.8,-174.2],[-255.4,-168.6],[-260.1,-164.9],[-258.7,-163.0],[-259.6,-162.2],[-257.6,-159.8],[-252.0,-164.3],[-250.3,-162.3],[-256.1,-157.8],[-254.0,-155.3],[-253.1,-156.0],[-251.8,-154.4],[-247.0,-158.1],[-242.6,-152.5],[-241.1,-153.7],[-240.0,-152.5],[-237.6,-154.5],[-243.0,-161.2],[-240.8,-163.0],[-235.5,-156.1],[-233.2,-157.9],[-234.3,-159.2],[-232.4,-160.7],[-236.8,-166.2],[-232.2,-169.9],[-233.5,-171.4],[-232.5,-172.3],[-234.6,-174.9],[-240.2,-170.4],[-241.8,-172.4],[-236.1,-176.8],[-238.1,-179.4],[-239.2,-178.5],[-240.6,-180.4],[-245.3,-176.7],[-249.7,-182.3],[-251.5,-180.8],[-252.4,-182.0]],"b9":[[-162.7,-132.7],[-160.2,-134.7],[-165.6,-141.4],[-163.6,-143.1],[-158.2,-136.2],[-155.9,-138.1],[-156.7,-139.1],[-154.9,-140.5],[-159.5,-146.3],[-154.9,-149.9],[-156.4,-151.7],[-155.3,-152.6],[-157.2,-154.9],[-162.8,-150.5],[-164.3,-152.4],[-158.7,-156.8],[-160.8,-159.5],[-161.9,-158.7],[-163.3,-160.3],[-167.7,-156.7],[-170.4,-160.0],[-172.0,-158.7],[-173.7,-160.6],[-176.1,-158.7],[-171.8,-153.4],[-173.9,-151.8],[-178.1,-157.1],[-180.5,-155.3],[-179.0,-153.3],[-180.5,-152.0],[-177.8,-148.6],[-182.4,-145.0],[-181.2,-143.5],[-182.4,-142.5],[-180.2,-139.7],[-174.4,-144.3],[-172.9,-142.4],[-178.6,-137.8],[-176.9,-135.5],[-175.6,-136.5],[-174.2,-134.7],[-169.6,-138.3],[-164.9,-132.5],[-163.5,-133.7]],"b13":[[-214.9,-130.4],[-209.5,-123.7],[-211.8,-121.9],[-217.2,-128.7],[-219.6,-126.8],[-218.5,-125.4],[-220.0,-124.2],[-215.7,-118.8],[-220.3,-114.9],[-218.9,-113.1],[-219.9,-112.3],[-218.2,-110.2],[-212.4,-114.7],[-210.9,-112.7],[-216.6,-108.1],[-214.5,-105.5],[-213.4,-106.3],[-212.1,-104.6],[-207.5,-108.4],[-204.7,-105.0],[-202.9,-106.3],[-201.7,-104.6],[-199.4,-106.4],[-203.6,-111.5],[-201.3,-113.3],[-197.2,-108.1],[-194.9,-110.0],[-196.1,-111.6],[-194.5,-112.9],[-197.3,-116.5],[-192.6,-120.3],[-193.9,-121.8],[-192.9,-122.6],[-195.1,-125.2],[-200.7,-120.8],[-202.3,-122.8],[-196.7,-127.2],[-198.4,-129.3],[-199.3,-128.7],[-200.9,-130.7],[-205.5,-126.9],[-209.8,-132.3],[-211.7,-130.8],[-212.7,-132.2]],"b5":[[-136.9,-110.0],[-131.3,-102.9],[-133.4,-101.2],[-139.0,-108.3],[-141.3,-106.5],[-140.3,-105.2],[-142.0,-103.9],[-137.4,-98.0],[-142.4,-94.1],[-141.0,-92.5],[-142.0,-91.7],[-140.0,-89.3],[-134.1,-93.8],[-132.6,-91.8],[-138.3,-87.1],[-136.2,-84.4],[-135.4,-85.2],[-134.1,-83.6],[-129.2,-87.5],[-126.4,-83.9],[-124.8,-85.3],[-123.5,-83.6],[-121.0,-85.5],[-125.1,-90.7],[-123.0,-92.4],[-119.0,-87.1],[-116.6,-88.9],[-118.0,-90.6],[-116.4,-91.8],[-119.2,-95.3],[-114.4,-99.1],[-115.7,-100.7],[-114.7,-101.5],[-116.8,-104.2],[-122.6,-99.7],[-124.1,-101.7],[-118.4,-106.2],[-120.2,-108.6],[-121.2,-107.7],[-122.7,-109.6],[-127.5,-105.9],[-132.1,-111.7],[-133.6,-110.5],[-134.6,-111.7]],"b12":[[-173.9,-83.4],[-174.8,-84.5],[-173.0,-85.9],[-177.7,-91.8],[-173.1,-95.6],[-174.4,-97.2],[-173.4,-98.0],[-175.2,-100.2],[-180.8,-95.8],[-182.4,-97.9],[-176.9,-102.3],[-178.8,-104.8],[-179.8,-104.0],[-181.1,-105.8],[-185.7,-102.0],[-188.3,-105.2],[-189.9,-104.0],[-191.5,-105.9],[-194.0,-104.0],[-189.9,-98.8],[-191.9,-97.1],[-196.1,-102.3],[-198.4,-100.5],[-196.9,-98.6],[-198.5,-97.2],[-195.8,-93.9],[-200.6,-90.1],[-199.4,-88.7],[-200.4,-87.8],[-198.3,-85.2],[-192.5,-89.8],[-190.9,-87.7],[-196.7,-83.2],[-194.9,-80.9],[-193.9,-81.7],[-192.5,-80.1],[-187.8,-83.8],[-183.1,-77.8],[-181.6,-79.1],[-180.7,-77.8],[-178.2,-79.8],[-183.9,-86.9],[-181.7,-88.6],[-176.2,-81.5]],"b4":[[-95.8,-62.2],[-96.6,-63.3],[-95.1,-64.6],[-99.3,-70.0],[-94.6,-73.7],[-95.8,-75.3],[-94.8,-76.1],[-96.7,-78.7],[-102.6,-74.1],[-104.3,-76.3],[-98.5,-80.8],[-100.3,-83.3],[-101.4,-82.5],[-102.9,-84.3],[-107.6,-80.5],[-110.1,-83.8],[-111.5,-82.7],[-113.1,-84.6],[-115.5,-82.7],[-111.5,-77.5],[-113.5,-75.9],[-117.6,-81.1],[-120.0,-79.2],[-118.5,-77.3],[-120.1,-76.0],[-117.5,-72.6],[-122.5,-68.8],[-121.2,-67.3],[-122.2,-66.6],[-120.1,-63.9],[-114.2,-68.4],[-112.5,-66.2],[-118.4,-61.7],[-116.4,-59.1],[-115.5,-59.9],[-114.2,-58.4],[-109.3,-62.1],[-105.1,-56.7],[-103.3,-58.0],[-102.5,-56.9],[-100.1,-58.8],[-105.3,-65.3],[-103.1,-67.0],[-98.0,-60.5]],"b18":[[-234.5,-74.3],[-229.2,-67.5],[-231.2,-66.0],[-236.5,-72.6],[-238.7,-71.0],[-237.8,-69.9],[-239.4,-68.5],[-235.1,-62.9],[-239.7,-59.2],[-238.5,-57.6],[-239.6,-56.8],[-237.6,-54.3],[-231.8,-58.8],[-230.1,-56.7],[-235.9,-52.2],[-233.9,-49.6],[-232.8,-50.5],[-231.5,-48.6],[-226.7,-52.4],[-224.1,-48.9],[-222.5,-50.1],[-221.2,-48.4],[-218.9,-50.3],[-222.8,-55.4],[-220.9,-56.9],[-216.8,-51.8],[-214.4,-53.8],[-215.6,-55.5],[-214.1,-56.7],[-216.7,-60.1],[-211.9,-63.9],[-213.3,-65.8],[-212.4,-66.6],[-214.4,-69.1],[-220.2,-64.6],[-221.8,-66.7],[-216.0,-71.2],[-217.9,-73.6],[-218.9,-72.9],[-220.2,-74.5],[-225.1,-70.8],[-229.5,-76.3],[-231.1,-75.1],[-231.9,-76.3]],"b6":[[-71.1,59.5],[-68.6,57.6],[-73.6,51.4],[-71.6,49.8],[-66.7,55.9],[-64.2,54.0],[-65.0,53.0],[-63.5,51.8],[-68.8,45.0],[-64.1,41.3],[-65.7,39.2],[-64.7,38.4],[-66.3,36.3],[-72.1,40.8],[-73.6,38.9],[-67.9,34.3],[-69.7,32.1],[-70.7,32.9],[-72.2,30.9],[-77.0,34.7],[-79.5,31.4],[-81.0,32.6],[-82.6,30.7],[-85.1,32.6],[-81.0,37.8],[-83.0,39.4],[-87.2,34.2],[-89.5,36.1],[-88.0,38.1],[-89.5,39.3],[-87.0,42.5],[-91.9,46.3],[-90.3,48.3],[-91.4,49.1],[-89.6,51.4],[-83.6,46.7],[-82.1,48.7],[-88.1,53.4],[-86.4,55.5],[-85.3,54.6],[-83.8,56.7],[-78.8,52.8],[-73.4,59.7],[-71.9,58.5]],"b17":[[-191.1,-39.4],[-192.4,-41.1],[-193.5,-40.3],[-195.3,-42.6],[-200.1,-39.0],[-201.7,-41.0],[-197.0,-44.6],[-198.8,-47.1],[-197.8,-47.8],[-199.3,-49.8],[-205.1,-45.3],[-207.8,-48.8],[-209.4,-47.5],[-211.0,-49.4],[-213.3,-47.4],[-209.1,-42.1],[-211.2,-40.4],[-215.4,-45.8],[-217.8,-44.0],[-216.3,-42.1],[-217.8,-41.0],[-215.0,-37.4],[-221.0,-32.8],[-219.5,-30.9],[-218.5,-31.7],[-216.5,-29.2],[-211.7,-33.1],[-210.0,-31.1],[-215.0,-27.2],[-213.0,-24.9],[-214.0,-24.1],[-212.6,-22.5],[-206.9,-27.0],[-204.1,-23.5],[-202.6,-24.6],[-201.2,-22.8],[-198.8,-24.7],[-202.9,-30.1],[-201.0,-31.7],[-196.8,-26.4],[-194.3,-28.2],[-195.7,-30.0],[-194.2,-31.3],[-196.9,-34.9]],"b3":[[-89.3,-49.3],[-83.9,-42.3],[-85.9,-40.6],[-91.5,-47.6],[-93.8,-45.7],[-92.9,-44.6],[-94.4,-43.5],[-89.8,-37.6],[-94.8,-33.8],[-93.1,-31.9],[-94.3,-31.0],[-92.5,-28.8],[-86.5,-33.4],[-85.1,-31.6],[-91.1,-26.9],[-89.2,-24.6],[-88.1,-25.4],[-86.5,-23.4],[-81.7,-27.2],[-78.9,-23.8],[-77.3,-24.9],[-76.0,-23.3],[-73.7,-25.1],[-77.8,-30.3],[-75.6,-32.0],[-71.6,-26.8],[-69.2,-28.6],[-70.5,-30.2],[-68.8,-31.6],[-71.7,-35.1],[-66.9,-38.9],[-68.4,-40.8],[-67.4,-41.6],[-69.2,-43.9],[-74.9,-39.3],[-76.4,-41.2],[-70.7,-45.7],[-72.5,-47.9],[-73.6,-47.2],[-75.0,-49.2],[-79.7,-45.5],[-84.4,-51.3],[-86.0,-49.9],[-86.9,-51.2]],"b16":[[-180.0,3.8],[-177.7,2.1],[-183.0,-4.7],[-181.0,-6.2],[-175.6,0.6],[-173.2,-1.4],[-174.2,-2.8],[-172.5,-4.0],[-176.9,-9.4],[-172.0,-13.2],[-173.5,-14.9],[-172.4,-15.7],[-174.3,-18.0],[-180.1,-13.5],[-181.9,-15.8],[-176.2,-20.4],[-178.0,-22.8],[-179.0,-22.0],[-180.4,-23.7],[-185.2,-19.9],[-187.8,-23.3],[-189.3,-22.0],[-191.0,-23.9],[-193.5,-22.0],[-189.2,-16.7],[-191.3,-15.2],[-195.4,-20.5],[-197.9,-18.6],[-196.3,-16.6],[-197.8,-15.5],[-195.2,-12.2],[-200.0,-8.5],[-198.6,-6.8],[-199.6,-5.9],[-197.8,-3.5],[-192.0,-8.1],[-190.1,-5.6],[-195.9,-1.1],[-194.2,1.1],[-193.0,0.2],[-191.7,2.1],[-187.0,-1.7],[-182.6,3.9],[-180.9,2.5]],"b8":[[-126.6,-20.2],[-121.1,-13.2],[-123.3,-11.5],[-128.8,-18.5],[-131.2,-16.6],[-130.3,-15.5],[-131.7,-14.4],[-127.1,-8.4],[-132.1,-4.7],[-130.5,-2.8],[-131.5,-1.9],[-129.8,0.3],[-123.8,-4.3],[-122.4,-2.4],[-128.4,2.2],[-126.5,4.5],[-125.4,3.8],[-123.9,5.8],[-119.0,1.9],[-116.2,5.4],[-114.7,4.2],[-113.3,5.9],[-110.9,4.0],[-115.1,-1.2],[-113.0,-2.9],[-108.9,2.3],[-106.5,0.6],[-107.9,-1.1],[-106.2,-2.4],[-109.0,-6.0],[-104.1,-9.7],[-105.8,-11.6],[-104.7,-12.5],[-106.5,-14.7],[-112.3,-10.2],[-113.7,-12.1],[-108.1,-16.6],[-109.8,-18.8],[-110.8,-18.0],[-112.4,-20.0],[-117.1,-16.4],[-121.8,-22.1],[-123.3,-20.8],[-124.2,-22.0]],"b2":[[-54.0,5.0],[-51.6,3.0],[-56.5,-3.1],[-54.5,-4.8],[-49.5,1.4],[-47.1,-0.4],[-47.9,-1.4],[-46.4,-2.8],[-51.7,-9.5],[-47.0,-13.2],[-48.6,-15.3],[-47.6,-16.1],[-49.2,-18.2],[-55.0,-13.7],[-56.5,-15.7],[-50.8,-20.2],[-52.6,-22.4],[-53.6,-21.6],[-55.1,-23.6],[-59.9,-19.9],[-62.4,-23.1],[-63.9,-21.9],[-65.5,-23.8],[-68.0,-21.9],[-63.9,-16.7],[-65.9,-15.2],[-70.0,-20.3],[-72.4,-18.4],[-70.9,-16.5],[-72.4,-15.2],[-69.9,-12.0],[-74.8,-8.2],[-73.2,-6.2],[-74.3,-5.4],[-72.5,-3.1],[-66.7,-7.8],[-65.1,-5.8],[-71.0,-1.2],[-69.3,0.9],[-68.2,0.1],[-66.7,2.1],[-61.8,-1.7],[-56.3,5.2],[-54.8,4.0]],"b7":[[-104.9,32.0],[-99.0,27.2],[-96.1,30.9],[-94.7,29.8],[-93.2,31.4],[-90.8,29.6],[-95.0,24.3],[-92.9,22.6],[-88.8,27.9],[-86.3,26.0],[-87.8,24.4],[-86.1,22.9],[-89.0,19.5],[-83.1,14.8],[-84.6,13.1],[-85.6,13.8],[-87.5,11.5],[-92.2,15.3],[-93.8,13.2],[-89.0,9.5],[-90.9,7.3],[-89.8,6.5],[-91.2,4.7],[-97.0,9.2],[-99.8,5.5],[-101.5,6.9],[-102.9,5.0],[-105.3,6.9],[-101.0,12.4],[-103.1,14.0],[-107.4,8.5],[-109.8,10.4],[-108.4,12.2],[-109.9,13.5],[-107.0,17.1],[-112.9,21.7],[-111.6,23.5],[-110.4,22.7],[-108.7,24.9],[-103.8,21.0],[-102.2,23.1],[-107.0,26.9],[-105.2,29.3],[-106.3,30.2]],"b1":[[-8.9,53.9],[-3.5,60.8],[-5.8,62.5],[-11.1,55.6],[-13.2,57.2],[-12.1,58.6],[-14.0,60.0],[-9.8,65.6],[-14.5,69.2],[-13.1,71.1],[-13.9,71.8],[-11.8,74.3],[-6.3,70.1],[-4.7,72.1],[-10.3,76.3],[-8.7,78.5],[-7.8,77.8],[-6.4,79.7],[-1.6,76.1],[2.6,81.6],[4.0,80.5],[4.8,81.5],[7.4,79.6],[2.4,73.1],[4.6,71.3],[9.8,77.8],[12.2,76.0],[11.3,74.9],[12.9,73.6],[8.7,68.2],[13.4,64.6],[11.9,62.6],[13.0,61.8],[11.3,59.7],[5.5,64.1],[4.0,62.2],[9.8,57.7],[7.7,55.0],[6.7,55.8],[5.4,54.0],[2.3,56.5],[0.5,57.7],[-3.8,52.2],[-5.4,53.4],[-6.4,52.0]],"stn":[[-64.0,-64.9],[-45.4,-41.3],[-45.8,-40.8],[-45.9,-40.5],[-46.2,-40.2],[-46.2,-39.0],[-46.0,-38.6],[-45.8,-38.3],[-45.7,-38.0],[-45.3,-37.5],[-45.1,-37.2],[-21.3,-7.1],[-26.8,-2.5],[-31.7,-1.6],[-33.0,-0.6],[-11.2,27.1],[-9.9,26.0],[-9.3,25.6],[-10.7,23.7],[-5.8,19.9],[-0.3,19.9],[47.2,80.3],[48.5,79.3],[49.2,78.6],[63.6,67.3],[17.4,8.3],[18.4,7.4],[28.6,-0.7],[31.3,-2.8],[11.0,-28.8],[6.2,-25.0],[-3.4,-17.6],[-7.3,-22.6],[-6.9,-23.0],[-48.9,-76.9]],"sage":[[68.1,-79.3],[68.8,-76.0],[69.9,-76.2],[70.6,-73.2],[78.8,-75.2],[77.5,-81.4]],"pod":[[-31.7,-1.6],[-133.4,-130.1],[-133.7,-130.6],[-205.8,-221.6],[-284.1,-159.7],[-170.7,45.3],[-170.1,45.8],[-169.5,46.1],[-168.8,46.3],[-168.3,46.3],[-167.6,46.2],[-167.3,46.1],[-121.1,105.0],[-119.9,106.2],[-118.3,107.3],[-109.0,119.4],[-108.8,119.8],[-108.7,120.1],[-105.7,124.0],[-102.7,126.5],[-63.9,176.3],[-44.9,161.5],[-43.6,160.3],[-23.8,145.0],[-22.5,143.8],[-2.0,127.9],[-1.6,127.7],[1.5,125.1],[2.3,124.6],[11.9,116.9],[13.8,115.6],[15.0,114.5],[19.4,111.2],[21.2,109.7],[35.3,98.7],[42.8,92.9],[-9.9,26.0],[-11.2,27.1],[-33.0,-0.6]],"pod2":[[-175.6,-259.0],[-186.8,-250.4],[-163.3,-220.6],[-162.1,-219.3],[-152.5,-207.0],[-151.5,-205.9],[-131.2,-180.2],[-131.0,-179.9],[-98.4,-138.5],[-74.9,-157.4],[-74.6,-157.0],[-73.7,-157.8],[-151.9,-256.5],[-153.9,-254.9],[-159.1,-261.3],[-160.5,-260.2],[-165.7,-266.6]],"k1":[[-13.0,106.9],[-13.6,106.1],[-15.9,107.9],[-15.2,108.6],[-17.7,110.6],[-18.3,109.8],[-20.5,111.6],[-19.9,112.4],[-22.5,114.4],[-23.1,113.6],[-25.2,115.3],[-24.6,116.2],[-27.1,118.2],[-27.7,117.3],[-29.9,119.0],[-29.3,119.8],[-31.8,121.8],[-32.4,121.0],[-34.6,122.8],[-34.0,123.6],[-36.6,125.6],[-27.4,137.4],[5.6,111.4],[3.0,108.3],[5.3,106.6],[23.5,106.9],[23.5,98.3],[25.1,98.0],[24.9,93.0],[26.7,92.5],[24.5,86.5],[23.3,87.4],[18.0,80.6],[14.0,83.7],[14.5,84.4],[13.0,85.5],[13.4,85.9]],"s1":[[-127.1,92.9],[-126.5,93.3],[-125.9,93.6],[-124.5,93.6],[-123.4,92.9],[-123.0,92.5],[-122.6,91.9],[-122.4,91.2],[-122.4,90.7],[-122.6,89.6],[-123.0,89.1],[-116.7,84.3],[-136.9,58.6],[-132.9,55.5],[-133.5,54.6],[-132.4,53.6],[-133.4,52.3],[-132.2,51.3],[-144.4,36.0],[-150.7,41.0],[-162.0,26.7],[-172.9,35.1]],"s2":[[-134.7,48.2],[-120.0,36.3],[-129.6,24.1],[-144.4,36.0]],"s3":[[-158.5,26.8],[-154.8,31.6],[-145.8,24.5],[-149.6,19.7]],"u1":[[-64.6,175.3],[-29.5,147.9],[-67.6,99.1],[-102.7,126.5]],"kg":[[-214.4,-148.9],[-216.1,-151.3],[-220.6,-147.8],[-222.0,-149.6],[-226.7,-145.8],[-228.2,-147.6],[-232.8,-144.1],[-234.4,-145.9],[-239.4,-142.0],[-241.2,-144.2],[-247.0,-139.6],[-245.6,-137.8],[-246.0,-137.3],[-244.3,-135.2],[-243.9,-135.5],[-241.0,-131.9],[-241.5,-131.4],[-239.8,-129.3],[-239.3,-129.7],[-236.4,-125.9],[-236.9,-125.6],[-235.2,-123.5],[-234.8,-123.8],[-231.9,-120.1],[-221.1,-128.7],[-227.6,-137.0],[-225.3,-138.9],[-225.0,-139.1],[-224.7,-139.1],[-224.2,-138.8],[-223.3,-138.0],[-222.9,-137.9],[-222.2,-138.3],[-219.4,-140.6],[-219.1,-140.7],[-218.8,-140.9],[-218.5,-141.0],[-218.2,-141.0],[-217.9,-140.9],[-217.6,-140.9],[-217.3,-140.6],[-216.9,-140.4],[-212.7,-135.1],[-204.0,-142.0],[-208.4,-147.6],[-211.5,-145.3]]},"hklymparkhv":{"bSubstation":[[-134.3,-113.8],[-141.9,-104.3],[-135.1,-98.9],[-127.4,-108.4]],"b3":[[130.6,-188.8],[132.7,-186.8],[136.3,-190.4],[129.7,-196.9],[77.6,-144.5],[84.2,-138.0],[88.8,-142.6],[86.6,-144.6]],"b6A":[[29.9,-224.5],[33.6,-220.6],[40.0,-226.9],[36.2,-230.8]],"b5":[[56.8,-215.0],[56.8,-212.7],[35.2,-212.7],[35.1,-204.2],[56.7,-204.2],[56.7,-201.8],[63.7,-201.8],[63.7,-204.7],[64.8,-206.4],[64.8,-210.3],[63.7,-211.8],[63.7,-215.0]],"b4A":[[18.0,-90.4],[20.7,-80.7],[26.5,-82.2],[23.9,-91.9]],"b4":[[82.0,-91.9],[82.2,-91.4],[108.4,-98.3],[101.6,-123.6],[85.9,-119.5],[84.1,-118.9],[84.7,-116.7],[63.5,-111.1],[66.2,-101.0],[76.5,-103.8],[77.2,-101.5],[66.5,-98.7],[64.7,-98.1],[67.5,-87.9],[69.3,-88.5],[68.3,-92.1],[84.8,-96.5],[85.2,-94.9],[81.5,-93.9]],"b15":[[-68.3,-157.7],[-68.9,-157.7],[-69.4,-157.6],[-67.9,-145.7],[-57.5,-147.3],[-59.0,-156.8],[-56.9,-157.1],[-57.3,-159.6]],"b21":[[-160.3,0.1],[-155.7,-8.5],[-157.9,-9.9],[-146.9,-30.1],[-144.6,-28.9],[-142.7,-32.6],[-152.3,-37.8],[-169.9,-5.0]],"b20":[[-143.0,-38.1],[-141.6,-40.6],[-139.9,-39.8],[-135.3,-48.7],[-136.9,-49.5],[-128.9,-64.7],[-130.5,-65.6],[-129.7,-67.2],[-132.4,-68.5],[-133.2,-66.9],[-133.7,-67.1],[-140.6,-53.9],[-142.4,-54.9],[-150.4,-39.8],[-143.8,-36.3]],"b30":[[-147.2,86.7],[-137.1,84.0],[-139.4,74.7],[-139.7,74.0],[-139.8,73.2],[-145.0,52.2],[-145.3,51.4],[-147.6,42.1],[-157.8,44.6]],"b31":[[-162.7,109.6],[-169.0,115.7],[-149.5,136.1],[-143.1,130.0]],"b10":[[-109.0,-250.7],[-105.8,-251.3],[-107.4,-261.1],[-121.0,-259.0],[-119.6,-249.6],[-116.7,-250.0],[-109.3,-200.9],[-112.0,-200.4],[-104.6,-153.1],[-99.7,-154.0],[-100.1,-157.2],[-94.8,-157.9]],"b25":[[-64.7,46.8],[-62.5,46.2],[-63.4,44.0],[-72.2,46.7],[-72.1,47.1],[-75.1,47.9],[-71.6,59.6],[-68.1,58.5],[-59.5,85.7],[-53.1,83.6]],"b6":[[-0.5,-234.1],[-9.4,-239.3],[-11.9,-235.0],[-3.1,-229.7]],"b32":[[-101.8,161.8],[-125.0,145.9],[-129.9,153.0],[-106.7,169.0]],"b23":[[-63.9,-12.3],[-50.9,-3.0],[-45.1,-11.1],[-58.1,-20.4]],"b22":[[-77.8,-9.9],[-73.9,-19.3],[-84.2,-23.6],[-88.1,-14.4]],"b12":[[-129.4,-214.1],[-127.1,-200.4],[-120.5,-201.4],[-122.7,-215.0]],"b25A":[[-69.0,35.7],[-86.1,41.3],[-86.9,39.2],[-90.4,40.4],[-87.8,48.6],[-67.0,42.0]],"b4C":[[33.7,-78.2],[39.1,-79.6],[36.4,-90.1],[30.9,-88.6]],"b18":[[-117.3,-81.8],[-112.3,-79.7],[-111.2,-82.6],[-86.5,-72.5],[-87.8,-69.7],[-83.2,-67.8],[-82.7,-69.2],[-78.0,-80.6],[-82.5,-82.5],[-83.4,-80.3],[-108.0,-90.4],[-107.0,-92.7],[-112.0,-94.8]],"b28":[[-58.8,108.2],[-59.3,106.1],[-59.7,106.1],[-61.2,106.5],[-61.8,104.3],[-71.9,107.0],[-70.0,113.8],[-59.9,111.2],[-60.6,108.6]],"b33":[[-117.1,219.4],[-117.3,217.8],[-112.9,217.0],[-116.7,194.0],[-126.6,195.4],[-122.8,220.1]],"b4D":[[56.3,-84.9],[64.3,-87.1],[61.0,-99.7],[62.8,-100.1],[60.2,-110.2],[52.6,-108.3],[54.7,-101.0],[49.9,-99.7],[49.0,-102.5],[38.9,-99.9],[40.6,-93.7],[49.0,-95.8],[49.7,-94.1],[41.0,-91.9],[41.7,-89.4],[42.8,-89.7],[43.5,-87.1],[45.5,-87.8],[45.9,-86.5],[55.3,-89.0]],"b17A":[[-79.4,-132.1],[-79.7,-134.3],[-77.7,-134.7],[-78.0,-136.8],[-80.1,-136.4],[-80.5,-138.4],[-89.7,-136.9],[-88.7,-130.7]],"b17":[[-69.4,-114.8],[-70.6,-121.8],[-75.7,-121.0],[-76.2,-124.4],[-93.2,-121.8],[-91.7,-111.4]],"b4B":[[33.0,-102.5],[27.6,-101.1],[30.4,-90.4],[35.8,-91.8]],"b29":[[-97.6,94.6],[-95.8,100.0],[-78.0,94.1],[-79.6,88.8]],"b26":[[-84.0,62.9],[-92.2,65.7],[-91.0,69.7],[-87.0,68.2],[-85.5,73.0],[-89.4,74.3],[-87.5,80.4],[-79.1,77.6]],"b16":[[-133.2,-79.3],[-131.0,-82.2],[-136.1,-86.2],[-138.2,-83.4]],"b13":[[-121.5,-191.3],[-124.0,-192.1],[-125.3,-187.8],[-126.2,-184.0],[-123.7,-183.3]],"b48":[[-119.6,169.2],[-121.8,167.9],[-123.3,166.8],[-125.6,170.3],[-119.6,174.3],[-117.3,170.8]],"b9":[[-66.3,-193.2],[-70.4,-205.9],[-84.3,-201.6],[-80.1,-188.9],[-73.6,-191.0],[-72.3,-187.7],[-67.8,-189.1],[-68.9,-192.5]],"o1":[[-73.4,-43.0],[-61.8,-38.0],[-69.9,-19.4],[-81.5,-24.4]],"o2":[[-141.9,-104.3],[-134.3,-113.8],[-127.4,-108.4],[-135.0,-98.9]]}};
+const DI = {"hkmonster": {"yc": [8.9, 74.5], "mm": [9.2, 73.8], "yf": [9.6, 73.7], "fc": [12.8, 75], "om": [14, 73.3], "tp": [9.3, 14.8], "yfp": [9.5, 15.3]}, "hkcityplaza": {"pod": [4.5, 20.5], "t1": [5, 84.2], "t2": [5, 84.1], "t3": [4.6, 85], "t4": [4.6, 84.2], "t5": [5, 84.2], "t6": [6, 84.2], "t7": [6, 85], "t8": [5.5, 84.2], "t9": [5, 84.2], "sp": [5.5, 28.9], "su1": [28.9, 43.4], "su2": [28.9, 32.6], "su3": [28.9, 34], "c1": [28.9, 109.7]}, "hkcityplaza1": {"tw": [28.9, 109.7], "pod": [5.5, 28.9]}, "hkcityplaza3": {"tw": [5, 78.5]}, "hkcityplaza4": {"tw": [4.6, 78.7]}, "hkcambridgehouse": {"tw": [6.1, 160.9], "pod": [4.6, 22]}, "hkwestlands": {"tw": [5.1, 87.8], "pod": [5.4, 21.3]}, "hkeastharbour": {"tw": [19.7, 96.4], "pod": [4.4, 19.7]}, "hkkornhillplaza": {"ps": [17.1, 60.5], "ap": [60.5, 99.6], "pn": [16.8, 38.2], "ot": [18.7, 84.5]}, "hkmtparker": {"tw": [45.5, 119.8]}, "hkfilmarchive": {"tw": [4.3, 37.6]}, "hkswhcivic": {"pod": [3.8, 25.6], "b1": [25.6, 84], "b2": [25.6, 84], "b3": [25.6, 84], "b4": [25.6, 84]}, "hkleikingwan": {"y1": [11.6, 57.8], "y2": [11.6, 57.8], "y3": [11.6, 57.8], "y4": [11.6, 57.8], "a1": [10.3, 56.2], "a2": [10.3, 56.2], "a3": [10.3, 56.2], "a4": [10.3, 53.4]}, "hktamkung": {"t": [3.7, 11.2]}, "hkskwtinhau": {"t": [4, 9.8]}, "hkcoastaldef": {"rec": [11.2, 25.6], "nc": [37.5, 41.8], "sc": [34.5, 39.7]}, "hkeasternhosp": {"mb": [74.7, 118.9], "pod": [34.7, 74.7]}, "hkyouthsquare": {"tw": [5.8, 82.7]}, "hkswhpier": {"p": [3.8, 7.6]}, "hkivechaiwan": {"ac": [6, 13.8], "lw": [6, 13.8], "ad": [6, 26]}, "hkfireboat": {"g": [3.8, 10.6]}, "hkeastcourts": {"tw": [18.8, 56.5], "pod": [3.7, 18.8]}, "hksalesian": {"m": [36.3, 51.5], "pod": [35.1, 39.1], "vt": [41.3, 50.7]}, "hkholycross": {"ch": [20.1, 27.7], "tw": [20.1, 54.7]}, "hkchaiwanstn": {"st": [5.1, 23.1]}, "hkhengfachuen": {"b30": [4.9, 60], "b47": [4.9, 64.4], "b48": [4.9, 64.5], "b49": [4.9, 64.7], "b50": [4.9, 64.7], "b22": [4.9, 59.3], "b24": [4.9, 59.4], "b35": [4.9, 59.3], "b23": [4.9, 59.4], "b25": [4.9, 59.4], "b41": [4.9, 59.2], "b37": [4.9, 59.4], "b40": [4.8, 59.8], "b36": [4.9, 59.3], "b38": [4.8, 59.4], "b45": [4.9, 59.7], "b46": [4.8, 64.5], "b42": [4.9, 59.1], "b43": [4.9, 59.1], "b31": [4.9, 60], "b27": [4.8, 60.1], "b26": [4.9, 59.4], "b34": [4.8, 59.4], "b32": [4.9, 60], "b33": [4.9, 60], "b28": [4.9, 59.6], "b29": [4.9, 60.1], "b39": [4.9, 59.4], "b19": [17.6, 59.6], "b20": [17.6, 59.5], "b11": [14.4, 59.4], "b21": [17.6, 59.5], "b10": [14.4, 59.6], "b15": [14.4, 59.6], "b9": [14.4, 59.5], "b13": [14.4, 59.5], "b5": [14.4, 59.5], "b12": [14.4, 59.4], "b4": [14.4, 59.6], "b18": [14.4, 59.8], "b6": [14.4, 60.3], "b17": [14.4, 59.8], "b3": [14.4, 59.6], "b16": [14.4, 59.8], "b8": [14.4, 60.3], "b2": [14.4, 59.8], "b7": [14.4, 59.8], "b1": [14.4, 60.3], "stn": [5, 16.2], "sage": [5.5, 8.2], "pod": [5.2, 15.5], "pod2": [4.9, 17.7], "k1": [14.4, 18.4], "s1": [14.4, 35], "s2": [14.4, 19.4], "s3": [14.4, 18.7], "u1": [14.4, 27.9], "kg": [14.4, 18.4]}, "hklymparkhv": {"bSubstation": [76.4, 84], "b3": [50.4, 62.4], "b6A": [70.6, 73.7], "b5": [71.5, 76.6], "b4A": [48.9, 53], "b4": [45.5, 52.9], "b15": [85.9, 93.6], "b21": [77.8, 89.3], "b20": [77.5, 83.5], "b30": [91.9, 99.6], "b31": [101.5, 111.5], "b10": [87.2, 101.9], "b25": [89.6, 98.2], "b6": [70.3, 73.5], "b32": [109.7, 118.2], "b23": [72, 76.2], "b22": [76.9, 80.5], "b12": [83.8, 90.3], "b25A": [89.3, 95.7], "b4C": [48.4, 52.9], "b18": [77.2, 91.1], "b28": [89.9, 97.4], "b33": [117.5, 127.6], "b4D": [48.5, 52.9], "b17A": [86.4, 92.3], "b17": [82.2, 90.8], "b4B": [48.5, 52.9], "b29": [90.4, 93.1], "b26": [89.7, 94.6], "b16": [76.6, 81.1], "b13": [86.6, 88.1], "b48": [114.1, 117.1], "b9": [88.5, 94.4]}};
+// ---- shared helpers (block-scoped; copied into each of the lm50 HK modules)
+const PI = Math.PI, HP = PI/2, TAU = PI*2;
+const lerp = (a, b, t) => a + (b - a)*t, cl01 = t => t < 0 ? 0 : t > 1 ? 1 : t, sm = t => { t = cl01(t); return t*t*(3 - 2*t); };
+const dsS = c => typeof c === 'string' ? {c, ds:true} : Object.assign({ds:true}, c);
+// triangle batches: many parts of one colour spec become one LTris call
+const mkB = () => { const M = new Map(); return {
+  p(col){ const k = typeof col === 'string' ? col : JSON.stringify(col); let e = M.get(k); if (!e){ e = {col, a:[]}; M.set(k, e); } return e.a; },
+  flush(g){ for (const e of M.values()) if (e.a.length) LTris(g, e.a, e.col); M.clear(); } }; };
+const quadP = (o, a, b, c, d) => o.push(...a, ...b, ...c, ...a, ...c, ...d);
+const triP = (o, a, b, c) => o.push(...a, ...b, ...c);
+function segP(o, a, b, r, n){
+  n = n || 4; const dx = b[0]-a[0], dy = b[1]-a[1], dz = b[2]-a[2], L = Math.hypot(dx, dy, dz); if (L < 1e-4) return;
+  const d = [dx/L, dy/L, dz/L], up = Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  let ux = d[1]*up[2]-d[2]*up[1], uy = d[2]*up[0]-d[0]*up[2], uz = d[0]*up[1]-d[1]*up[0]; const ul = Math.hypot(ux, uy, uz); ux /= ul; uy /= ul; uz /= ul;
+  const vx = d[1]*uz-d[2]*uy, vy = d[2]*ux-d[0]*uz, vz = d[0]*uy-d[1]*ux;
+  const ring = p => { const R = []; for (let i = 0; i < n; i++){ const t = (i + 0.5)/n*TAU, c = Math.cos(t)*r, s = Math.sin(t)*r; R.push([p[0]+ux*c+vx*s, p[1]+uy*c+vy*s, p[2]+uz*c+vz*s]); } return R; };
+  const A = ring(a), Bq = ring(b);
+  for (let i = 0; i < n; i++){ const j = (i+1) % n; quadP(o, A[i], A[j], Bq[j], Bq[i]); }
+}
+const rotQ = (cx, cz, ry) => { const c = Math.cos(ry || 0), s = Math.sin(ry || 0); return (x, y, z) => [cx + x*c + z*s, y, cz - x*s + z*c]; };
+function boxP(o, w, h, d, x, y, z, ry){
+  const R = rotQ(x, z, ry), hw = w/2, hd = d/2;
+  const P = [R(-hw, y, -hd), R(hw, y, -hd), R(hw, y, hd), R(-hw, y, hd), R(-hw, y+h, -hd), R(hw, y+h, -hd), R(hw, y+h, hd), R(-hw, y+h, hd)];
+  for (const [a, b, c, e] of [[0,1,2,3],[4,7,6,5],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]]) quadP(o, P[a], P[b], P[c], P[e]);
+}
+// a box from plan point a to b (width w across), y0..y1
+function wallP(o, a, b, w, y0, y1){ const dx = b[0]-a[0], dz = b[1]-a[1], L = Math.hypot(dx, dz); if (L < 1e-3) return; boxP(o, L, y1 - y0, w, (a[0]+b[0])/2, y0, (a[1]+b[1])/2, -Math.atan2(dz, dx)); }
+function loftP(o, secs, cap){
+  const n = secs[0].length;
+  for (let s = 0; s < secs.length - 1; s++) for (let i = 0; i < n; i++){ const j = (i+1) % n; quadP(o, secs[s][i], secs[s][j], secs[s+1][j], secs[s+1][i]); }
+  if (cap){ const t = secs[secs.length - 1], c = [0, 0, 0]; for (const p of t){ c[0] += p[0]/n; c[1] += p[1]/n; c[2] += p[2]/n; } for (let i = 0; i < n; i++) o.push(...c, ...t[i], ...t[(i+1) % n]); }
+}
+// open strip loft (no wrap-around)
+function stripP(o, secs){ for (let s = 0; s < secs.length - 1; s++) for (let i = 0; i < secs[s].length - 1; i++) quadP(o, secs[s][i], secs[s][i+1], secs[s+1][i+1], secs[s+1][i]); }
+const area2 = P => { let s = 0; for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length]; s += a[0]*b[1] - b[0]*a[1]; } return s/2; };
+const cenP = P => { let x = 0, z = 0; for (const p of P){ x += p[0]; z += p[1]; } return [x/P.length, z/P.length]; };
+const bbP = P => { let a = [1e9, 1e9, -1e9, -1e9]; for (const p of P){ a[0] = Math.min(a[0], p[0]); a[1] = Math.min(a[1], p[1]); a[2] = Math.max(a[2], p[0]); a[3] = Math.max(a[3], p[1]); } return a; };
+const shiftP = (P, dx, dz) => P.map(p => [p[0] + dx, p[1] + dz]);
+function offP(P, d){
+  const n = P.length, s = area2(P) > 0 ? 1 : -1, L = [];
+  for (let i = 0; i < n; i++){ const a = P[i], b = P[(i+1) % n], ex = b[0]-a[0], ez = b[1]-a[1], l = Math.hypot(ex, ez) || 1; L.push([a[0] - ez/l*s*d, a[1] + ex/l*s*d, ex, ez]); }
+  const out = [];
+  for (let i = 0; i < n; i++){ const p = L[(i + n - 1) % n], q = L[i], den = p[2]*q[3] - p[3]*q[2];
+    if (Math.abs(den) < 1e-6){ out.push([q[0], q[1]]); continue; }
+    const t = ((q[0]-p[0])*q[3] - (q[1]-p[1])*q[2])/den; let x = p[0] + p[2]*t, z = p[1] + p[3]*t;
+    const ox = P[i][0], oz = P[i][1], dd = Math.hypot(x - ox, z - oz), mx = Math.abs(d)*2.5;
+    if (dd > mx){ x = ox + (x - ox)/dd*mx; z = oz + (z - oz)/dd*mx; }
+    out.push([x, z]); }
+  return out;
+}
+const outN = (P, i) => { const s = area2(P) > 0 ? 1 : -1, a = P[i], b = P[(i+1) % P.length], ex = b[0]-a[0], ez = b[1]-a[1], l = Math.hypot(ex, ez) || 1; return [ez/l*s, -ex/l*s]; };
+const inPoly = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++){ const a = P[i], b = P[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0]-a[0])*(z-a[1])/(b[1]-a[1]) + a[0]) c = !c; } return c; };
+const dSeg = (x, z, a, b) => { const ex = b[0]-a[0], ez = b[1]-a[1], L2 = ex*ex + ez*ez || 1, t = cl01(((x-a[0])*ex + (z-a[1])*ez)/L2); return Math.hypot(x - a[0] - ex*t, z - a[1] - ez*t); };
+const dPoly = (P, x, z) => { let d = 1e9; for (let i = 0; i < P.length; i++) d = Math.min(d, dSeg(x, z, P[i], P[(i+1) % P.length])); return d; };
+const dLine = (L, x, z) => { let d = 1e9; for (let i = 0; i < L.length - 1; i++) d = Math.min(d, dSeg(x, z, L[i], L[i+1])); return d; };
+const triang = P => THREE.ShapeUtils.triangulateShape(P.map(p => new THREE.Vector2(p[0], p[1])), []);
+// clip a polygon to the half plane a*x + b*z + c >= 0
+function clipP(P, a, b, c){ const out = [], f = p => a*p[0] + b*p[1] + c;
+  for (let i = 0; i < P.length; i++){ const p = P[i], q = P[(i+1) % P.length], fp = f(p), fq = f(q);
+    if (fp >= 0) out.push(p); if ((fp >= 0) !== (fq >= 0)){ const t = fp/(fp - fq); out.push([p[0] + (q[0]-p[0])*t, p[1] + (q[1]-p[1])*t]); } }
+  return out; }
+// walls of a plan polygon from y0 (number or f(x, z)) up to ytop (number or f) and its top cap
+function prismP(o, P, y0, ytop, noTop, bottom){
+  const f = typeof ytop === 'function' ? ytop : () => ytop, f0 = typeof y0 === 'function' ? y0 : () => y0;
+  for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length]; quadP(o, [a[0], f0(a[0], a[1]), a[1]], [b[0], f0(b[0], b[1]), b[1]], [b[0], f(b[0], b[1]), b[1]], [a[0], f(a[0], a[1]), a[1]]); }
+  if (!noTop) for (const t of triang(P)) for (const k of t){ const p = P[k]; o.push(p[0], f(p[0], p[1]), p[1]); }
+  if (bottom) for (const t of triang(P)) for (const k of t){ const p = P[k]; o.push(p[0], f0(p[0], p[1]), p[1]); }
+}
+const flatP = (o, P, y) => { for (const t of triang(P)) for (const k of t){ const p = P[k]; o.push(p[0], typeof y === 'function' ? y(p[0], p[1]) : y, p[1]); } };
+// floor bands round a polygon every `step` between y0 and y1
+function bandsP(o, P, y0, y1, step, bh, off, edges){
+  off = off || 0.12;
+  for (let i = 0; i < P.length; i++){ if (edges && !edges(i)) continue;
+    const a = P[i], b = P[(i+1) % P.length]; if (Math.hypot(b[0]-a[0], b[1]-a[1]) < 0.3) continue; const [nx, nz] = outN(P, i);
+    for (let y = y0 + step; y < y1 - 0.3; y += step) quadP(o, [a[0]+nx*off, y, a[1]+nz*off], [b[0]+nx*off, y, b[1]+nz*off], [b[0]+nx*off, y+bh, b[1]+nz*off], [a[0]+nx*off, y+bh, a[1]+nz*off]);
+  }
+}
+// vertical strips about `sp` apart, `w` wide, `off` proud of the walls (a fin with depth when dep is given)
+function mullP(o, P, y0, y1, sp, w, off, edges, dep){
+  for (let i = 0; i < P.length; i++){ if (edges && !edges(i)) continue;
+    const a = P[i], b = P[(i+1) % P.length], ex = b[0]-a[0], ez = b[1]-a[1], L = Math.hypot(ex, ez); if (L < sp*0.6) continue;
+    const [nx, nz] = outN(P, i), n = Math.max(1, Math.round(L/sp)), ux = ex/L, uz = ez/L;
+    for (let k = 0; k <= n; k++){
+      const t = k/n, x = a[0] + ex*t + nx*off, z = a[1] + ez*t + nz*off;
+      if (dep) { boxP(o, w, y1 - y0, dep, x + nx*dep/2, y0, z + nz*dep/2, -Math.atan2(uz, ux)); continue; }
+      const p = [x - ux*w/2, z - uz*w/2], q = [x + ux*w/2, z + uz*w/2];
+      quadP(o, [p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]]); }
+  }
+}
+// window slots in bays along every edge, rows every fh
+function winsP(o, P, y0, y1, fh, sp, ww, wh, off, edges){
+  for (let i = 0; i < P.length; i++){ if (edges && !edges(i)) continue;
+    const a = P[i], b = P[(i+1) % P.length], ex = b[0]-a[0], ez = b[1]-a[1], L = Math.hypot(ex, ez); if (L < sp) continue;
+    const [nx, nz] = outN(P, i), n = Math.floor(L/sp), ux = ex/L, uz = ez/L, s0 = (L - n*sp)/2 + sp/2;
+    for (let y = y0; y + wh <= y1 + 0.01; y += fh) for (let k = 0; k < n; k++){
+      const s = s0 + k*sp, x = a[0] + ux*s + nx*off, z = a[1] + uz*s + nz*off;
+      quadP(o, [x - ux*ww/2, y, z - uz*ww/2], [x + ux*ww/2, y, z + uz*ww/2], [x + ux*ww/2, y + wh, z + uz*ww/2], [x - ux*ww/2, y + wh, z - uz*ww/2]); }
+  }
+}
+function lineRingP(o, P, y, r, n){ for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length]; segP(o, [a[0], y, a[1]], [b[0], y, b[1]], r, n || 3); } }
+function lineP(o, L, y, r, n){ for (let i = 0; i < L.length - 1; i++) segP(o, [L[i][0], typeof y === 'function' ? y(L[i][0], L[i][1]) : y, L[i][1]], [L[i+1][0], typeof y === 'function' ? y(L[i+1][0], L[i+1][1]) : y, L[i+1][1]], r, n || 3); }
+// railing along a polyline: posts every `sp`, top rail
+function railP(o, L, yf, h, sp, closed){
+  const Q = closed ? L.concat([L[0]]) : L;
+  for (let i = 0; i < Q.length - 1; i++){ const a = Q[i], b = Q[i+1], d = Math.hypot(b[0]-a[0], b[1]-a[1]), n = Math.max(1, Math.round(d/sp));
+    for (let k = 0; k < n; k++){ const t = k/n, x = a[0] + (b[0]-a[0])*t, z = a[1] + (b[1]-a[1])*t, y = yf(x, z); boxP(o, 0.12, h, 0.12, x, y, z, 0); }
+    const ya = yf(a[0], a[1]), yb = yf(b[0], b[1]); segP(o, [a[0], ya + h, a[1]], [b[0], yb + h, b[1]], 0.06, 3); }
+}
+function treeP(B, x, y, z, s, crown, trunk, tall){
+  const th = (tall ? 4.5 : 2.6)*s;
+  segP(B.p(trunk || '#5d4a3a'), [x, y, z], [x, y + th, z], 0.22*s, 3);
+  const c = B.p(crown || '#557f3c'), R = (tall ? 1.9 : 2.3)*s, cy = y + th + R*0.5, top = [x, cy + R*(tall ? 2.2 : 0.85), z], bot = [x, cy - R*0.6, z], ring = [];
+  for (let i = 0; i < 6; i++){ const a = i/6*TAU + s; ring.push([x + Math.cos(a)*R, cy, z + Math.sin(a)*R]); }
+  for (let i = 0; i < 6; i++){ const j = (i+1) % 6; triP(c, top, ring[j], ring[i]); triP(c, bot, ring[i], ring[j]); }
+}
+// resample a closed polygon to n points evenly by perimeter
+function resP(P, n){ const L = [0]; for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length]; L.push(L[i] + Math.hypot(b[0]-a[0], b[1]-a[1])); }
+  const T = L[P.length], out = []; let j = 0;
+  for (let k = 0; k < n; k++){ const s = k/n*T; while (j < P.length - 1 && L[j+1] < s) j++; const a = P[j], b = P[(j+1) % P.length], t = (s - L[j])/((L[j+1] - L[j]) || 1); out.push([a[0] + (b[0]-a[0])*t, a[1] + (b[1]-a[1])*t]); }
+  return out; }
+// the polygon boundary point in direction th from c (ray cast; last hit)
+function rayP(P, c, th){ const dx = Math.cos(th), dz = Math.sin(th); let best = 0;
+  for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length], ex = b[0]-a[0], ez = b[1]-a[1], den = dx*ez - dz*ex; if (Math.abs(den) < 1e-9) continue;
+    const t = ((a[0]-c[0])*ez - (a[1]-c[1])*ex)/den, u = ((a[0]-c[0])*dz - (a[1]-c[1])*dx)/den; if (t > 0 && u >= 0 && u <= 1) best = Math.max(best, t); }
+  return best; }
+// ground of the app under a landmark, relative to its base (local y); rot must be 0. Falls back to flat ground outside the app/kit.
+function mkG(lat, lon){
+  try { if (typeof hC === 'function' && typeof sgXY === 'function' && LMCTX && LMCTX.u && LMCTX.u.base){ const q = sgXY(lat, lon), b = LMCTX.u.base.value; return (x, z) => hC(q[0] + x, q[1] - z) - b; } } catch (e){}
+  return () => 0;
+}
+const gMin = (G, P) => { let m = 1e9; for (const p of P) m = Math.min(m, G(p[0], p[1])); const c = cenP(P); return Math.min(m, G(c[0], c[1])); };
+const gMax = (G, P) => { let m = -1e9; for (const p of P) m = Math.max(m, G(p[0], p[1])); const c = cenP(P); return Math.max(m, G(c[0], c[1])); };
+// custom night emissive add-on for one material (vLP = local position, uTime / uNight from the kit)
+function lmPatch(spec, glsl, tag){
+  const m = lmMat(spec); if (m.userData.hkc) return m; m.userData.hkc = 1;
+  const base = m.onBeforeCompile;
+  m.onBeforeCompile = function hkcGlow(sh){
+    base(sh);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLP = transformed;');
+    const code = '\n{ vec3 lp = vLP; vec3 ledC = vec3(0.0);\n' + glsl + '\n totalEmissiveRadiance += ledC * uNight; }\n';
+    const fs = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLP;');
+    sh.fragmentShader = fs.indexOf('totalEmissiveRadiance += em * uNight;') >= 0 ? fs.replace('totalEmissiveRadiance += em * uNight;', 'totalEmissiveRadiance += em * uNight;' + code) : fs.replace('#include <aomap_fragment>', code + '#include <aomap_fragment>');
+  };
+  const ck = 'hkc|' + (tag || '') + '|' + glsl.length + '|' + String(base).length;
+  m.customProgramCacheKey = () => ck;
+  return m;
+}
+
+
+// ---- hk50a kit (shared with hk50e) (block-scoped)
+const LL = (lat, lon, x, z) => ({lat:+(lat - z/110734.9).toFixed(7), lon:+(lon + x/103014.2).toFixed(7)});
+const cenA = P => { let a = 0, x = 0, z = 0; for (let i = 0; i < P.length; i++){ const p = P[i], q = P[(i+1) % P.length], c = p[0]*q[1] - q[0]*p[1]; a += c; x += (p[0] + q[0])*c; z += (p[1] + q[1])*c; } return Math.abs(a) < 1e-6 ? cenP(P) : [x/(3*a), z/(3*a)]; };
+// oriented frame of a plan polygon: u along the long side, v across; ob.p(u, v) -> plan [x, z]
+function obE(P, ang){
+  let best = null;
+  const tryA = an => { const c = Math.cos(an), s = Math.sin(an); let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+    for (const p of P){ const u = p[0]*c + p[1]*s, v = -p[0]*s + p[1]*c; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+    const A = (u1 - u0)*(v1 - v0); if (!best || A < best.A - 1e-6) best = {A, an, u0, u1, v0, v1}; };
+  if (ang !== undefined) tryA(ang); else for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length]; if (Math.hypot(b[0]-a[0], b[1]-a[1]) > 0.5) tryA(Math.atan2(b[1]-a[1], b[0]-a[0])); }
+  let {an, u0, u1, v0, v1} = best;
+  if (ang === undefined && v1 - v0 > u1 - u0){ an += HP; const t0 = u0, t1 = u1; u0 = v0; u1 = v1; v0 = -t1; v1 = -t0; }
+  const c = Math.cos(an), s = Math.sin(an), uc = (u0 + u1)/2, vc = (v0 + v1)/2, cx = uc*c - vc*s, cz = uc*s + vc*c;
+  const p = (u, v) => [cx + u*c - v*s, cz + u*s + v*c];
+  return {cx, cz, a:an, c, s, L:u1 - u0, W:v1 - v0, p, ry:-an,
+    loc:(x, z) => { const dx = x - cx, dz = z - cz; return [dx*c + dz*s, -dx*s + dz*c]; },
+    rect:(a0, a1, b0, b1) => [p(a0, b0), p(a1, b0), p(a1, b1), p(a0, b1)]};
+}
+// 3-D point in an oriented frame
+const o3 = (ob, u, y, v) => { const q = ob.p(u, v); return [q[0], y, q[1]]; };
+// box in an oriented frame (u0..u1, v0..v1, y0..y1)
+function boxO(o, ob, u0, u1, v0, v1, y0, y1){ const q = ob.p((u0 + u1)/2, (v0 + v1)/2); boxP(o, u1 - u0, y1 - y0, v1 - v0, q[0], y0, q[1], ob.ry); }
+// hip roof over the oriented rectangle u0..u1 x v0..v1 at eaves y, rise h (ridge along the longer side)
+function hipO(o, ob, u0, u1, v0, v1, y, h){
+  const du = u1 - u0, dv = v1 - v0, P = (u, v, yy) => o3(ob, u, yy, v);
+  if (du >= dv){ const k = dv/2, vc = (v0 + v1)/2, r1 = P(u0 + k, vc, y + h), r2 = P(u1 - k, vc, y + h), A = P(u0, v0, y), B = P(u1, v0, y), C = P(u1, v1, y), E = P(u0, v1, y);
+    triP(o, A, r1, r2); triP(o, A, r2, B); triP(o, C, r2, r1); triP(o, C, r1, E); triP(o, E, r1, A); triP(o, B, r2, C); }
+  else { const k = du/2, uc = (u0 + u1)/2, r1 = P(uc, v0 + k, y + h), r2 = P(uc, v1 - k, y + h), A = P(u0, v0, y), B = P(u1, v0, y), C = P(u1, v1, y), E = P(u0, v1, y);
+    triP(o, A, r1, B); triP(o, B, r1, r2); triP(o, B, r2, C); triP(o, C, r2, E); triP(o, E, r2, r1); triP(o, E, r1, A); }
+}
+// gable roof (ridge along u when alongU, else along v) with the two gable triangles in `og` (walls) when given
+function gableO(o, ob, u0, u1, v0, v1, y, h, alongU, og){
+  const P = (u, v, yy) => o3(ob, u, yy, v);
+  if (alongU){ const vc = (v0 + v1)/2, A = P(u0, v0, y), B = P(u1, v0, y), C = P(u1, v1, y), E = P(u0, v1, y), r1 = P(u0, vc, y + h), r2 = P(u1, vc, y + h);
+    quadP(o, A, B, r2, r1); quadP(o, C, E, r1, r2); if (og){ triP(og, A, r1, E); triP(og, B, C, r2); } }
+  else { const uc = (u0 + u1)/2, A = P(u0, v0, y), B = P(u1, v0, y), C = P(u1, v1, y), E = P(u0, v1, y), r1 = P(uc, v0, y + h), r2 = P(uc, v1, y + h);
+    quadP(o, A, r1, r2, E); quadP(o, B, C, r2, r1); if (og){ triP(og, A, B, r1); triP(og, C, E, r2); } }
+}
+// tile ribs (pan and roll tiles) down both slopes of a gable / hip whose ridge runs along u (or v)
+function ribsO(o, ob, u0, u1, v0, v1, y, h, alongU, sp){
+  sp = sp || 0.55; const P = (u, v, yy) => o3(ob, u, yy, v), e = 0.05;
+  if (alongU){ const vc = (v0 + v1)/2; for (let u = u0 + sp/2; u < u1; u += sp){ for (const vv of [v0, v1]){ const a = P(u - 0.07, vv, y + e), b = P(u + 0.07, vv, y + e), c = P(u + 0.07, vc, y + h + e), d = P(u - 0.07, vc, y + h + e); quadP(o, a, b, c, d); } } }
+  else { const uc = (u0 + u1)/2; for (let v = v0 + sp/2; v < v1; v += sp){ for (const uu of [u0, u1]){ const a = P(uu, v - 0.07, y + e), b = P(uu, v + 0.07, y + e), c = P(uc, v + 0.07, y + h + e), d = P(uc, v - 0.07, y + h + e); quadP(o, a, b, c, d); } } }
+}
+// arch head profile: height above the springing at t in [0, 1] across a clear span s (kind 'r' round, 'p' pointed, 's' segmental)
+function archF(kind, s, t){ const x = 2*t - 1;
+  if (kind === 'p'){ const R = s*0.8, ax = Math.abs(x)*s/2, c = R - s/2; return Math.sqrt(Math.max(0, R*R - (ax + c)*(ax + c))); }
+  if (kind === 's') return s*0.18*(1 - x*x);
+  return s/2*Math.sqrt(Math.max(0, 1 - x*x)); }
+// an arcade wall along plan segment a -> b (outward normal side = +n): n bays of arches between piers, from y0 to yTop,
+// openings `oh` high to the springing; spandrels and piers in oW, the dark recess behind the openings in oD (optional)
+function arcadeP(oW, oD, a, b, y0, yTop, nb, oh, pw, dep, kind){
+  const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); if (L < 1) return;
+  const ux = dx/L, uz = dz/L, nx = uz, nz = -ux, bay = L/nb, s = bay - pw, P = (t, y, w) => [a[0] + ux*t + nx*w, y, a[1] + uz*t + nz*w];
+  for (let i = 0; i <= nb; i++){ const t = i*bay, q = P(t, 0, 0); boxP(oW, pw, oh + (yTop - y0 - oh), dep, q[0], y0, q[2], -Math.atan2(uz, ux)); }
+  const ys = y0 + oh, N = 8;
+  for (let i = 0; i < nb; i++){ const t0 = i*bay + pw/2;
+    for (let k = 0; k < N; k++){ const ta = k/N, tb = (k + 1)/N, xa = t0 + s*ta, xb = t0 + s*tb, ha = Math.min(yTop - ys, archF(kind, s, ta)), hb = Math.min(yTop - ys, archF(kind, s, tb));
+      for (const w of [dep/2, -dep/2]) quadP(oW, P(xa, ys + ha, w), P(xb, ys + hb, w), P(xb, yTop, w), P(xa, yTop, w));
+      quadP(oW, P(xa, ys + ha, dep/2), P(xa, ys + ha, -dep/2), P(xb, ys + hb, -dep/2), P(xb, ys + hb, dep/2)); }
+    if (oD){ const q0 = P(t0, 0, -dep/2 - 1.6), q1 = P(t0 + s, 0, -dep/2 - 1.6); quadP(oD, [q0[0], y0, q0[2]], [q1[0], y0, q1[2]], [q1[0], yTop, q1[2]], [q0[0], yTop, q0[2]]); }
+  }
+  // top beam
+  const m = P(L/2, 0, 0); boxP(oW, L + pw, 0.35, dep + 0.1, m[0], yTop - 0.05, m[2], -Math.atan2(uz, ux));
+}
+// balustrade along a segment: rail, base, balusters every sp
+function balP(o, a, b, y, h, sp){ const L = Math.hypot(b[0]-a[0], b[1]-a[1]); if (L < 0.5) return; const n = Math.max(1, Math.round(L/sp));
+  wallP(o, a, b, 0.3, y, y + 0.15); wallP(o, a, b, 0.32, y + h - 0.12, y + h);
+  for (let k = 0; k <= n; k++){ const t = k/n; boxP(o, 0.13, h - 0.27, 0.13, a[0] + (b[0]-a[0])*t, y + 0.15, a[1] + (b[1]-a[1])*t, 0); } }
+// chimney stack
+function chimP(o, oc, x, z, y0, y1, w){ boxP(o, w, y1 - y0, w*0.8, x, y0, z, 0); boxP(oc, w + 0.25, 0.3, w*0.8 + 0.25, x, y1, z, 0); }
+// abstract shop signs (no letters): flat coloured panels hung off a facade edge, self-lit at night
+const SIGNC = ['#c83c32', '#e0b23a', '#2f7fb8', '#3c9a5c', '#d8d2c4', '#8a3c8c', '#e07a2e'];
+function signsP(B, a, b, y0, y1, n, out, rng){
+  const dx = b[0]-a[0], dz = b[1]-a[1], L = Math.hypot(dx, dz); if (L < 2) return; const ux = dx/L, uz = dz/L, nx = uz*out, nz = -ux*out;
+  for (let i = 0; i < n; i++){ const t = (i + 0.5)/n*L, w = Math.min(L/n*0.8, 2.5 + rng()*3), h = 0.9 + rng()*1.4, y = y0 + rng()*(y1 - y0 - h), col = SIGNC[(rng()*SIGNC.length) | 0];
+    const x = a[0] + ux*t + nx*0.25, z = a[1] + uz*t + nz*0.25;
+    boxP(B.p({c:col, glow:col, gk:0.55}), w, h, 0.18, x, y, z, -Math.atan2(uz, ux)); }
+}
+// per-floor window bands on every edge of P: glass band in og (lit spec), spandrel in the walls
+function floorsP(og, P, y0, y1, fh, gh, off){ off = off || 0.06;
+  for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length]; if (Math.hypot(b[0]-a[0], b[1]-a[1]) < 0.8) continue; const [nx, nz] = outN(P, i);
+    for (let y = y0; y + 0.5 < y1; y += fh){ const t = Math.min(y + gh, y1 - 0.1); quadP(og, [a[0]+nx*off, y, a[1]+nz*off], [b[0]+nx*off, y, b[1]+nz*off], [b[0]+nx*off, t, b[1]+nz*off], [a[0]+nx*off, t, a[1]+nz*off]); } } }
+// a stepped AC / balcony relief on residential facades: small boxes every bay and floor (deterministic)
+function acP(o, P, y0, y1, fh, sp, rng, p){ for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length], ex = b[0]-a[0], ez = b[1]-a[1], L = Math.hypot(ex, ez); if (L < sp) continue;
+  const [nx, nz] = outN(P, i), n = Math.floor(L/sp), ux = ex/L, uz = ez/L;
+  for (let y = y0 + 1.1; y + 0.8 < y1; y += fh) for (let k = 0; k < n; k++){ if (rng() > (p || 0.45)) continue; const t = (k + 0.5)*L/n; boxP(o, 0.9, 0.6, 0.55, a[0] + ux*t + nx*0.3, y, a[1] + uz*t + nz*0.3, -Math.atan2(uz, ux)); } } }
+
+// ---- hk50b generic pieces (from hk50a)
+// offset a plan polygon: d > 0 outward, d < 0 inward (offP of the shared helpers takes the opposite sign)
+const offO = (P, d) => offP(P, -d);
+function hipAny(o, P, y, h, ins){ const Q = offO(P, -ins), n = P.length;
+  for (let i = 0; i < n; i++){ const j = (i+1) % n; quadP(o, [P[i][0], y, P[i][1]], [P[j][0], y, P[j][1]], [Q[j][0], y + h, Q[j][1]], [Q[i][0], y + h, Q[i][1]]); }
+  flatP(o, Q, y + h); }
+function parP(o, P, y, h, t){ for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length]; wallP(o, a, b, t || 0.25, y, y + h); } }
+const edgeTo = (P, dx, dz, minL) => { let bi = 0, bs = -1e9; for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length], L = Math.hypot(b[0]-a[0], b[1]-a[1]); if (L < (minL || 5)) continue; const [nx, nz] = outN(P, i), sc = nx*dx + nz*dz + L*0.002; if (sc > bs){ bs = sc; bi = i; } } return bi; };
+const E = (P, i) => [P[i], P[(i+1) % P.length]];
+const place = (key, lat, lon) => SG_PLACES.push({type:key, lat, lon, rot:0});
+// a secondary key built from part of a target's rings: rings shifted by -c, placed at the anchor + c
+const placeSub = (key, k, c) => SG_PLACES.push(Object.assign({type:key, rot:0}, LL(TGT[k][0], TGT[k][1], c[0], c[1])));
+const ringsC = (k, names) => cenA([].concat(...names.map(n => D[k][n])));
+const stripU = (P, ob, a, b) => { const n = [ob.c, ob.s]; let Q = clipP(P, n[0], n[1], -(a + ob.cx*n[0] + ob.cz*n[1])); Q = clipP(Q, -n[0], -n[1], b + ob.cx*n[0] + ob.cz*n[1]); return Q; };
+const stripV = (P, ob, a, b) => { const n = [-ob.s, ob.c]; let Q = clipP(P, n[0], n[1], -(a + ob.cx*n[0] + ob.cz*n[1])); Q = clipP(Q, -n[0], -n[1], b + ob.cx*n[0] + ob.cz*n[1]); return Q; };
+const TGT = {hkmonster:[22.284014, 114.212327], hkcityplaza:[22.28676, 114.217346], hkcityplaza1:[22.285657, 114.217897], hkcityplaza3:[22.287632, 114.216924], hkcityplaza4:[22.287635, 114.217884], hkcambridgehouse:[22.286855, 114.210806], hkwestlands:[22.286714, 114.213374], hkeastharbour:[22.291458, 114.210164], hkkornhillplaza:[22.284117, 114.216248], hkmtparker:[22.284323, 114.21923], hkfilmarchive:[22.285082, 114.222097], hkswhcivic:[22.282068, 114.222661], hkleikingwan:[22.285508, 114.22336], hktamkung:[22.282494, 114.230706], hkskwtinhau:[22.280076, 114.230521], hkcoastaldef:[22.282676, 114.235149], hklymparkhv:[22.277459, 114.233786], hkeasternhosp:[22.269779, 114.236541], hkyouthsquare:[22.263057, 114.236705], hkswhpier:[22.28637, 114.224089], hkivechaiwan:[22.271833, 114.239885], hkhengfachuen:[22.276635, 114.239747], hkfireboat:[22.289264, 114.219216], hkeastcourts:[22.28435, 114.224131], hksalesian:[22.275306, 114.230361], hkholycross:[22.280877, 114.221108], hkchaiwanstn:[22.264638, 114.237164]};
+// page ground relative to the landmark's placed base; offline (kit: base 0) relative to the ground at the anchor, so the preview stands at y ~ 0
+const G0 = k => { const G = mkG(TGT[k][0], TGT[k][1]); try { if (LMCTX && LMCTX.u && LMCTX.u.base && LMCTX.u.base.value === 0){ const g = G(0, 0); return (x, z) => G(x, z) - g; } } catch (e){} return G; };
+// LandsD levels: the reference ring's base (mPD) sits on the page ground under that ring; every other LandsD base / top keeps its real offset
+function mkZ(k, ref, c){
+  const G1 = G0(k), G = c ? (x, z) => G1(x + c[0], z + c[1]) : G1, P = c ? shiftP(D[k][ref], -c[0], -c[1]) : D[k][ref], g0 = gMin(G, P) + 0.15, b0 = DI[k][ref][0];
+  return {G, g0, y:m => g0 + (m - b0), top:nm => g0 + DI[k][nm][1] - b0, base:nm => g0 + DI[k][nm][0] - b0,
+    foot:(Q, y) => Math.min(gMin(G, Q), y) - 4};
+}
+// foundation / plinth from below the lowest page ground to y
+const found = (B, col, P, Z, y) => prismP(B.p(col), P, Z.foot(P, y), y, true);
+// curtain-wall or punched-window tower: lit glass body (m:1), spandrel bands per floor, mullions / piers, roof slab
+function towerT(B, P, y0, y1, o){
+  prismP(B.p(o.g), P, y0, y1, true);
+  if (o.sb) bandsP(B.p(o.sb), P, y0, y1 - 0.4, o.fh || 3.8, o.bh || 1.1, 0.08);
+  if (o.mu) mullP(B.p(o.mu), P, y0, y1, o.sp || 1.6, o.mw || 0.16, 0.1, null, o.md);
+  if (o.pier) mullP(B.p(o.pier), P, y0, y1, o.psp || 4.5, o.pw || 0.8, 0.05, null, o.pd || 0.6);
+  flatP(B.p(o.roof || '#8f9295'), P, y1);
+}
+// roof furniture: parapet band, a plant room set in from the edge
+function roofT(B, P, y, o){
+  if (o.par) parP(B.p(o.par), P, y, o.ph || 1.2, 0.35);
+  if (o.plant){ const Q = offO(P, -(o.ins || 3.5)); if (Math.abs(area2(Q)) > 20) prismP(B.p(o.plant), Q, y, y + (o.plh || 4.5)); }
+}
+// podium: lit shop fronts at street level, cladding above with floor bands, a canopy on the street edges
+function podT(B, P, y0, y1, o){
+  prismP(B.p(o.w), P, y0, y1);
+  floorsP(B.p(o.shop || {c:'#4d5357', glow:'#ffe2b0', gk:0.55}), P, y0 + 0.3, Math.min(y1, y0 + 4.6), 5, 3.6, 0.07);
+  if (o.g) floorsP(B.p(o.g), P, y0 + 5.2, y1 - 0.8, o.fh || 4.2, o.gh || 2.2, 0.07);
+  if (o.can) for (let i = 0; i < P.length; i++){ const [a, b] = E(P, i), L = Math.hypot(b[0]-a[0], b[1]-a[1]); if (L < 6) continue; const [nx, nz] = outN(P, i);
+    boxP(B.p(o.can), L*0.92, 0.35, 2.2, (a[0]+b[0])/2 + nx*1.1, y0 + 4.8, (a[1]+b[1])/2 + nz*1.1, -Math.atan2(b[1]-a[1], b[0]-a[0])); }
+}
+// lancet window: rectangle + pointed head, on the outside of plan segment a -> b at position t (m), width w, sill y0, springing y1
+function lancetP(o, a, b, t, w, y0, y1, off){
+  const dx = b[0]-a[0], dz = b[1]-a[1], L = Math.hypot(dx, dz), ux = dx/L, uz = dz/L, s = outSide(a, b), nx = uz*s, nz = -ux*s, of = off || 0.07;
+  const P = (q, y) => [a[0] + ux*q + nx*of, y, a[1] + uz*q + nz*of], h = w*0.85;
+  quadP(o, P(t - w/2, y0), P(t + w/2, y0), P(t + w/2, y1), P(t - w/2, y1)); triP(o, P(t - w/2, y1), P(t + w/2, y1), P(t, y1 + h));
+}
+let OUTS = 1; const outSide = () => OUTS;
+// lancets along every edge of P longer than minL, spaced sp
+function lancetsP(o, P, y0, y1, sp, w, minL){
+  OUTS = area2(P) > 0 ? 1 : -1;
+  for (let i = 0; i < P.length; i++){ const [a, b] = E(P, i), L = Math.hypot(b[0]-a[0], b[1]-a[1]); if (L < (minL || sp)) continue; const n = Math.max(1, Math.floor(L/sp)), s0 = (L - n*sp)/2 + sp/2;
+    for (let k = 0; k < n; k++) lancetP(o, a, b, s0 + k*sp, w, y0, y1); }
+  OUTS = 1;
+}
+// buttresses along the edges of P (every sp), depth d, stepped once
+function buttP(o, P, y0, y1, sp, d, w, minL){
+  for (let i = 0; i < P.length; i++){ const [a, b] = E(P, i), L = Math.hypot(b[0]-a[0], b[1]-a[1]); if (L < (minL || sp)) continue; const [nx, nz] = outN(P, i), ux = (b[0]-a[0])/L, uz = (b[1]-a[1])/L, n = Math.max(1, Math.round(L/sp)), ry = -Math.atan2(uz, ux);
+    for (let k = 0; k <= n; k++){ const t = k/n*L, x = a[0] + ux*t, z = a[1] + uz*t;
+      boxP(o, w, (y1 - y0)*0.6, d, x + nx*d/2, y0, z + nz*d/2, ry); boxP(o, w*0.9, (y1 - y0)*0.4, d*0.6, x + nx*d*0.3, y0 + (y1 - y0)*0.6, z + nz*d*0.3, ry); } }
+}
+// colonnade / verandah on the outside of segment a -> b: columns every sp, an entablature, a floor slab, optional balustrade
+function colonP(oC, oS, a, b, y0, y1, sp, depth, r, bal){
+  const dx = b[0]-a[0], dz = b[1]-a[1], L = Math.hypot(dx, dz); if (L < 2) return; const ux = dx/L, uz = dz/L, nx = uz*OUTS, nz = -ux*OUTS, n = Math.max(1, Math.round(L/sp)), ry = -Math.atan2(uz, ux);
+  for (let k = 0; k <= n; k++){ const t = k/n*L, x = a[0] + ux*t + nx*depth, z = a[1] + uz*t + nz*depth; segP(oC, [x, y0, z], [x, y1 - 0.6, z], r, 8); boxP(oC, r*2.6, 0.3, r*2.6, x, y0, z, ry); boxP(oC, r*2.6, 0.3, r*2.6, x, y1 - 0.9, z, ry); }
+  const m = [(a[0]+b[0])/2 + nx*depth/2, (a[1]+b[1])/2 + nz*depth/2]; boxP(oS, L, 0.6, depth + r*2.2, m[0], y1 - 0.6, m[1], ry);
+  if (bal){ const p = [a[0] + nx*depth, a[1] + nz*depth], q = [b[0] + nx*depth, b[1] + nz*depth]; balP(oS, p, q, y0, 1.0, 0.45); }
+}
+// =====================================================================================================================
+// Generic key builders (from hk50a): office / civic towers on LandsD rings with LandsD base and top levels (rev. 2026-10-20), residential
+// towers. Facade colours, mullion / pier rhythm and roof furniture are approximations unless a source is named.
+// =====================================================================================================================
+function officeKey(k, o){
+  const dk = o.dk || k, c = o.c || null;
+  LANDMARKS[k] = Object.assign({zh:o.zh, en:o.en, cat:'new', r:o.r, h:o.h, lt:{m:1, c:o.lc || '#e2ecff', k:0.6}}, o.nolabel ? {label:false} : {}, {
+    build(){
+      const g = new THREE.Group(), B = mkB(), Z = mkZ(dk, o.ref, c), T = {}; for (const n in D[dk]) T[n] = c ? shiftP(D[dk][n], -c[0], -c[1]) : D[dk][n];
+      for (const cl of (o.clip ? (Array.isArray(o.clip[0]) ? o.clip : [o.clip]) : [])) for (const n in T) T[n] = clipP(T[n], cl[0], cl[1], cl[2] + (c ? cl[0]*c[0] + cl[1]*c[1] : 0));
+      // half-planes [a, b, c] (anchor-local, a x + b z + c >= 0) applied only below 24.8 m (the app's hull is taken from the lower 25 m): they keep the
+      // hull off a neighbour that shares a party wall, while the tower above keeps its full ring
+      const sc = cl => [cl[0], cl[1], cl[2] + (c ? cl[0]*c[0] + cl[1]*c[1] : 0)], low = (P, L) => { for (const cl of L || []) P = clipP(P, ...sc(cl)); return P; }, yc = Math.max(Z.g0 + 1, 25.6);
+      for (const nm of o.pods || []){ const P = low(o.podClip ? clipP(T[nm], ...o.podClip) : T[nm], (o.low || []).concat(o.podLow || [])), y0 = Z.base(nm), y1 = Z.top(nm); found(B, '#8e8a84', P, Z, y0); podT(B, P, y0, y1, {w:o.pw || '#b8b2a8', g:o.pg || {c:'#4f5a60', m:1}}); roofT(B, P, y1, {par:o.pw || '#b8b2a8', ph:0.9}); }
+      for (const tw of o.tws){ const P = T[tw.nm], yb = tw.yb !== undefined ? Z.y(tw.yb) : Z.base(tw.nm), y1 = Z.top(tw.top || tw.nm), Q = tw.off ? offO(P, tw.off) : P;
+        if (o.low && yc > yb){ found(B, '#8e8a84', low(P, o.low), Z, yb); towerT(B, low(Q, o.low), yb, Math.min(yc, y1), tw.t); if (y1 > yc) towerT(B, Q, yc, y1, tw.t); }
+        else { found(B, '#8e8a84', P, Z, yb); towerT(B, Q, yb, y1, tw.t); }
+        if (tw.crown) tw.crown(B, g, Q, y1, Z); else roofT(B, Q, y1, {par:tw.t.par || tw.t.sb || '#9a9a96', ph:1.4, plant:tw.t.plant || '#8f918f', ins:3.5, plh:4.5}); }
+      B.flush(g); return g; }});
+  if (c) placeSub(k, dk, c); else place(k, ...TGT[k]);
+}
+
+function resiT(B, P, y0, y1, o, rng){
+  prismP(B.p(o.w), P, y0, y1, true);
+  floorsP(B.p(o.g), P, y0 + 0.9, y1 - 0.6, o.fh || 3.15, o.gh || 1.7, 0.07);
+  if (o.ac) acP(B.p(o.ac), P, y0, y1, o.fh || 3.15, 3.2, rng, 0.35);
+  if (o.st) mullP(B.p(o.st), P, y0, y1, o.sp || 5.5, 0.5, 0.12, null, 0.35);
+  flatP(B.p('#8f8f8c'), P, y1);
+}
+function resiKey(k, o){
+  const dk = o.dk || k, c = o.c || null;
+  LANDMARKS[k] = Object.assign({zh:o.zh, en:o.en, cat:'new', r:o.r, h:o.h, lt:{m:1, c:'#ffe6c4', k:0.6}}, o.nolabel ? {label:false} : {}, {
+    build(){
+      const g = new THREE.Group(), B = mkB(), Z = mkZ(dk, o.ref, c), T = {}, rng = LMCTX.rng; for (const n in D[dk]) T[n] = c ? shiftP(D[dk][n], -c[0], -c[1]) : D[dk][n];
+      // half-planes [a, b, c] (anchor-local, a x + b z + c >= 0) applied only below 24.8 m (the app's hull is taken from the lower 25 m): they keep the
+      // hull off a neighbour that shares a party wall, while the tower above keeps its full ring
+      const sc = cl => [cl[0], cl[1], cl[2] + (c ? cl[0]*c[0] + cl[1]*c[1] : 0)], low = (P, L) => { for (const cl of L || []) P = clipP(P, ...sc(cl)); return P; }, yc = Math.max(Z.g0 + 1, 25.6);
+      for (const nm of o.pods || []){ const P = low(o.podClip ? clipP(T[nm], ...o.podClip) : T[nm], (o.low || []).concat(o.podLow || [])), y0 = Z.base(nm), y1 = Z.top(nm); found(B, '#8e8a84', P, Z, y0); if (o.podPlain){ prismP(B.p(o.pw), P, y0, y1); floorsP(B.p('#4a4d4f'), P, y0 + 1.2, y1 - 0.8, 3.2, 1.0, 0.07); } else podT(B, P, y0, y1, {w:o.pw, g:{c:'#4d585e', m:1}}); flatP(B.p('#7f8f78'), offO(P, -1), y1 + 0.05); parP(B.p(o.pw), P, y1, 1.1, 0.25); }
+      for (const tw of o.tws){ const P = T[tw.nm], yb = tw.yb !== undefined ? Z.y(tw.yb) : Z.base(tw.nm), y1 = Z.top(tw.nm);
+        found(B, '#8e8a84', P, Z, yb);
+        resiT(B, P, yb, y1, o.t, rng);
+        if (o.crown) o.crown(B, g, P, y1, Z); else { parP(B.p(o.t.st || o.t.w), P, y1, 1.4, 0.3); const Q = offO(P, -2.5); if (Math.abs(area2(Q)) > 30) prismP(B.p('#b9b4aa'), Q, y1, y1 + 5.5); } }
+      B.flush(g); return g; }});
+  if (c) placeSub(k, dk, c); else place(k, ...TGT[k]);
+}
+
+// =====================================================================================================================
+// ★ The "Monster Building", King's Road, Quarry Bay: five joined residential blocks of the former Parker Estate (built in the 1960s, divided in
+// 1972 into Fook Cheong Building, Montane Mansion, Oceanic Mansion, Yick Cheong Building and Yick Fat Building; 2,243 units; the tallest, Oceanic
+// Mansion, 18 floors; shops on the street front) (Wikipedia, "Monster Building"). Plan and levels from the LandsD Building dataset (rev.
+// 2026-10-20): Oceanic Mansion and Fook Cheong Building along King's Road form the back of an E; Montane Mansion, Yick Cheong Building and Yick
+// Fat Building run south from it as three prongs, with the low podiums of the Tai Ping market (top 14.8 mPD) and of Yick Fat Building (15.3 mPD)
+// in the two courts between them; the five roofs at 73.3-75.0 mPD (about 64 m above the ground floor at 8.9-14.0 mPD).
+// The facades are abstract repeated detail: a window per bay and floor, with (deterministic, LMCTX.rng) window grilles, air-conditioners,
+// bamboo / steel drying racks with laundry, and boxed-out balconies. Floor height = (LandsD height - shop storey - parapet) / 17, so 18 floors
+// as in the Wikipedia count; the 5 m shop storey, the bay width and the pastel block colours are approximations (no survey of them was checked).
+// The page's ground slopes about 16 m across the site (the real site is level): each block stands on the mean page ground under its own ring.
+// =====================================================================================================================
+const MON = {
+  yc:{c:'#d9cfa8', nm:'Yick Cheong Building'}, mm:{c:'#d8b2a6', nm:'Montane Mansion'}, yf:{c:'#cfc2a8', nm:'Yick Fat Building'},
+  fc:{c:'#b9c4b0', nm:'Fook Cheong Building'}, om:{c:'#aebcc2', nm:'Oceanic Mansion'},
+  WIN:{c:'#394146', m:1, fh:3.42, lc:'#ffdcb0'}, GR:'#5d6468', GR2:'#5d6468', AC:'#d4d6d1', AC2:'#d4d6d1', ROD:'#5d6468', SLAB:'#bdb7a8',
+  CLOTH:['#e8e4dc', '#4f6fa0', '#c85a4a'], SIGN:['#c83c32', '#e0b23a'],
+  SHOP:{c:'#3b3f42', glow:'#ffe0aa', gk:0.55}, ROOF:'#8f8e8a', TANK:'#d4d6d1'
+};
+// one facade edge a -> b (outward normal n): bays of about 2.6 m, floors from y0 every fh, nF floors
+function monFace(B, a, b, n, y0, fh, nF, rng, col){
+  const dx = b[0]-a[0], dz = b[1]-a[1], L = Math.hypot(dx, dz); if (L < 2.2) return;
+  const ux = dx/L, uz = dz/L, nx = n[0], nz = n[1], nb = Math.max(1, Math.round(L/2.6)), bw = L/nb, ry = -Math.atan2(uz, ux);
+  const P = (t, w, y) => [a[0] + ux*t + nx*w, y, a[1] + uz*t + nz*w];
+  const win = B.p(MON.WIN), gr = B.p(MON.GR), gr2 = B.p(MON.GR2), ac = B.p(MON.AC), ac2 = B.p(MON.AC2), rod = B.p(MON.ROD), slab = B.p(MON.SLAB), wall = B.p(col);
+  for (let f = 0; f < nF; f++){ const yf = y0 + f*fh;
+    // floor ledge
+    quadP(slab, P(0, 0.18, yf - 0.12), P(L, 0.18, yf - 0.12), P(L, 0.18, yf + 0.08), P(0, 0.18, yf + 0.08));
+    for (let k = 0; k < nb; k++){ const tc = (k + 0.5)*bw, ww = Math.min(1.7, bw*0.68), wy = yf + 0.85, wh = 1.45, v = rng();
+      if (v < 0.13){ // boxed-out balcony / bay: a shallow box with a glass front
+        const d = 0.55 + rng()*0.25, q = P(tc, d/2, 0); boxP(wall, bw*0.86, fh*0.82, d, q[0], yf + 0.1, q[2], ry);
+        const g0 = P(tc - ww/2, d + 0.03, 0), g1 = P(tc + ww/2, d + 0.03, 0); quadP(win, [g0[0], wy, g0[2]], [g1[0], wy, g1[2]], [g1[0], wy + wh, g1[2]], [g0[0], wy + wh, g0[2]]);
+        continue; }
+      const g0 = P(tc - ww/2, 0.1, 0), g1 = P(tc + ww/2, 0.1, 0); quadP(win, [g0[0], wy, g0[2]], [g1[0], wy, g1[2]], [g1[0], wy + wh, g1[2]], [g0[0], wy + wh, g0[2]]);
+      if (v < 0.5){ // window grille cage: front bars and rails 0.35 m proud, top and bottom plates
+        const d = 0.35, o = v < 0.32 ? gr : gr2;
+        for (let s = 0; s <= 4; s++){ const t = tc - ww/2 - 0.1 + (ww + 0.2)*s/4, p = P(t - 0.03, d, 0), q = P(t + 0.03, d, 0); quadP(o, [p[0], wy - 0.1, p[2]], [q[0], wy - 0.1, q[2]], [q[0], wy + wh + 0.1, q[2]], [p[0], wy + wh + 0.1, p[2]]); }
+        for (const y of [wy - 0.1, wy + wh + 0.05]){ const p = P(tc - ww/2 - 0.1, d, y), q = P(tc + ww/2 + 0.1, d, y), p2 = P(tc - ww/2 - 0.1, 0, y), q2 = P(tc + ww/2 + 0.1, 0, y); quadP(o, p2, q2, q, p); }
+      }
+      const r2 = rng();
+      if (r2 < 0.42){ // air-conditioner under or beside the window
+        const side = r2 < 0.2 ? 0 : (r2 < 0.31 ? -1 : 1), t = tc + side*(ww/2 + 0.45), y = side ? wy + 0.3 : wy - 0.62, q = P(t, 0.28, 0);
+        boxP(ac, 0.72, 0.5, 0.5, q[0], y, q[2], ry); const q2 = P(t, 0.02, 0); boxP(ac2, 0.78, 0.06, 0.56, q2[0] + nx*0.27, y - 0.06, q2[2] + nz*0.27, ry);
+      }
+      if (rng() < 0.24){ // drying rack: two or three rods out from the wall, laundry hanging from them
+        const nr = rng() < 0.5 ? 2 : 3, y = wy + wh + 0.35, len = 1.1 + rng()*0.5;
+        for (let s = 0; s < nr; s++){ const t = tc - ww/2 + ww*s/(nr - 1); segP(rod, P(t, 0, y), P(t, len, y + 0.05), 0.03, 3); }
+        const nc = 1 + ((rng()*3) | 0);
+        for (let s = 0; s < nc; s++){ const w0 = 0.25 + (len - 0.35)*s/Math.max(1, nc), cw = 0.25 + rng()*0.35, ch = 0.5 + rng()*0.6, c = B.p({c:MON.CLOTH[(rng()*MON.CLOTH.length) | 0]});
+          quadP(c, P(tc - ww/2 + 0.05, w0, y), P(tc + ww/2 - 0.05, w0, y), P(tc + ww/2 - 0.05, w0 + cw*0.2, y - ch), P(tc - ww/2 + 0.05, w0 + cw*0.2, y - ch)); }
+      }
+    }
+  }
+}
+// abstract shop signs (no letters): two self-lit colours, hung flat on the shop-storey wall
+function monSigns(B, a, b, y0, y1, n, nrm, rng){ const dx = b[0]-a[0], dz = b[1]-a[1], L = Math.hypot(dx, dz), ux = dx/L, uz = dz/L;
+  for (let i = 0; i < n; i++){ const t = (i + 0.5)/n*L, w = Math.min(L/n*0.8, 2.5 + rng()*3), h = 0.9 + rng()*1.4, y = y0 + rng()*Math.max(0.1, y1 - y0 - h), col = MON.SIGN[(rng()*2) | 0];
+    boxP(B.p({c:col, glow:col, gk:0.5}), w, h, 0.18, a[0] + ux*t + nrm[0]*0.25, y, a[1] + uz*t + nrm[1]*0.25, -Math.atan2(uz, ux)); } }
+// roof clutter: parapet, stair / lift huts, water tanks, aerials, a few rooftop structures
+function monRoof(B, P, y, rng, col){
+  parP(B.p(col), P, y, 1.1, 0.25); flatP(B.p(MON.ROOF), P, y + 0.02);
+  const ob = obE(P), n = Math.max(2, Math.round(ob.L/14));
+  for (let i = 0; i < n; i++){ const u = -ob.L/2 + (i + 0.5)*ob.L/n, hw = Math.min(ob.W*0.3, 3.2);
+    boxO(B.p(col), ob, u - 2.6, u + 2.6, -hw, hw, y, y + 3.0); boxO(B.p(MON.ROOF), ob, u - 2.8, u + 2.8, -hw - 0.2, hw + 0.2, y + 3.0, y + 3.25);
+    if (rng() < 0.7){ boxO(B.p(MON.TANK), ob, u - 1.6, u + 1.6, -hw + 0.3, hw - 0.3, y + 3.25, y + 5.0); }
+    for (let k = 0; k < 2; k++){ if (rng() < 0.5) continue; const q = ob.p(u + (rng() - 0.5)*6, (rng() - 0.5)*ob.W*0.7); segP(B.p(MON.GR), [q[0], y, q[1]], [q[0], y + 3 + rng()*4, q[1]], 0.05, 3); }
+  }
+}
+LANDMARKS.hkmonster = {zh:'益昌大厦及海山楼（“怪兽大厦”）', en:'Yick Cheong Building and Montane Mansion ("Monster Building")', cat:'old', r:106, h:66,
+  lt:{m:1, c:'#ffdcb0', k:0.7},
+  build(){
+    const g = new THREE.Group(), B = mkB(), rng = LMCTX.rng, G = G0('hkmonster'), R = D.hkmonster;
+    const gAvg = P => { let s = 0; for (const p of P) s += G(p[0], p[1]); const c = cenA(P); return (s + G(c[0], c[1]))/(P.length + 1); };
+    const blocks = ['om', 'fc', 'mm', 'yc', 'yf'];
+    // podiums in the two courts first (their walls hide behind the blocks where they meet)
+    for (const pn of ['tp', 'yfp']){ const P = R[pn], y0 = gAvg(P) + 0.15, y1 = y0 + (DI.hkmonster[pn][1] - DI.hkmonster[pn][0]);
+      prismP(B.p('#8e8a84'), P, Math.min(gMin(G, P), y0) - 4, y0, true);
+      prismP(B.p('#bdb7a8'), P, y0, y1); floorsP(B.p(MON.SHOP), P, y0 + 0.2, y0 + 3.4, 5, 3.0, 0.06);
+      parP(B.p('#bdb7a8'), P, y1, 1.0, 0.2);
+      // courtyard floor clutter on the podium roof: low sheds and canopies
+      const ob = obE(P); for (let i = 0; i < 4; i++){ const u = -ob.L/2 + (i + 0.5)*ob.L/4; if (rng() < 0.4) continue; boxO(B.p(i % 2 ? MON.ROOF : '#bdb7a8'), ob, u - 2, u + 2, -ob.W/2 + 1, -ob.W/2 + 3.5, y1, y1 + 2.4); }
+    }
+    for (const bn of blocks){ const P = R[bn], col = MON[bn].c, lv = DI.hkmonster[bn], y0 = gAvg(P) + 0.15, H = lv[1] - lv[0], yT = y0 + H;
+      const yS = y0 + 5.0, fh = (H - 5.0 - 1.2)/17;
+      prismP(B.p('#8e8a84'), P, Math.min(gMin(G, P), y0) - 4, y0, true);
+      prismP(B.p(col), P, y0, yT, true);
+      // shop storey: dark lit shopfronts, a canopy, abstract signs (no letters) on the edges facing the streets (King's Road to the north)
+      floorsP(B.p(MON.SHOP), P, y0 + 0.2, y0 + 3.6, 5, 3.4, 0.06);
+      for (let i = 0; i < P.length; i++){ const [a, b] = E(P, i), L = Math.hypot(b[0]-a[0], b[1]-a[1]); if (L < 6) continue; const [nx, nz] = outN(P, i);
+        boxP(B.p(MON.GR), L*0.94, 0.25, 1.6, (a[0]+b[0])/2 + nx*0.8, y0 + 3.9, (a[1]+b[1])/2 + nz*0.8, -Math.atan2(b[1]-a[1], b[0]-a[0]));
+        if (nz < -0.5 || bn === 'om' || bn === 'fc') monSigns(B, a, b, y0 + 4.2, yS + fh*2, Math.max(1, Math.round(L/7)), [nx, nz], rng); }
+      // the residential floors: every edge of the block, street and courtyard alike
+      const s = area2(P) > 0 ? 1 : -1;
+      for (let i = 0; i < P.length; i++){ const [a, b] = E(P, i); monFace(B, a, b, outN(P, i), yS, fh, 17, rng, col); }
+      // vertical stair / service shafts: plain strips every ~20 m on the long edges
+      mullP(B.p(col), P, yS, yT, 20, 1.6, 0.05, i => Math.hypot(P[(i+1) % P.length][0] - P[i][0], P[(i+1) % P.length][1] - P[i][1]) > 30, 0.5);
+      monRoof(B, P, yT, rng, col);
+    }
+    B.flush(g); return g; }};
+place('hkmonster', ...TGT.hkmonster);
+
+// =====================================================================================================================
+// ★ Cityplaza, Taikoo Shing (shopping centre of the Taikoo Shing estate; OSM w28845847 "Cityplaza / Cityplaza II"). LandsD (rev. 2026-10-20):
+// the Cityplaza II podium, base 4.5 top 20.5 mPD (16 m) on a 17 200 m2 rectangle, carries nine cruciform residential towers of Taikoo Shing
+// (Kai, Hoi, Fu, Choi, Heng, King, Nam, Yat and Kwun Tien Mansions, roofs 84.1-85.0 mPD, about 79 m); they rise through the podium and are
+// modelled with it so that no hull hides them. South across the road, the Cityplaza I podium (base 5.5 top 28.9 mPD) with three higher roof
+// volumes (to 43.4, 32.6 and 34.0 mPD) is the unlabelled key hkcityplaza_b; the office tower above it is hkcityplaza1.
+// Wikipedia ("Cityplaza"): Phase 1 (1982, a six-storey mall; east wing rebuilt 1994-97) and Phase 2 (1987, with the Ice Palace rink on its first
+// floor); the 1987 renovation gave the mall a white stainless-steel facade; seven footbridges link Phase 2 with Phases 1, 3 and 4 and the
+// neighbouring estates (the three to Phase 1 stay as the page draws them, abutting both podiums). Mall facades (shopfront glazing, steel-white
+// cladding bands, glazed upper storeys, entrance canopies), the podium roof gardens and the tower facades (window bands, air-conditioner relief,
+// light tiles) are approximations: no survey of them was checked. No signs or logos.
+// =====================================================================================================================
+const CPZ = {W:'#e2e2de', W2:'#c4c6c4', G:{c:'#465560', m:1, fh:4.2, lc:'#ffe6c0'}, SHOP:{c:'#3e4448', glow:'#ffe4b4', gk:0.6}, CAN:'#e6e3dc',
+  TW:'#e2ddd0', TG:{c:'#4a545a', m:1}, TST:'#cfc8b8', AC:'#d6d8d4', GR:'#6f8f5a', TR:'#4f7a3e', TK:'#5d4a3a'};
+function cpzPod(B, P, y0, y1, rng, roofGreen){
+  prismP(B.p(CPZ.W), P, y0, y1);
+  // street storey: lit shop glazing, a canopy all round
+  floorsP(B.p(CPZ.SHOP), P, y0 + 0.3, y0 + 4.8, 6, 4.2, 0.08);
+  for (let i = 0; i < P.length; i++){ const [a, b] = E(P, i), L = Math.hypot(b[0]-a[0], b[1]-a[1]); if (L < 8) continue; const [nx, nz] = outN(P, i);
+    boxP(B.p(CPZ.CAN), L*0.96, 0.4, 2.6, (a[0]+b[0])/2 + nx*1.3, y0 + 5.0, (a[1]+b[1])/2 + nz*1.3, -Math.atan2(b[1]-a[1], b[0]-a[0])); }
+  // upper mall storeys: horizontal glazing bands between light cladding bands, pilasters every 9 m
+  floorsP(B.p(CPZ.G), P, y0 + 6.2, y1 - 1.2, 4.6, 2.0, 0.08);
+  bandsP(B.p(CPZ.W2), P, y0 + 5.6, y1 - 0.6, 4.6, 0.5, 0.12);
+  mullP(B.p(CPZ.W2), P, y0 + 5.4, y1, 9, 0.9, 0.05, null, 0.5);
+  parP(B.p(CPZ.W2), P, y1, 1.2, 0.3);
+  if (roofGreen){ flatP(B.p(CPZ.GR), offO(P, -1.5), y1 + 0.1); }
+}
+LANDMARKS.hkcityplaza = {zh:'太古城中心', en:'Cityplaza', cat:'new', r:95, h:80, lt:{m:1, c:'#ffe6c4', k:0.65},
+  build(){
+    const g = new THREE.Group(), B = mkB(), Z = mkZ('hkcityplaza', 'pod'), R = D.hkcityplaza, rng = LMCTX.rng;
+    const P = R.pod, y0 = Z.base('pod'), y1 = Z.top('pod');
+    found(B, '#8e8a84', P, Z, y0);
+    cpzPod(B, P, y0, y1, rng, true);
+    // podium-roof garden: trees, paths and low pavilions between the towers
+    const T = ['t1', 't2', 't3', 't4', 't5', 't6', 't7', 't8', 't9'], ob = obE(P);
+    for (let k = 0; k < 46; k++){ const q = ob.p((rng() - 0.5)*(ob.L - 8), (rng() - 0.5)*(ob.W - 8)); let ok = inPoly(P, q[0], q[1]);
+      for (const t of T) if (ok && (inPoly(R[t], q[0], q[1]) || dPoly(R[t], q[0], q[1]) < 3.5)) ok = false; if (!ok) continue;
+      treeP(B, q[0], y1 + 0.1, q[1], 0.8 + rng()*0.5, CPZ.TR, CPZ.TK); }
+    // the nine towers (LandsD rings; each from the podium roof to its own LandsD roof level)
+    for (const t of T){ const Q = R[t], yT = Z.top(t);
+      resiT(B, Q, y1, yT, {w:CPZ.TW, g:CPZ.TG, fh:2.85, gh:1.45, ac:CPZ.AC, st:CPZ.TST, sp:4.5}, rng);
+      parP(B.p(CPZ.TST), Q, yT, 1.3, 0.3); const Qi = offO(Q, -3.5); if (Math.abs(area2(Qi)) > 25) prismP(B.p('#b9b4aa'), Qi, yT, yT + 4.5); }
+    B.flush(g); return g; }};
+place('hkcityplaza', ...TGT.hkcityplaza);
+// Cityplaza I podium (south of the road, under Cityplaza One)
+const CPZ_B = cenA(D.hkcityplaza.sp);
+LANDMARKS.hkcityplaza_b = {zh:'太古城中心（一期）', en:'Cityplaza I', cat:'new', r:97, h:40, label:false, lt:{m:1, c:'#ffe6c4', k:0.6},
+  build(){
+    const g = new THREE.Group(), B = mkB(), c = CPZ_B, Z = mkZ('hkcityplaza', 'sp', c), rng = LMCTX.rng, S = n => shiftP(D.hkcityplaza[n], -c[0], -c[1]);
+    const P = S('sp'), y0 = Z.base('sp'), y1 = Z.top('sp');
+    found(B, '#8e8a84', P, Z, y0);
+    cpzPod(B, P, y0, y1, rng, false);
+    flatP(B.p('#8f8e8a'), P, y1 + 0.05);
+    // the upper roof volumes, glazed bands and a light roof; roof plant
+    for (const n of ['su1', 'su2', 'su3']){ const Q = S(n), yT = Z.top(n); prismP(B.p(CPZ.W), Q, y1, yT); if (yT - y1 > 6) floorsP(B.p(CPZ.G), Q, y1 + 1.2, yT - 1.2, 4.6, 2.2, 0.08); parP(B.p(CPZ.W2), Q, yT, 1.0, 0.3);
+      const Qi = offO(Q, -4); if (Math.abs(area2(Qi)) > 60) prismP(B.p('#a3a6a6'), Qi, yT, yT + 3.2); }
+    B.flush(g); return g; }};
+placeSub('hkcityplaza_b', 'hkcityplaza', CPZ_B);
+
+// =====================================================================================================================
+// ★ Hong Kong Museum of the War of Resistance and Coastal Defence, Lei Yue Mun Redoubt. The redoubt (largely complete by 1887; museum since
+// 25 July 2000) is "the heart of the defence" at the summit of the Lyemun headland: 14 casemates (barrack rooms, stores, cook house) round an
+// open central courtyard, covered with earth, and a ditch round the whole (LCSD museum history page). The museum covered the courtyard with a
+// tensile fabric roof (Rider Levett Bucknall project page; Winkle-Picker; dpa lighting: fabric transmission no more than 10 %).
+// Anchor: the phase-1 point sat on the 6.9 ha museum-grounds area (OSM w97788544) on the slope; the key is placed on the redoubt itself, the
+// 12-sided OSM outline w184277025 (1 390 m2) under the OSM attraction point "Lyemun Redoubt" (n5040215422), 52 m east / 99 m south of it.
+// That outline is taken as the edge of the covered courtyard. Casemate depth (9 m), arch size, the earth cover,
+// the roof's rise and its scalloped edge between masts are estimates from the descriptions: no plan or survey of them was checked.
+// The ditch is described but not drawn (its line and depth are unknown); the earth cover falls to the page ground in a broad embankment.
+// The West, North and South Caponiers, the batteries and the torpedo station on the trail are not modelled.
+// The reception and lecture hall at the entrance (LandsD ring, base 11.2 top 25.6 mPD) is the unlabelled key hkcoastaldef_b.
+// =====================================================================================================================
+const CD = {GRN:'#7f9a5c', GRN2:'#6f8a50', GRAN:'#aaa395', GRAN2:'#948d80', BRK:'#9a6a50', DARK:{c:'#2c2a27', glow:'#ffd9a0', gk:0.5}, PAVE:'#b9b2a4',
+  MEM:{c:'#f2f1ec', glow:'#fff2d8', gk:0.35}, STEEL:'#8d9396', RAIL:'#5a5f62'};
+const CD_C = cenA(D.hkcoastaldef.red);
+LANDMARKS.hkcoastaldef = {zh:'香港抗战及海防博物馆（鲤鱼门炮台）', en:'Hong Kong Museum of the War of Resistance and Coastal Defence (Lei Yue Mun Redoubt)', cat:'old', r:48, h:16,
+  lt:{m:0, c:'#fff0dc', k:0.7, anim:'breathe'},
+  build(){
+    const g = new THREE.Group(), B = mkB(), c = CD_C, G1 = G0('hkcoastaldef'), G = (x, z) => G1(x + c[0], z + c[1]), rng = LMCTX.rng;
+    const Pc = shiftP(D.hkcoastaldef.red, -c[0], -c[1]), n = Pc.length;
+    let rc = 0; for (const p of Pc) rc += Math.hypot(p[0], p[1])/n;          // mean courtyard radius (~21 m)
+    let ys = 0; for (const p of Pc) ys += G(p[0], p[1]); ys = ys/n; const yc = Math.max(ys, G(0, 0)) + 0.2;   // courtyard floor
+    const rCa = rc + 9, yCa = yc + 5.0;   // casemate ring (estimates)
+    const ring = (r, m, ph) => { const R = []; for (let i = 0; i < m; i++){ const a = (i + (ph || 0))/m*TAU; R.push([Math.cos(a)*r, Math.sin(a)*r]); } return R; };
+    // courtyard paving and a base under it
+    prismP(B.p(CD.PAVE), Pc, yc - 5, yc, false);
+    // the 14 casemates: granite arched fronts on the courtyard, brick vault soffits, dark lit doorways and windows
+    const N = 14, Ri = ring(rc + 0.4, N, 0.5), Ro = ring(rCa, N, 0.5);
+    for (let i = 0; i < N; i++){ const a = Ri[(i + 1) % N], b = Ri[i];
+      arcadeP(B.p(CD.GRAN), B.p(CD.DARK), a, b, yc, yCa - 0.6, 1, 3.4, 1.1, 0.7, 'r');
+      // party walls between casemates (radial)
+      wallP(B.p(CD.GRAN2), Ri[i], Ro[i], 0.9, yc - 1, yCa);
+    }
+    // coping on the courtyard front
+    lineRingP(B.p(CD.GRAN2), Ri, yCa - 0.3, 0.35, 4);
+    // earth cover over the casemates, grassed, falling in a broad embankment to the page ground (the ditch is not modelled: no plan of it)
+    const M = 36, A = ring(rc + 0.6, M), Bv = ring(rCa, M), C = ring(rCa + 5, M), Dd = ring(rCa + 15, M);
+    const sec = (P, f) => P.map(p => [p[0], f(p), p[1]]), gg = p => G(p[0], p[1]);
+    loftP(B.p(CD.GRN), [sec(A, () => yCa + 0.4), sec(Bv, () => yCa + 0.8), sec(C, p => Math.max(gg(p) + 0.3, yCa - 0.6)), sec(Dd, p => gg(p) - 0.8)], false);
+    // the outer face of the casemate ring under the embankment, down to the ground (hidden where the earth covers it)
+    loftP(B.p(CD.GRAN2), [sec(Bv, p => Math.min(gg(p), yc) - 3), sec(Bv, () => yCa + 0.4)], false);
+    // a railing along the top of the earth cover
+    railP(B.p(CD.RAIL), Bv, p => yCa + 0.8, 1.05, 3.5, true);
+    // the tensile fabric roof over the courtyard: a mast at each corner of the outline, a scalloped edge between them, rising to a central
+    // ring on a mast (rise and scallop estimated)
+    const yV = yCa + 3.2, yM = yCa + 1.4, yP = yc + 15.5, rP = 2.6, mem = B.p(CD.MEM), st = B.p(CD.STEEL);
+    const Po = Pc.map(p => { const L = Math.hypot(p[0], p[1]) || 1; return [p[0]*(1 + 1.2/L), p[1]*(1 + 1.2/L)]; });
+    const NS = 6, NR = 7;
+    for (let i = 0; i < n; i++){ const a = Po[i], b = Po[(i + 1) % n], aa = Math.atan2(a[1], a[0]); let ab = Math.atan2(b[1], b[0]); if (ab < aa) ab += TAU;
+      const G2 = [];
+      for (let r = 0; r <= NR; r++){ const t = r/NR, row = [];
+        for (let s = 0; s <= NS; s++){ const u = s/NS, pe = [lerp(a[0], b[0], u), lerp(a[1], b[1], u)], ye = yM + (yV - yM)*Math.pow(2*u - 1, 2), an = lerp(aa, ab, u), pc = [Math.cos(an)*rP, Math.sin(an)*rP];
+          const tt = Math.pow(t, 1.0), y = lerp(ye, yP, Math.pow(t, 1.8)) + Math.sin(PI*t)*1.2*(1 - Math.pow(2*u - 1, 2));
+          row.push([lerp(pe[0], pc[0], tt), y, lerp(pe[1], pc[1], tt)]); }
+        G2.push(row); }
+      stripP(mem, G2);
+      // corner mast and its tie-down
+      segP(st, [a[0], yCa - 0.6, a[1]], [a[0], yV + 0.6, a[1]], 0.18, 6);
+      const L = Math.hypot(a[0], a[1]); segP(st, [a[0], yV + 0.4, a[1]], [a[0]*(1 + 4/L), yCa + 1.2, a[1]*(1 + 4/L)], 0.04, 3);
+    }
+    // central ring and mast
+    lineRingP(st, ring(rP, 12), yP, 0.16, 4);
+    segP(st, [0, yc, 0], [0, yP + 2.5, 0], 0.22, 6);
+    for (let k = 0; k < 6; k++){ const a = k/6*TAU; segP(st, [0, yP + 2.4, 0], [Math.cos(a)*rP, yP, Math.sin(a)*rP], 0.05, 3); }
+    // a few lamp posts in the courtyard (lit at night)
+    for (let k = 0; k < 6; k++){ const a = (k + 0.5)/6*TAU, r = rc*0.62; segP(B.p(CD.RAIL), [Math.cos(a)*r, yc, Math.sin(a)*r], [Math.cos(a)*r, yc + 3.4, Math.sin(a)*r], 0.06, 4);
+      boxP(B.p({c:'#fff4dc', glow:'#ffe7b8', gk:0.8}), 0.35, 0.35, 0.35, Math.cos(a)*r, yc + 3.4, Math.sin(a)*r, 0); }
+    B.flush(g); return g; }};
+placeSub('hkcoastaldef', 'hkcoastaldef', CD_C);
+// reception and lecture hall at the entrance (LandsD: base 11.2 top 25.6 mPD). Light cladding with window bands and a flat roof: approximations.
+const CD_R = cenA(D.hkcoastaldef.rec);
+LANDMARKS.hkcoastaldef_b = {zh:'海防博物馆接待及演讲厅', en:'Coastal Defence museum reception hall', cat:'new', r:14, h:15, label:false, lt:{m:1, c:'#ffe6c4', k:0.6},
+  build(){
+    const g = new THREE.Group(), B = mkB(), c = CD_R, Z = mkZ('hkcoastaldef', 'rec', c), P = shiftP(D.hkcoastaldef.rec, -c[0], -c[1]);
+    const y0 = Z.base('rec'), y1 = Z.top('rec');
+    found(B, '#8e8a84', P, Z, y0);
+    prismP(B.p('#d6d1c6'), P, y0, y1);
+    floorsP(B.p({c:'#3f4a50', m:1}), P, y0 + 1.0, y1 - 1.2, 4.6, 2.4, 0.08);
+    bandsP(B.p('#b9b3a6'), P, y0, y1 - 0.4, 4.6, 0.5, 0.12);
+    parP(B.p('#b9b3a6'), P, y1, 1.1, 0.3); flatP(B.p('#8f8e8a'), P, y1 + 0.05);
+    B.flush(g); return g; }};
+placeSub('hkcoastaldef_b', 'hkcoastaldef', CD_R);
+
+// =====================================================================================================================
+// Office and civic towers of Quarry Bay / Tai Koo / Sai Wan Ho on their LandsD rings (Building dataset rev. 2026-10-20: base / top mPD, roof
+// level, no masts). Glass and cladding colours, mullion / pier rhythm and roof plant are approximations: no source for them was checked.
+// =====================================================================================================================
+
+// Cityplaza One, 1111 King's Road (office tower over the Cityplaza I mall). LandsD: tower base 28.9 (the mall roof) top 109.7 mPD (80.8 m over the
+// mall; mall base 5.5). The mall podium under it is part of the hkcityplaza_b key.
+officeKey('hkcityplaza1', {zh:'太古城中心一座', en:'Cityplaza One', r:48, h:105, ref:'pod', lc:'#e2ecff',
+  tws:[{nm:'tw', t:{g:{c:'#566f7c', m:1}, sb:'#9aa9b0', fh:4.0, bh:0.5, mu:'#d7dcde', sp:1.5, mw:0.14, md:0.4, roof:'#8d9092'},
+    crown:(B, g, P, y1) => { parP(B.p('#d7dcde'), P, y1, 3.0, 0.3); const Q = offO(P, -5); prismP(B.p('#a5abae'), Q, y1, y1 + 5); parP(B.p({c:'#e9eef0', glow:'#e8f2ff', gk:0.4}), Q, y1 + 5, 0.6, 0.3); }}]});
+
+// Cityplaza Three and Cityplaza Four, 12 / 14 Taikoo Wan Road. LandsD: base 5.0 top 78.5 / base 4.6 top 78.7 mPD (73.5 / 74.1 m).
+officeKey('hkcityplaza3', {zh:'太古城中心三座', en:'Cityplaza Three', r:34, h:74, ref:'tw', lc:'#e2ecff',
+  tws:[{nm:'tw', t:{g:{c:'#4f6a76', m:1}, sb:'#b9bec0', fh:3.9, bh:0.9, mu:'#c8cdcf', sp:1.6, roof:'#8d9092', plant:'#9ea3a5'}}]});
+officeKey('hkcityplaza4', {zh:'太古城中心四座', en:'Cityplaza Four', r:40, h:75, ref:'tw', lc:'#e2ecff',
+  tws:[{nm:'tw', t:{g:{c:'#4f6a76', m:1}, sb:'#b9bec0', fh:3.9, bh:0.9, mu:'#c8cdcf', sp:1.6, roof:'#8d9092', plant:'#9ea3a5'}}]});
+
+// Cambridge House, Taikoo Place, 979 King's Road. LandsD: podium base 4.6 top 22.0, tower base 6.1 top 160.9 mPD (154.8 m) on a canted
+// octagonal ring.
+// Below 25 m the plan keeps 3.3 m off the buildings south of the podium (OSM w296724877 / w296724942).
+officeKey('hkcambridgehouse', {zh:'康桥大厦', en:'Cambridge House (Taikoo Place)', r:38, h:156, ref:'pod', lc:'#e2ecff', low:[[-0.534, -0.845, 15.97], [-0.549, -0.836, 14.52]],
+  pods:['pod'], pw:'#c3c6c6', pg:{c:'#4d5c64', m:1},
+  tws:[{nm:'tw', t:{g:{c:'#4b6a78', m:1}, sb:'#8ea2ab', fh:4.0, bh:0.45, mu:'#d3d9dc', sp:1.4, mw:0.13, md:0.45, roof:'#8d9092'},
+    crown:(B, g, P, y1) => { parP(B.p('#d3d9dc'), P, y1, 4.0, 0.25); const Q = offO(P, -3); prismP(B.p({c:'#577888', m:1}), Q, y1, y1 + 5.5); parP(B.p({c:'#eef3f5', glow:'#e8f2ff', gk:0.5}), Q, y1 + 5.5, 0.6, 0.25); }}]});
+
+// Westlands Centre, 20 Westlands Road. LandsD: podium base 5.4 top 21.3, tower base 5.1 top 87.8 mPD (82.7 m).
+officeKey('hkwestlands', {zh:'华兰中心', en:'Westlands Centre', r:36, h:84, ref:'tw', lc:'#ffe8c8',
+  pods:['pod'], pw:'#bdb5a8', pg:{c:'#4a5156', m:1},
+  tws:[{nm:'tw', t:{g:{c:'#3f4a50', m:1}, sb:'#c9c1b3', fh:3.7, bh:1.2, pier:'#bfb6a6', psp:3.2, pw:0.55, pd:0.35, roof:'#8f8d88', plant:'#a39d92'}}]});
+
+// Eastern Harbour Centre, 28 Hoi Chak Street. LandsD: podium base 4.4 top 19.7, tower base 19.7 top 96.4 mPD (92.0 m above the street).
+officeKey('hkeastharbour', {zh:'东港中心', en:'Eastern Harbour Centre', r:57, h:93, ref:'pod', lc:'#ffe8c8',
+  pods:['pod'], pw:'#b8ae9f', pg:{c:'#474c50', m:1},
+  tws:[{nm:'tw', t:{g:{c:'#3b3f42', m:1}, sb:'#b9ad9a', fh:3.6, bh:1.1, mu:'#9d927f', sp:1.8, roof:'#8e8b86', plant:'#a09888'}}]});
+
+// Eastern Law Courts Building, 29 Tai Hong Street. LandsD: podium base 3.7 top 18.8, tower base 18.8 top 56.5 mPD (52.8 m above the street).
+// Below 25 m the plan keeps 3.3 m off Sai Wan Ho Health Centre (OSM w100008763) west of it.
+officeKey('hkeastcourts', {zh:'东区法院大楼', en:'Eastern Law Courts Building', r:37, h:54, ref:'pod', lc:'#ffe6c4', low:[[0.710, 0.705, 26.96]],
+  pods:['pod'], pw:'#c9bfae', pg:{c:'#4b4f52', m:1},
+  tws:[{nm:'tw', t:{g:{c:'#41474b', m:1}, sb:'#cfc6b4', fh:3.9, bh:1.6, pier:'#c6bca9', psp:3.6, pw:0.7, pd:0.45, roof:'#8f8d88', plant:'#aaa294'}}]});
+
+// Mount Parker Residences, 1 Sai Wan Terrace. LandsD: base 45.5 top 119.8 mPD (74.3 m) on a curved ring (the hillside above King's Road):
+// a glass residential slab, its curved face to the north.
+officeKey('hkmtparker', {zh:'Mount Parker Residences', en:'Mount Parker Residences', r:34, h:76, ref:'tw', lc:'#ffe6c4',
+  tws:[{nm:'tw', t:{g:{c:'#56707a', m:1}, sb:'#d4d6d4', fh:3.4, bh:0.5, mu:'#e0e2e0', sp:2.2, mw:0.18, md:0.9, roof:'#8f9092'},
+    crown:(B, g, P, y1) => { parP(B.p('#e0e2e0'), P, y1, 2.4, 0.25); }}]});
+
+// =====================================================================================================================
+// Medium-detail keys of Quarry Bay, Sai Wan Ho, Shau Kei Wan, Lei Yue Mun and Chai Wan on their LandsD rings (rev. 2026-10-20) or OSM
+// outlines. Heights are LandsD base / top levels unless stated; colours, window rhythm, roof forms and fittings are approximations unless
+// a source is named.
+// =====================================================================================================================
+const gAvgG = (G, P) => { let s = 0; for (const p of P) s += G(p[0], p[1]); const c = cenA(P); return (s + G(c[0], c[1]))/(P.length + 1); };
+// a sub-key frame: rings of target k shifted to centre c; ground relative to the placed base
+function subF(k, c){ const G1 = G0(k), G = (x, z) => G1(x + c[0], z + c[1]); return {G, S:n => shiftP(D[k][n], -c[0], -c[1])}; }
+
+// Kornhill Plaza, 1 Kornhill Road. LandsD: Kornhill Plaza (South) podium base 17.1 top 60.5 mPD (43.4 m) under the Kornhill Apartments block
+// (top 99.6). North of it across the road, Kornhill Plaza (North) (16.8-38.2) with the Kornhill Plaza Office Tower (18.7-84.5) is the unlabelled
+// key hkkornhillplaza_b.
+officeKey('hkkornhillplaza', {zh:'康怡广场', en:'Kornhill Plaza', r:105, h:83, ref:'ps', lc:'#ffe6c4',
+  pods:['ps'], pw:'#d4cbbb', pg:{c:'#4a5459', m:1},
+  tws:[{nm:'ap', t:{g:{c:'#4b555a', m:1}, sb:'#ddd5c6', fh:3.0, bh:1.2, pier:'#cfc6b6', psp:4.5, pw:0.6, pd:0.4, roof:'#8f8d88', plant:'#b5ad9f'}}]});
+officeKey('hkkornhillplaza_b', {dk:'hkkornhillplaza', nolabel:true, zh:'康怡广场（北）', en:'Kornhill Plaza (North) and office tower', r:73, h:68, ref:'pn', lc:'#e2ecff',
+  c:cenA(D.hkkornhillplaza.pn), pods:['pn'], pw:'#d4cbbb', pg:{c:'#4a5459', m:1},
+  tws:[{nm:'ot', t:{g:{c:'#4d6470', m:1}, sb:'#c4c6c4', fh:3.8, bh:0.8, mu:'#d0d3d2', sp:1.6, roof:'#8d9092', plant:'#a3a7a8'}}]});
+
+// Hong Kong Film Archive, 50 Lei King Road (2001). LandsD: base 4.3 top 37.6 mPD (33.3 m). A mostly closed archive block (vaults) in light
+// cladding with narrow windows, a glazed lower storey; the fenestration is an approximation.
+officeKey('hkfilmarchive', {zh:'香港电影资料馆', en:'Hong Kong Film Archive', r:30, h:34, ref:'tw', lc:'#ffe6c4',
+  tws:[{nm:'tw', t:{g:'#cfc8ba', sb:'#b9b1a2', fh:5.5, bh:0.6, pier:'#bdb5a6', psp:2.4, pw:0.45, pd:0.3, roof:'#8f8d88'},
+    crown:(B, g, P, y1, Z) => { const y0 = Z.base('tw'); floorsP(B.p({c:'#3f4a50', glow:'#ffe2b4', gk:0.5}), P, y0 + 0.4, y0 + 5.2, 6, 4.4, 0.36); parP(B.p('#b9b1a2'), P, y1, 1.2, 0.3); prismP(B.p('#a7a196'), offO(P, -6), y1, y1 + 3.5); }}]});
+
+// Youth Square, 238 Chai Wan Road (2010). LandsD: base 5.8 top 82.7 mPD (76.9 m) on a ring with one rounded end; glass curtain wall with
+// light frame bands.
+officeKey('hkyouthsquare', {zh:'青年广场', en:'Youth Square', r:65, h:78, ref:'tw', lc:'#e2ecff',
+  tws:[{nm:'tw', t:{g:{c:'#4d7487', m:1}, sb:'#dfe3e3', fh:3.9, bh:0.55, mu:'#e6e9e9', sp:1.7, mw:0.14, md:0.5, roof:'#8d9092', plant:'#a9aeb0'}}]});
+
+// Sai Wan Ho Municipal Services Building (civic centre, market, library), 111 Shau Kei Wan Road: LandsD podium base 3.8 top 25.6 mPD carrying
+// the four Felicity Garden blocks (top 84.0 mPD; 80.2 m overall).
+resiKey('hkswhcivic', {zh:'西湾河市政大厦（文娱中心）及欣景花园', en:'Sai Wan Ho Municipal Services Building (Civic Centre) and Felicity Garden', r:56, h:81, ref:'pod',
+  pods:['pod'], pw:'#cfc6b4', podPlain:true, t:{w:'#e3ddcf', g:{c:'#475055', m:1}, fh:2.95, gh:1.45, ac:'#d6d8d4', st:'#cdc4b2', sp:4.2},
+  tws:[{nm:'b1'}, {nm:'b2'}, {nm:'b3'}, {nm:'b4'}]});
+
+// Lei King Wan, Sai Wan Ho: the four Yee blocks (Yee Qun, Yee Cheung, Yee Hoi and Yee Yun Mansions; LandsD base 11.6 top 57.8 mPD) and, as the
+// unlabelled key hkleikingwan_b, the four Yat blocks nearer the sea (Yat Wing, Yat Hong, Yat Wah, Yat Sing Mansions; base 10.3 top 56.2 /
+// 53.4 mPD). The other blocks of the estate and its car-park podium are not modelled.
+const LKW = {t:{w:'#e6e0d2', g:{c:'#475055', m:1}, fh:2.85, gh:1.4, ac:'#d6d8d4', st:'#d0c8b6', sp:4.0}};
+resiKey('hkleikingwan', Object.assign({zh:'鲤景湾', en:'Lei King Wan', r:62, h:47, ref:'y1', c:cenA([].concat(D.hkleikingwan.y1, D.hkleikingwan.y2, D.hkleikingwan.y3, D.hkleikingwan.y4)), tws:[{nm:'y1'}, {nm:'y2'}, {nm:'y3'}, {nm:'y4'}]}, LKW));
+resiKey('hkleikingwan_b', Object.assign({dk:'hkleikingwan', nolabel:true, zh:'鲤景湾（日字座）', en:'Lei King Wan Yat blocks', r:62, h:47, ref:'a1', c:cenA([].concat(D.hkleikingwan.a1, D.hkleikingwan.a2, D.hkleikingwan.a3, D.hkleikingwan.a4)),
+  tws:[{nm:'a1'}, {nm:'a2'}, {nm:'a3'}, {nm:'a4'}]}, LKW));
+
+// ---- Lingnan temples of Shau Kei Wan (places of worship: buildings only, no figures; the ridge ornaments are shown as coloured bands)
+// Front hall, a light well and a main hall under two grey-tiled gable roofs whose ridges run along the facade; granite door frame and base course;
+// grey brick walls. Hall depths, the roof pitch and the facing (towards the typhoon shelter) are approximations.
+function templeKey(k, o){
+  LANDMARKS[k] = {zh:o.zh, en:o.en, cat:'old', r:o.r, h:o.h, lt:{m:0, c:'#ffe2b8', k:0.8, anim:'breathe'},
+    build(){
+      const g = new THREE.Group(), B = mkB(), Z = mkZ(k, 't'), P = o.clip ? clipP(D[k][o.ring || 't'], ...o.clip) : D[k][o.ring || 't'], yS = Z.g0, yT = Z.top('t');
+      const GR = '#b5afa4', BR = '#8f918d', TL = '#5f6a62', TL2 = '#4f5952', ORN = '#3f8a6a', ORN2 = '#c9a23c';
+      const i = edgeTo(P, o.fx, o.fz, 4), [a0, b0] = E(P, i), ob = obE(P, Math.atan2(b0[1] - a0[1], b0[0] - a0[0])), [nx, nz] = outN(P, i);
+      const sv = (ob.p(0, 1)[0] - ob.cx)*nx + (ob.p(0, 1)[1] - ob.cz)*nz > 0 ? 1 : -1, hu = ob.L/2, hv = ob.W/2, V = v => sv*v;
+      found(B, '#8e8a84', P, Z, yS);
+      const yP = yS + 0.5, yE = Math.max(yS + 3.6, yT - 2.6), dF = ob.W*0.38, dW = ob.W*0.14;   // front hall, light well depths
+      prismP(B.p(GR), ob.rect(-hu, hu, -hv, hv), yS, yP);
+      // walls: front hall and main hall, side walls along the light well
+      const rF = [ob.p(-hu, V(hv)), ob.p(hu, V(hv)), ob.p(hu, V(hv - dF)), ob.p(-hu, V(hv - dF))], rM = [ob.p(-hu, V(hv - dF - dW)), ob.p(hu, V(hv - dF - dW)), ob.p(hu, V(-hv)), ob.p(-hu, V(-hv))];
+      prismP(B.p(BR), rF, yP, yE, true); prismP(B.p(BR), rM, yP, yE + 0.6, true);
+      for (const s of [-1, 1]) wallP(B.p(BR), ob.p(s*(hu - 0.2), V(hv - dF)), ob.p(s*(hu - 0.2), V(hv - dF - dW)), 0.4, yP, yE - 0.4);
+      flatP(B.p('#9a958b'), [ob.p(-hu + 0.4, V(hv - dF)), ob.p(hu - 0.4, V(hv - dF)), ob.p(hu - 0.4, V(hv - dF - dW)), ob.p(-hu + 0.4, V(hv - dF - dW))], yP + 0.02);
+      // facade: recessed porch with two granite columns, granite door frame, dark lit doorway, a red-painted beam
+      const pc = 1.4;
+      for (const s of [-1, 1]){ const q = ob.p(s*hu*0.32, V(hv + 0.15)); boxP(B.p(GR), 0.4, yE - yP - 0.4, 0.4, q[0], yP, q[1], ob.ry); }
+      { const q = ob.p(0, V(hv - pc)); boxP(B.p(GR), 2.4, 3.1, 0.3, q[0], yP, q[1], ob.ry); boxP(B.p({c:'#3a2a22', glow:'#ffcf8a', gk:0.6}), 1.7, 2.7, 0.36, q[0], yP, q[1], ob.ry); }
+      { const q = ob.p(0, V(hv + 0.15)); boxP(B.p('#a33a2a'), 2*hu - 0.6, 0.45, 0.35, q[0], yE - 0.9, q[1], ob.ry); boxP(B.p(GR), 2*hu, 0.5, 0.5, q[0], yP - 0.02, q[1], ob.ry); }
+      // gable roofs (ridge along the facade), tile ribs, green ridge with gold ornament band, gable walls
+      const roof = (v0, v1, y, h) => { gableO(B.p(TL), ob, -hu - 0.3, hu + 0.3, V(v0), V(v1), y, h, true, B.p(BR)); ribsO(B.p(TL2), ob, -hu - 0.3, hu + 0.3, Math.min(V(v0), V(v1)), Math.max(V(v0), V(v1)), y, h, true, 0.45);
+        const vc = (V(v0) + V(v1))/2; boxO(B.p(ORN), ob, -hu - 0.2, hu + 0.2, vc - 0.25, vc + 0.25, y + h - 0.05, y + h + 0.45); boxO(B.p(ORN2), ob, -hu*0.6, hu*0.6, vc - 0.18, vc + 0.18, y + h + 0.45, y + h + 0.95);
+        for (const s of [-1, 1]) boxO(B.p(ORN), ob, s*(hu + 0.2) - 0.25, s*(hu + 0.2) + 0.25, vc - 0.3, vc + 0.3, y + h - 0.2, y + h + 0.9); };
+      roof(hv + 0.6, hv - dF - 0.2, yE, Math.max(1.4, yT - yE - 0.8));
+      roof(hv - dF - dW + 0.2, -hv - 0.6, yE + 0.6, Math.max(1.4, yT - yE - 0.6));
+      B.flush(g); return g; }};
+  place(k, ...TGT[k]);
+}
+// Tam Kung Temple, Shau Kei Wan (1905): LandsD base 3.7 top 11.2 mPD (7.5 m).
+templeKey('hktamkung', {zh:'筲箕湾谭公庙', en:'Tam Kung Temple (Shau Kei Wan)', r:14, h:8, fx:0.7, fz:-0.7});
+// Tin Hau Temple, Shau Kei Wan (1873): LandsD base 4.0 top 9.8 mPD (5.8 m).
+// the plan keeps 3.3 m off the shop house that shares its south-west wall (OSM w776900411), so that no hull covers it
+templeKey('hkskwtinhau', {zh:'筲箕湾天后古庙', en:'Tin Hau Temple (Shau Kei Wan)', r:14, h:7, fx:0, fz:-1, clip:[0.589, -0.808, 4.84]});
+
+// ---- Lei Yue Mun Park and Holiday Village (former Lyemun Barracks). Phase-1 anchor: the 19 ha park area (OSM w557930264); its h (79.2 m) was a
+// podium artefact. Modelled instead: the former barrack blocks, each on its LandsD ring and LandsD height (3-15 m), standing on the page ground
+// under it, in four unlabelled groups round the main key (the central group, Blocks 15-23). Cream walls, window rhythm and hipped tiled
+// roofs (ridge at the LandsD roof level) are approximations; verandahs were not modelled (not verified). Two park buildings inside the central
+// group's hull have no LandsD record (OSM w196864625, w1183917585): modelled on their OSM outlines with an estimated height of 7 m.
+function lymKey(key, names, o){
+  const k = 'hklymparkhv', c = cenA([].concat(...names.map(n => D[k][n])));
+  LANDMARKS[key] = Object.assign({zh:o.zh, en:o.en, cat:'old', r:o.r, h:o.h, lt:{m:1, c:'#ffe6c4', k:0.5}}, o.nolabel ? {label:false} : {}, {
+    build(){
+      const g = new THREE.Group(), B = mkB(), F = subF(k, c);
+      for (const n of names){ const P = F.S(n), lv = DI[k][n] || [0, 7], H = lv[1] - lv[0], y0 = gAvgG(F.G, P) + 0.1, yT = y0 + H, ob = obE(P);
+        const rh = Math.min(3.0, Math.max(1.2, ob.W*0.32)), yE = Math.max(y0 + 2.6, yT - rh);
+        prismP(B.p('#8e8a84'), P, Math.min(gMin(F.G, P), y0) - 3, y0 + 0.6, true);
+        prismP(B.p('#e6dcc4'), P, y0 + 0.6, yE, true);
+        const fl = Math.max(1, Math.round((yE - y0 - 0.6)/3.6)), fh = (yE - y0 - 0.6)/fl;
+        winsP(B.p({c:'#3d4448', m:1}), P, y0 + 1.5, yE - 0.5, fh, 3.2, 1.1, 1.7, 0.07);
+        bandsP(B.p('#cfc3a8'), P, y0 + 0.6, yE, fh, 0.3, 0.1);
+        if (P.length <= 6 || ob.W < 5){ hipO(B.p('#9a5a44'), ob, -ob.L/2 - 0.4, ob.L/2 + 0.4, -ob.W/2 - 0.4, ob.W/2 + 0.4, yE, yT - yE); }
+        else { hipAny(B.p('#9a5a44'), offO(P, 0.4), yE, yT - yE, Math.min(ob.W*0.3, 2.6)); }
+      }
+      B.flush(g); return g; }});
+  placeSub(key, k, c);
+}
+lymKey('hklymparkhv', ['b15', 'b16', 'b17', 'b17A', 'b18', 'b20', 'b21', 'b22', 'b23', 'bSubstation', 'o1', 'o2'], {zh:'鲤鱼门公园度假村', en:'Lei Yue Mun Park and Holiday Village', r:147, h:15});
+lymKey('hklymparkhv_b', ['b25', 'b25A', 'b26', 'b28', 'b29', 'b30', 'b31', 'b32', 'b33', 'b48'], {zh:'鲤鱼门公园度假村（北）', en:'Lei Yue Mun Park blocks (north)', r:125, h:11, nolabel:true});
+lymKey('hklymparkhv_c', ['b3', 'b4', 'b4A', 'b4B', 'b4C', 'b4D', 'b5', 'b6', 'b6A'], {zh:'鲤鱼门公园度假村（东）', en:'Lei Yue Mun Park blocks (east)', r:126, h:12, nolabel:true});
+lymKey('hklymparkhv_d', ['b9', 'b10', 'b12', 'b13'], {zh:'鲤鱼门公园度假村（南）', en:'Lei Yue Mun Park blocks (south)', r:57, h:15, nolabel:true});
+
+// ---- Pamela Youde Nethersole Eastern Hospital, 3 Lok Man Road (1993). Phase-1 footprint w693575508 (unnamed) coincides with OSM w28808401
+// "Main Block" inside the hospital area (w101227825) and with the LandsD ring "Pamela Youde Nethersole Eastern Hospital" (7 225 m2, base 74.7
+// top 118.9 mPD: the ward slab, 44.2 m above its platform). The slab is modelled on that ring, rising 44.2 m from the highest page ground under
+// it, over a base that steps down the slope to the page ground (LandsD records the podium under it from 34.7 mPD). The phase-1 outline
+// w693575508 is in fact an unnamed outline north of the Main Block: the key is placed on the Main Block ring instead. Light tiles with ribbon
+// windows and a roof plant room are approximations. The other hospital blocks are not modelled.
+const PYN_C = cenA(D.hkeasternhosp.mb), PYN_L = [0.436, 0.900, -9.28 + 0.436*PYN_C[0] + 0.900*PYN_C[1]];
+LANDMARKS.hkeasternhosp = {zh:'东区尤德夫人那打素医院', en:'Pamela Youde Nethersole Eastern Hospital', cat:'new', r:80, h:46, lt:{m:1, c:'#f2f6ff', k:0.6},
+  build(){
+    const g = new THREE.Group(), B = mkB(), F = subF('hkeasternhosp', PYN_C), G = F.G, P = F.S('mb'), PL = clipP(P, ...PYN_L), yPl = gMax(G, P) + 0.2, yT = yPl + 44.2, yc = Math.max(yPl + 1, 25.6), g0 = gMin(G, P);
+    // below 25.6 m (the app's hull is taken from the lower 25 m) the plan keeps 4.3 m off the unnamed hospital outline w693575508 north of it
+    prismP(B.p('#8e8a84'), PL, g0 - 4, g0 + 0.1, true);
+    prismP(B.p('#cfcac0'), PL, g0, yPl, true);
+    if (yPl - g0 > 4) floorsP(B.p({c:'#465258', m:1}), PL, g0 + 1.2, yPl - 0.8, 4.2, 1.6, 0.08);
+    for (const [Q, ya, yb] of [[PL, yPl, Math.min(yc, yT)], [P, Math.min(yc, yT), yT]]){ if (yb - ya < 0.2) continue;
+      prismP(B.p('#e4e1d8'), Q, ya, yb, true);
+      floorsP(B.p({c:'#3f4c55', m:1, lc:'#eef4ff'}), Q, ya + 1.0, yb - (yb === yT ? 1.2 : 0), 3.9, 1.7, 0.08);
+      bandsP(B.p('#d0ccc2'), Q, ya, yb - 0.5, 3.9, 0.35, 0.12);
+      mullP(B.p('#d6d2c8'), Q, ya, yb, 7.8, 0.8, 0.05, null, 0.5); }
+    flatP(B.p('#cfcac0'), PL, yPl);
+    parP(B.p('#d0ccc2'), P, yT, 1.4, 0.3); flatP(B.p('#8f8e8a'), P, yT + 0.02);
+    const Q = offO(P, -9); if (Math.abs(area2(Q)) > 200) { prismP(B.p('#c6c2b8'), Q, yT, yT + 5); parP(B.p('#b0aca2'), Q, yT + 5, 0.8, 0.25); }
+    B.flush(g); return g; }};
+placeSub('hkeasternhosp', 'hkeasternhosp', PYN_C);
+
+// ---- Sai Wan Ho Ferry Pier. LandsD: pier building base 3.8 top 7.6 mPD (3.8 m) on part of the OSM outline w492839530; the rest of the outline
+// is the covered boarding deck. Canopy form and colours are approximations.
+LANDMARKS.hkswhpier = {zh:'西湾河码头', en:'Sai Wan Ho Ferry Pier', cat:'new', r:17, h:6, lt:{m:0, c:'#fff0dc', k:0.6},
+  build(){
+    const g = new THREE.Group(), B = mkB(), Z = mkZ('hkswhpier', 'p'), P = D.hkswhpier.p, O = D.hkswhpier.o, y0 = Z.g0, y1 = Z.top('p'), ob = obE(O);
+    prismP(B.p('#8e8a84'), O, y0 - 4, y0, false);
+    prismP(B.p('#dcd8cc'), P, y0, y1);
+    floorsP(B.p({c:'#3f4a50', glow:'#ffe2b4', gk:0.55}), P, y0 + 0.3, y1 - 0.5, 4, 2.6, 0.08);
+    // covered deck: columns along the outline, a shallow pitched canopy over the whole outline
+    for (let i = 0; i < O.length; i++){ const [a, b] = E(O, i), L = Math.hypot(b[0]-a[0], b[1]-a[1]), nn = Math.max(1, Math.round(L/5));
+      for (let s = 0; s < nn; s++){ const t = s/nn, x = lerp(a[0], b[0], t), z = lerp(a[1], b[1], t); segP(B.p('#7d8487'), [x, y0, z], [x, y1 + 0.4, z], 0.14, 6); } }
+    gableO(B.p('#4f7f8f'), ob, -ob.L/2 - 0.5, ob.L/2 + 0.5, -ob.W/2 - 0.6, ob.W/2 + 0.6, y1 + 0.4, 1.4, true, B.p('#dcd8cc'));
+    railP(B.p('#6c7275'), O, () => y0, 1.0, 2.5, true);
+    B.flush(g); return g; }};
+place('hkswhpier', ...TGT.hkswhpier);
+
+// ---- IVE (Chai Wan), 30 Shing Tai Road. Phase-1 anchor: the OSM college area w323745049 (confirmed by its name). Modelled on the LandsD rings:
+// the academic block (10 210 m2) and Lee Wai Lee Building, both base 6.0 top 13.8 mPD (7.8 m), and, as the unlabelled key hkivechaiwan_b, the
+// Administration Block (base 6.0 top 26.0 mPD, 20 m). LandsD records only these roof levels; facade treatment is an approximation.
+function iveBlock(B, P, y0, y1, Z){ found(B, '#8e8a84', P, Z, y0); prismP(B.p('#d9d6cf'), P, y0, y1);
+  const nf = Math.max(1, Math.round((y1 - y0)/4)), fh = (y1 - y0)/nf; floorsP(B.p({c:'#40505a', m:1}), P, y0 + 0.9, y1 - 0.8, fh, 1.9, 0.08); bandsP(B.p('#b8b7b2'), P, y0, y1, fh, 0.4, 0.12);
+  parP(B.p('#b8b7b2'), P, y1, 1.1, 0.3); flatP(B.p('#8f8f8c'), P, y1 + 0.03); }
+LANDMARKS.hkivechaiwan = {zh:'香港专业教育学院（柴湾）', en:'IVE (Chai Wan)', cat:'new', r:98, h:9, lt:{m:1, c:'#eef4ff', k:0.55},
+  build(){ const g = new THREE.Group(), B = mkB(), Z = mkZ('hkivechaiwan', 'ac');
+    for (const n of ['ac', 'lw']) iveBlock(B, D.hkivechaiwan[n], Z.base(n), Z.top(n), Z);
+    B.flush(g); return g; }};
+place('hkivechaiwan', ...TGT.hkivechaiwan);
+const IVE_B = cenA(D.hkivechaiwan.ad);
+LANDMARKS.hkivechaiwan_b = {zh:'香港专业教育学院（柴湾）行政楼', en:'IVE (Chai Wan) Administration Block', cat:'new', r:28, h:21, label:false, lt:{m:1, c:'#eef4ff', k:0.55},
+  build(){ const g = new THREE.Group(), B = mkB(), c = IVE_B, Z = mkZ('hkivechaiwan', 'ad', c);
+    iveBlock(B, shiftP(D.hkivechaiwan.ad, -c[0], -c[1]), Z.base('ad'), Z.top('ad'), Z);
+    B.flush(g); return g; }};
+placeSub('hkivechaiwan_b', 'hkivechaiwan', IVE_B);
+
+// ---- Heng Fa Chuen (1986-89): 48 cruciform residential blocks, each on its LandsD ring (Blocks 1-21 stand on the depot podium, base 14.4 / 17.6
+// mPD; Blocks 22-50 on the ground, base 4.8-4.9 mPD; roofs 59.1-64.7 mPD). One key per block so that no hull covers the estate's malls, schools
+// and the station between them: the labelled key is Block 39 near the middle, the others are unlabelled. Each block rises from the page ground
+// to its LandsD roof level (the depot podium itself is not modelled). Block 39's key keeps 3.3 m off the Central Commercial Block below 25 m and
+// carries the small SAGE Fong Shu Chuen Centre beside it (LandsD ring, base 5.5 top 8.2 mPD), which its hull covers. Tiles, window bands and roof huts are approximations.
+const HFC = {w:'#ece6d8', g:{c:'#475055', m:1}, fh:2.85, gh:1.4, ac:'#d6d8d4', st:'#d6cdb8', sp:3.8};
+function hfcKey(key, n, lab){
+  const k = 'hkhengfachuen', c = cenA(D[k][n]);
+  LANDMARKS[key] = Object.assign({zh:lab ? '杏花邨' : '杏花邨' + n.slice(1) + '座', en:lab ? 'Heng Fa Chuen' : 'Heng Fa Chuen Block ' + n.slice(1), cat:'new', r:21, h:60, lt:{m:1, c:'#ffe6c4', k:0.6}}, lab ? {} : {label:false}, {
+    build(){
+      const g = new THREE.Group(), B = mkB(), F = subF(k, c), P0 = F.S(n), lv = DI[k][n], P = lab ? clipP(P0, -0.213, -0.977, -63.10 - 0.213*c[0] - 0.977*c[1]) : P0, y0 = gMin(F.G, P) + 0.15, yT = y0 + (lv[1] - lv[0]) + (lv[0] > 10 ? lv[0] - 4.9 : 0), rng = LMCTX.rng;
+      prismP(B.p('#8e8a84'), P, y0 - 4, y0, true);
+      prismP(B.p('#cfc6b4'), P, y0, y0 + 4.5, true); floorsP(B.p({c:'#3f474b', glow:'#ffe2b4', gk:0.45}), P, y0 + 0.4, y0 + 3.6, 5, 3.0, 0.07);
+      resiT(B, P, y0 + 4.5, Math.min(yT, 25.6), HFC, rng); resiT(B, P0, Math.min(yT, 25.6), yT, HFC, rng);
+      if (lab){ const S = F.S('sage'), ys = gMin(F.G, S) + 0.15, yt = ys + DI[k].sage[1] - DI[k].sage[0]; prismP(B.p('#8e8a84'), S, ys - 3, ys, true); prismP(B.p('#d8d2c4'), S, ys, yt); floorsP(B.p({c:'#3f474b', glow:'#ffe2b4', gk:0.45}), S, ys + 0.3, yt - 0.3, 4, 2.0, 0.07); parP(B.p('#c4bca8'), S, yt, 0.8, 0.2); }
+      parP(B.p(HFC.st), P0, yT, 1.3, 0.3); const Q = offO(P0, -3); if (Math.abs(area2(Q)) > 30) prismP(B.p('#b9b4aa'), Q, yT, yT + 4.2);
+      B.flush(g); return g; }});
+  placeSub(key, k, c);
+}
+for (const n of Object.keys(D.hkhengfachuen).filter(n => /^b\d+$/.test(n)).sort((a, b) => a.slice(1) - b.slice(1))) hfcKey(n === 'b39' ? 'hkhengfachuen' : 'hkhengfachuen_' + n.slice(1), n, n === 'b39');
+
+// ---- Fireboat Alexander Grantham Exhibition Gallery, Quarry Bay Park (the retired 1953 fireboat in a glazed gallery). LandsD: gallery base 3.8
+// top 10.6 mPD (6.8 m) on a long rounded ring. The boat is shown inside the glass: a hull filling about 85 % of the gallery length, a deckhouse,
+// a mast and monitors; its colours (red hull, white superstructure), the gallery's steel frame and its curved roof are approximations.
+LANDMARKS.hkfireboat = {zh:'葛量洪号灭火轮展览馆', en:'Fireboat Alexander Grantham Exhibition Gallery', cat:'old', r:26, h:9, lt:{m:0, c:'#eef4ff', k:0.7, anim:'breathe'},
+  build(){
+    const g = new THREE.Group(), B = mkB(), Z = mkZ('hkfireboat', 'g'), P = D.hkfireboat.g, y0 = Z.g0, yT = Z.top('g'), ob = obE(P), hu = ob.L/2, hv = ob.W/2;
+    found(B, '#8e8a84', P, Z, y0);
+    prismP(B.p('#b9b4a8'), P, y0, y0 + 0.6);
+    // glass walls (see-through: a light tinted, half-lit spec) and a steel frame
+    prismP(B.p({c:'#a9c2cc', glow:'#e6f2ff', gk:0.22, op:0.35}), P, y0 + 0.6, yT - 1.0, true);
+    mullP(B.p('#6f777b'), P, y0 + 0.6, yT - 1.0, 3.0, 0.16, 0.05, null, 0.18);
+    // curved roof: a barrel over the oriented frame, clipped to the plan's half-width
+    const NS = 10, secs = [];
+    for (let s = 0; s <= NS; s++){ const v = -hv + 2*hv*s/NS, y = yT - 1.0 + 1.0*Math.sqrt(Math.max(0, 1 - Math.pow(v/hv, 2))); secs.push([o3(ob, -hu, y, v), o3(ob, hu, y, v)]); }
+    for (let s = 0; s < NS; s++) quadP(B.p('#c9ccc8'), secs[s][0], secs[s][1], secs[s + 1][1], secs[s + 1][0]);
+    // the boat: hull (tapered), deck, deckhouse, wheelhouse, mast, two water monitors
+    const L = ob.L*0.82, W = Math.min(ob.W*0.62, 6.5), yk = y0 + 0.9, yd = yk + 3.0, H = [];
+    for (const [u, w] of [[-L/2, 0.75], [-L*0.3, 1], [L*0.2, 1], [L*0.42, 0.55], [L/2, 0.05]]) H.push([u, w]);
+    const sect = (y, sc) => H.map(([u, w]) => o3(ob, u, y, w*W/2*sc)).concat(H.slice().reverse().map(([u, w]) => o3(ob, u, y, -w*W/2*sc)));
+    loftP(B.p('#9a2c26'), [sect(yk, 0.7), sect(yk + 1.6, 0.95), sect(yd, 1.0)], false);
+    flatP(B.p('#b59a72'), sect(yd, 1.0).map(p => [p[0], p[2]]), yd);
+    boxO(B.p('#eeeeea'), ob, -L*0.25, L*0.15, -W*0.32, W*0.32, yd, yd + 2.1);
+    boxO(B.p('#eeeeea'), ob, -L*0.05, L*0.12, -W*0.26, W*0.26, yd + 2.1, yd + 3.6);
+    boxO(B.p({c:'#2f3a40', glow:'#ffe7c0', gk:0.4}), ob, -L*0.05 - 0.05, L*0.12 + 0.05, -W*0.27, W*0.27, yd + 2.7, yd + 3.3);
+    { const q = ob.p(-L*0.08, 0); segP(B.p('#d8d8d4'), [q[0], yd + 3.6, q[1]], [q[0], yd + 6.0, q[1]], 0.1, 4); }
+    for (const u of [L*0.28, -L*0.36]){ const q = ob.p(u, 0); segP(B.p('#c8a040'), [q[0], yd, q[1]], [q[0], yd + 1.2, q[1]], 0.18, 6); const r = ob.p(u + 1.0, 0); segP(B.p('#c8a040'), [q[0], yd + 1.2, q[1]], [r[0], yd + 1.5, r[1]], 0.1, 5); }
+    B.flush(g); return g; }};
+place('hkfireboat', ...TGT.hkfireboat);
+
+// ---- Salesian Mission House, 16 Chai Wan Road (pre-war hillside mission house). Main building: LandsD "Salesian Missionary House" ring, base
+// 36.3 top 51.5 mPD (15.2 m), on the House of Studies podium (base 35.1 top 39.1); the villa east of it: OSM w558168421 with the LandsD level
+// 41.3-50.7 mPD. Arched window bays, cream walls and hipped tiled roofs are approximations (no elevation drawing was checked).
+LANDMARKS.hksalesian = {zh:'慈幼会修院', en:'Salesian Mission House', cat:'old', r:36, h:16, lt:{m:0, c:'#fff0dc', k:0.7, anim:'breathe'},
+  build(){
+    const g = new THREE.Group(), B = mkB(), Z = mkZ('hksalesian', 'pod'), R = D.hksalesian, CR = '#e8dcc0', CR2 = '#d3c5a5', RF = '#9a5a44';
+    { const P = R.pod; found(B, '#8e8a84', P, Z, Z.base('pod')); prismP(B.p('#c9bfa8'), P, Z.base('pod'), Z.top('pod')); parP(B.p(CR2), P, Z.top('pod'), 1.0, 0.25); flatP(B.p('#9a958b'), P, Z.top('pod') + 0.02); }
+    const main = (P, y0, yT) => { const ob = obE(P), rh = Math.min(3.2, ob.W*0.22), yE = yT - rh, nf = Math.max(1, Math.round((yE - y0)/4.2)), fh = (yE - y0)/nf;
+      found(B, '#8e8a84', P, Z, y0); prismP(B.p(CR), P, y0, yE, true);
+      for (let f = 0; f < nf; f++){ const yf = y0 + f*fh; lancetsP(B.p({c:'#3d4448', m:1}), P, yf + 0.9, yf + fh - 1.4, 3.0, 1.2, 4); }
+      bandsP(B.p(CR2), P, y0, yE, fh, 0.35, 0.12); bandsP(B.p(CR2), P, yE - 0.6, yE + 0.1, 1, 0.6, 0.18);
+      if (P.length <= 6) hipO(B.p(RF), ob, -ob.L/2 - 0.5, ob.L/2 + 0.5, -ob.W/2 - 0.5, ob.W/2 + 0.5, yE, rh);
+      else hipAny(B.p(RF), offO(P, 0.5), yE, rh, Math.min(ob.W*0.3, 3.0)); };
+    main(R.m, Z.base('m'), Z.top('m'));
+    main(R.v, Z.base('vt'), Z.top('vt'));
+    B.flush(g); return g; }};
+place('hksalesian', ...TGT.hksalesian);
+
+// ---- Holy Cross Church, Sai Wan Ho (Catholic). LandsD: church hall base 20.1 top 27.7 mPD (7.6 m) on a rectangle; Holy Cross Centre beside it,
+// base 20.1 top 54.7 mPD (34.6 m). Gable roof along the hall, a plain cross on the street gable, light walls with tall windows, the centre as a
+// banded block: approximations (no elevation was checked).
+LANDMARKS.hkholycross = {zh:'天主教圣十字架堂', en:'Holy Cross Church (Sai Wan Ho)', cat:'old', r:30, h:35, lt:{m:0, c:'#fff0dc', k:0.7, anim:'breathe'},
+  build(){
+    const g = new THREE.Group(), B = mkB(), Z = mkZ('hkholycross', 'ch'), R = D.hkholycross, P = R.ch, ob = obE(P), y0 = Z.base('ch'), yT = Z.top('ch'), yE = yT - Math.min(3.2, ob.W*0.2);
+    found(B, '#8e8a84', P, Z, y0);
+    prismP(B.p('#ece6d8'), P, y0, yE, true);
+    lancetsP(B.p({c:'#3e4c5a', glow:'#ffe7c0', gk:0.45}), P, y0 + 1.2, yE - 1.5, 3.6, 1.1, 6);
+    gableO(B.p('#8a6a58'), ob, -ob.L/2 - 0.4, ob.L/2 + 0.4, -ob.W/2 - 0.4, ob.W/2 + 0.4, yE, yT - yE, true, B.p('#ece6d8'));
+    // cross on the gable end nearest the street (south-west, Shau Kei Wan Road)
+    { const sgn = (ob.p(1, 0)[0] - ob.cx)*(-0.7) + (ob.p(1, 0)[1] - ob.cz)*0.7 > 0 ? 1 : -1, q = ob.p(sgn*(ob.L/2 + 0.3), 0);
+      boxP(B.p('#f4f1e8'), 0.25, 2.6, 0.25, q[0], yT, q[1], ob.ry); const q2 = ob.p(sgn*(ob.L/2 + 0.3), 0); boxP(B.p('#f4f1e8'), 0.25, 0.25, 1.4, q2[0], yT + 1.7, q2[1], ob.ry); }
+    // Holy Cross Centre
+    const Q = R.tw, yQ = Z.top('tw'); found(B, '#8e8a84', Q, Z, Z.base('tw'));
+    prismP(B.p('#e2dccd'), Q, Z.base('tw'), yQ); floorsP(B.p({c:'#434c52', m:1}), Q, Z.base('tw') + 1.0, yQ - 1.0, 3.3, 1.5, 0.08);
+    parP(B.p('#cfc7b5'), Q, yQ, 1.2, 0.3); flatP(B.p('#8f8e8a'), Q, yQ + 0.02);
+    B.flush(g); return g; }};
+place('hkholycross', ...TGT.hkholycross);
+
+// ---- Chai Wan Station (MTR Island Line terminus, elevated). The platforms on the long OSM outline w247200862; LandsD gives the station's top
+// at 23.1 mPD over a base of 5.1 mPD (18 m). Deck level (about half that height), the column grid and the barrel-vaulted roof over the
+// platforms are approximations. The LandsD station ring that runs under New Jade Garden is not modelled; the outline is trimmed 1.3 m on its
+// east side and 3.3 m at its south end so that no hull covers New Jade Garden Blocks 1 and 4.
+LANDMARKS.hkchaiwanstn = {zh:'柴湾站', en:'Chai Wan Station', cat:'new', r:105, h:18, lt:{m:0, c:'#eef4ff', k:0.65},
+  build(){
+    const g = new THREE.Group(), B = mkB(), Z = mkZ('hkchaiwanstn', 'st'), P = clipP(clipP(D.hkchaiwanstn.o, -0.905, -0.425, 9.08), -0.555, -0.832, 64.93), ob = obE(P), hu = ob.L/2, hv = ob.W/2;
+    const y0 = Z.g0, yD = y0 + 9.0, yR = Z.top('st'), yE = yR - Math.min(4.5, hv*0.6);
+    // columns every ~10 m in two rows, deck slab, platform edge strips
+    for (let u = -hu + 3; u <= hu - 3; u += 10) for (const s of [-1, 1]){ const q = ob.p(u, s*hv*0.55), gy = Z.G(q[0], q[1]); boxP(B.p('#b9b6ae'), 1.2, yD - gy + 2, 1.2, q[0], Math.min(gy, y0) - 2, q[1], ob.ry); }
+    boxO(B.p('#cdcac2'), ob, -hu, hu, -hv, hv, yD - 1.4, yD);
+    boxO(B.p('#d9d4c8'), ob, -hu + 1, hu - 1, -hv*0.25, hv*0.25, yD, yD + 1.1);
+    boxO(B.p('#e0c040'), ob, -hu + 1, hu - 1, -hv*0.25 - 0.1, -hv*0.25 + 0.15, yD + 1.1, yD + 1.12); boxO(B.p('#e0c040'), ob, -hu + 1, hu - 1, hv*0.25 - 0.15, hv*0.25 + 0.1, yD + 1.1, yD + 1.12);
+    // rails
+    for (const s of [-1, 1]) for (const r of [-0.7, 0.7]){ const a = o3(ob, -hu + 1, yD + 0.2, s*hv*0.6 + r), b = o3(ob, hu - 1, yD + 0.2, s*hv*0.6 + r); segP(B.p('#6d6f70'), a, b, 0.08, 3); }
+    // side screens up to the eaves (glazed band), roof columns, the barrel roof
+    for (const s of [-1, 1]){ boxO(B.p('#c9c6be'), ob, -hu, hu, s*hv - 0.15, s*hv + 0.15, yD, yD + 1.3); boxO(B.p({c:'#5f7a86', glow:'#e6f2ff', gk:0.3}), ob, -hu, hu, s*hv - 0.12, s*hv + 0.12, yE - 2.2, yE - 0.4);
+      for (let u = -hu + 3; u <= hu - 3; u += 10){ const q = ob.p(u, s*(hv - 0.4)); boxP(B.p('#8d9396'), 0.4, yE - yD, 0.4, q[0], yD, q[1], ob.ry); } }
+    const NS = 12, sec = [];
+    for (let s = 0; s <= NS; s++){ const v = -hv - 0.6 + (2*hv + 1.2)*s/NS, y = yE + (yR - yE)*Math.sqrt(Math.max(0, 1 - Math.pow(v/(hv + 0.6), 2))); sec.push([o3(ob, -hu - 0.5, y, v), o3(ob, hu + 0.5, y, v)]); }
+    for (let s = 0; s < NS; s++) quadP(B.p('#d8dcdc'), sec[s][0], sec[s][1], sec[s + 1][1], sec[s + 1][0]);
+    for (let u = -hu; u <= hu + 0.01; u += 10){ const pts = []; for (let s = 0; s <= NS; s++){ const v = -hv - 0.6 + (2*hv + 1.2)*s/NS, y = yE + (yR - yE)*Math.sqrt(Math.max(0, 1 - Math.pow(v/(hv + 0.6), 2))) + 0.08; pts.push(o3(ob, u, y, v)); } for (let s = 0; s < NS; s++) segP(B.p('#9aa0a2'), pts[s], pts[s + 1], 0.12, 3); }
+    // platform lamps (night)
+    for (let u = -hu + 5; u < hu - 4; u += 10){ const q = ob.p(u, 0); boxP(B.p({c:'#fff6e4', glow:'#fff0d0', gk:0.9}), 0.5, 0.15, 3.0, q[0], yE - 0.6, q[1], ob.ry); }
+    B.flush(g); return g; }};
+place('hkchaiwanstn', ...TGT.hkchaiwanstn);
+// The depot podium under Blocks 1-21 (LandsD "RESERVED CARPARK" podiums: base 5.2 top 15.5 and base 4.9 top 17.7 mPD) with the buildings on its
+// deck (St Dominic and Creative kindergartens, the Salvation Army Ann Wyllie Memorial school and hall, an unnamed deck building, LandsD levels): the unlabelled
+// keys hkhengfachuen_p and hkhengfachuen_q (two keys so that no hull covers the station and Paradise Mall between them). The page draws the podium outline (OSM w28808201 / w28808223) as a 63 m block; this key replaces it. Wall openings,
+// the deck garden and the colours are approximations.
+function hfcPod(key, pods, bl, r){
+  const c = cenA([].concat(...pods.map(n => D.hkhengfachuen[n])));
+  LANDMARKS[key] = {zh:'杏花邨平台', en:'Heng Fa Chuen podium', cat:'new', r, h:31, label:false, lt:{m:1, c:'#ffe6c4', k:0.55},
+    build(){
+      const g = new THREE.Group(), B = mkB(), Z = mkZ('hkhengfachuen', pods[0], c), S = n => shiftP(D.hkhengfachuen[n], -c[0], -c[1]);
+      for (const pn of pods){ const P = S(pn), y0 = Z.base(pn), y1 = Z.top(pn);
+        found(B, '#8e8a84', P, Z, y0); prismP(B.p('#bdb8ac'), P, y0, y1);
+        floorsP(B.p('#3c4144'), P, y0 + 1.5, y1 - 1.2, 4.5, 1.4, 0.08); bandsP(B.p('#a9a498'), P, y0, y1, 4.5, 0.5, 0.12);
+        parP(B.p('#a9a498'), P, y1, 1.1, 0.3); flatP(B.p('#7f8f6c'), P, y1 + 0.06); }
+      for (const n of bl){ const P = S(n), y0 = Z.base(n), y1 = Z.top(n);
+        prismP(B.p('#e2dccd'), P, y0, y1); const nf = Math.max(1, Math.round((y1 - y0)/3.6)); floorsP(B.p({c:'#3f474b', m:1}), P, y0 + 0.9, y1 - 0.6, (y1 - y0)/nf, 1.6, 0.08);
+        parP(B.p('#cfc7b5'), P, y1, 1.0, 0.25); flatP(B.p('#8f8e8a'), P, y1 + 0.03); }
+      B.flush(g); return g; }};
+  placeSub(key, 'hkhengfachuen', c);
+}
+hfcPod('hkhengfachuen_p', ['pod'], ['k1', 's1', 's2', 's3', 'u1', 'kg'], 220);
+hfcPod('hkhengfachuen_q', ['pod2'], [], 80);
+
+}
+
 // ===== hk/hk50e: Tsim Sha Tsui (inland), Jordan, Yau Ma Tei and West Kowloon landmarks on their real footprints (City Brush lm50, Hong Kong 1:1).
 // Built from R/lm50/ref_hk50e.json (OSM footprints) + LandsD Building dataset rings (tower / podium pieces with heights); generated by SC/lm50/hk50e/gen.py.
 // Block-scoped: only LANDMARKS and SG_PLACES are touched. No text, logos or brand colours. Never Math.random (LMCTX.rng()).
@@ -54053,6 +56078,944 @@ LANDMARKS.hkmasjidibrahim = {zh:'亚伯拉罕清真寺', en:'Masjid Ibrahim', ca
     const c = cenA(P); LCyl(g, 3.2, 3.2, 1.6, c[0], gs + 12, c[1], W1, 20); LDome(g, 3.2, c[0], gs + 13.6, c[1], '#5f9a72', 1.05, 20); LCyl(g, 0.08, 0.12, 1.4, c[0], gs + 16.9, c[1], '#d9c77a', 6);
     B.flush(g); return g; }};
 place('hkmasjidibrahim', ...TGT.hkmasjidibrahim);
+
+}
+
+// ===== hk/hk50f: Mong Kok, Prince Edward, Tai Kok Tsui, Sham Shui Po, Shek Kip Mei, Kowloon Tong and Lai Chi Kok landmarks on their real footprints (City Brush lm50, Hong Kong 1:1).
+// Built from R/lm50/ref_hk50f.json (OSM footprints; HKBU Academic Community Hall from SC/lm50/hk50f/ref_hk50f_2.json) + LandsD Building dataset rings (moved onto the OSM frame the page draws) and levels (tower / podium pieces, base / top mPD); generated by SC/lm50/hk50f/gen.py.
+// Block-scoped: only LANDMARKS and SG_PLACES are touched. No text, logos or brand colours. Never Math.random (LMCTX.rng()).
+{
+const D = {"hkluisengchun":{"o":[[1.4,1.7],[-5.4,-4.0],[-6.1,-6.9],[-4.7,-8.6],[6.5,0.2],[-2.1,10.7],[-2.9,7.1]],"lv":[[-1.6,10.1],[6.5,0.2],[0.6,-4.8],[-0.2,-5.3],[-4.3,-8.9],[-5.9,-6.8],[-4.8,-0.8],[-2.7,-1.2],[1.3,2.2],[-2.3,6.5]]},"hkmeihohouse":{"h":[[3.2,-11.3],[13.0,-22.9],[13.2,-23.3],[5.0,-30.0],[-28.4,9.9],[-25.2,12.5],[-26.3,13.7],[-26.3,14.7],[-26.1,15.1],[-23.0,17.7],[-22.3,16.8],[-21.0,17.5],[-8.7,2.8],[-8.4,2.9],[-7.4,3.8],[-7.0,3.9],[-6.6,3.9],[-6.3,3.8],[-5.9,3.5],[-5.6,3.2],[-3.3,0.6],[2.1,5.0],[-13.6,23.7],[-12.5,24.7],[-13.3,25.7],[-10.4,28.1],[-10.1,28.5],[-9.8,28.6],[-9.5,28.6],[-9.2,28.5],[-8.9,28.3],[-8.7,28.0],[-7.8,27.0],[-4.7,29.7],[28.7,-10.2],[20.6,-17.1],[20.2,-16.5],[10.7,-5.1]]},"hkscad":{"o":[[-22.1,-25.6],[1.4,-33.6],[21.8,25.8],[-1.3,33.8]],"l":[[12.2,23.4],[18.3,20.9],[-0.3,-26.9],[-7.3,-24.1],[-8.3,-26.8],[-15.0,-24.1],[-14.0,-21.6],[-21.1,-18.8],[-2.5,29.1],[3.7,26.6],[4.6,29.2],[13.2,25.9]]},"hkcitycmc":{"o":[[-48.4,16.8],[-54.5,17.1],[-52.1,-9.2],[-45.2,-10.0],[-45.0,-13.7],[7.5,-23.7],[10.1,-19.6],[13.3,-33.2],[20.2,-25.8],[34.4,-28.8],[37.4,-20.0],[53.4,-21.3],[53.5,-10.6],[33.2,27.9],[17.8,20.9],[14.8,16.1],[9.3,19.6],[5.2,14.6],[-10.1,18.2],[-10.9,31.3],[-46.2,20.4]],"l":[[51.5,-31.8],[34.4,-26.7],[34.9,-28.9],[17.8,-25.3],[14.0,-32.1],[10.3,-23.7],[-52.6,-10.5],[-52.8,19.1],[-51.6,18.9],[-5.0,27.4],[-2.3,12.2],[0.6,11.8],[0.5,13.2],[13.5,29.4],[25.6,17.5],[30.7,17.9],[54.4,-13.6]]},"hkjccac":{"o":[[-39.6,2.6],[-32.0,-5.9],[-28.2,-9.5],[-21.5,-3.6],[-13.4,-12.4],[-15.3,-14.1],[-5.7,-19.1],[0.9,-21.2],[5.6,-17.5],[13.8,-27.1],[17.5,-23.9],[21.0,-28.0],[32.4,-18.4],[34.5,-20.7],[39.6,-16.1],[-6.6,34.5],[-10.8,30.6],[-9.0,28.4]],"l":[[5.2,-16.9],[-0.5,-21.6],[-7.7,-19.1],[-15.8,-14.3],[-11.9,-11.1],[-20.1,-1.4],[-28.4,-8.2],[-30.9,-6.0],[-29.6,-5.0],[-37.0,3.8],[-7.2,28.8],[-10.2,32.4],[-5.0,36.6],[-3.0,34.2],[-4.3,33.1],[35.9,-14.9],[37.1,-13.8],[39.2,-16.2],[34.1,-20.6],[30.9,-16.6],[19.9,-26.1],[16.9,-22.6],[13.1,-25.8],[10.1,-22.1],[21.2,-12.7],[-1.5,14.1],[-12.9,4.7]]},"hkfestivalwalk":{"o":[[71.6,116.7],[-105.1,-36.8],[-107.8,-44.3],[-74.3,-69.7],[-73.1,-78.5],[-75.9,-85.5],[-94.0,-96.6],[-65.2,-124.0],[-19.9,-72.9],[23.6,-34.6],[37.2,-16.6],[86.2,25.6],[102.0,55.9],[102.1,69.1],[89.3,96.4]],"pod":[[-86.0,-56.1],[-86.4,-56.1],[-86.8,-56.0],[-87.7,-56.0],[-88.1,-55.9],[-88.5,-55.9],[-89.0,-56.0],[-89.8,-56.0],[-90.2,-56.1],[-90.7,-56.1],[-91.1,-56.3],[-91.5,-56.4],[-105.3,-41.7],[-105.0,-36.2],[-76.5,-12.5],[-77.2,-11.7],[-50.1,11.8],[-49.3,11.1],[-14.4,41.3],[-15.1,42.2],[-0.4,54.9],[0.9,53.5],[73.4,118.7],[74.7,117.6],[90.7,99.2],[98.5,81.2],[99.9,75.0],[100.4,75.1],[100.6,56.6],[100.1,56.6],[101.4,48.9],[82.6,34.3],[78.8,25.1],[68.6,13.6],[69.4,13.2],[67.1,11.1],[68.7,9.4],[48.1,-13.1],[47.2,-12.2],[32.8,-24.8],[19.6,-34.0],[4.6,-47.0],[0.4,-49.5],[-1.6,-46.8],[-27.7,-67.2],[-28.9,-74.6],[-44.3,-95.5],[-54.6,-106.9],[-52.8,-108.9],[-62.0,-119.4],[-66.3,-119.5],[-89.5,-92.8],[-73.4,-77.6],[-73.4,-77.2],[-73.3,-76.9],[-73.3,-76.5],[-73.2,-76.2],[-73.2,-72.4],[-73.3,-72.0],[-73.3,-71.6],[-73.6,-70.6],[-73.7,-70.0],[-73.8,-69.7],[-73.9,-69.3],[-74.0,-69.0],[-74.1,-68.3],[-74.2,-68.0],[-74.4,-67.7],[-74.5,-67.3],[-74.7,-66.7],[-74.8,-66.3],[-75.0,-66.0],[-75.3,-65.4],[-75.4,-65.1],[-75.6,-64.8],[-75.7,-64.4],[-76.1,-63.9],[-76.3,-63.6],[-76.4,-63.3],[-76.6,-63.0],[-77.1,-62.5],[-77.5,-61.9],[-78.0,-61.3],[-78.4,-60.9],[-78.6,-60.6],[-78.9,-60.4],[-79.1,-60.1],[-79.7,-59.5],[-80.0,-59.1],[-80.4,-58.9],[-81.1,-58.4],[-81.4,-58.1],[-82.1,-57.6],[-82.5,-57.5],[-82.9,-57.2],[-83.3,-57.0],[-83.9,-56.8],[-84.3,-56.7],[-84.7,-56.5],[-85.5,-56.3]],"tw":[[-44.3,-95.5],[-54.6,-106.9],[-52.8,-108.9],[-62.0,-119.4],[-66.3,-119.5],[-89.5,-92.8],[-73.4,-77.6],[-73.4,-77.2],[-73.3,-76.9],[-73.3,-76.5],[-73.2,-76.2],[-73.2,-72.4],[-73.3,-72.0],[-73.3,-71.6],[-73.6,-70.6],[-73.7,-70.0],[-73.8,-69.7],[-73.9,-69.3],[-74.0,-68.7],[-74.1,-68.3],[-74.2,-68.0],[-74.4,-67.7],[-74.5,-67.3],[-74.7,-66.7],[-74.8,-66.3],[-75.0,-66.0],[-75.1,-65.7],[-75.3,-65.4],[-75.4,-65.1],[-75.6,-64.8],[-75.7,-64.4],[-76.1,-63.9],[-76.3,-63.6],[-76.4,-63.3],[-76.6,-63.0],[-77.1,-62.5],[-77.5,-61.9],[-78.0,-61.3],[-78.4,-60.9],[-78.6,-60.6],[-78.9,-60.4],[-79.1,-60.1],[-79.7,-59.5],[-80.0,-59.1],[-80.4,-58.9],[-81.1,-58.4],[-81.4,-58.1],[-82.1,-57.6],[-82.5,-57.5],[-82.9,-57.2],[-83.3,-57.0],[-83.9,-56.8],[-84.3,-56.7],[-84.7,-56.5],[-85.5,-56.3],[-86.0,-56.1],[-86.4,-56.1],[-86.8,-56.0],[-87.7,-56.0],[-88.1,-55.9],[-88.5,-55.9],[-89.0,-56.0],[-89.8,-56.0],[-90.2,-56.1],[-90.7,-56.1],[-91.1,-56.3],[-91.5,-56.4],[-96.9,-50.8],[-94.6,-48.8],[-104.9,-40.3],[-89.0,-26.6],[-90.8,-24.4],[-76.5,-12.5],[-77.2,-11.7],[-50.1,11.8],[-49.3,11.1],[-14.4,41.3],[-15.1,42.2],[-0.4,54.9],[0.9,53.5],[73.4,118.7],[74.7,117.6],[90.7,99.2],[98.5,81.2],[99.9,75.0],[100.4,75.1],[100.6,56.6],[100.1,56.6],[101.4,48.9],[82.6,34.3],[78.8,25.1],[68.6,13.6],[69.4,13.2],[45.8,-7.4],[45.4,-6.9],[30.0,-23.3],[17.5,-31.9],[-27.7,-67.2],[-28.9,-74.6]]},"hkhkpc":{"tw":[[-4.2,-54.8],[-4.8,-35.7],[-11.5,-35.8],[-11.4,-29.0],[-40.2,-1.0],[-25.4,13.6],[-19.5,19.7],[-18.5,20.6],[-12.2,27.1],[-12.3,34.5],[-5.6,34.7],[-5.4,49.7],[6.7,49.8],[6.7,44.4],[12.3,44.4],[12.4,32.0],[23.3,20.9],[19.9,17.6],[32.7,5.0],[27.3,-0.3],[32.8,-6.0],[20.3,-18.0],[23.8,-22.0],[13.3,-32.9],[13.3,-45.0],[7.7,-45.0],[7.8,-54.7]]},"hkmkstadium":{"s1":[[-31.6,57.2],[-30.3,64.2],[17.2,55.6],[16.2,49.8],[19.0,49.1],[24.2,47.0],[28.8,44.0],[31.0,42.2],[36.3,38.4],[37.7,37.5],[44.8,33.0],[57.1,28.1],[62.4,27.2],[64.2,26.8],[67.7,26.1],[69.4,25.4],[71.2,24.6],[72.8,23.8],[74.4,22.6],[75.8,21.6],[77.2,20.2],[78.5,18.8],[79.6,17.2],[80.1,16.4],[80.5,15.6],[81.1,14.9],[81.9,13.2],[82.2,12.3],[76.7,9.8],[81.8,-1.0],[60.5,7.8],[61.9,11.4],[60.6,12.1],[59.1,8.3],[25.0,21.9],[26.6,25.8],[19.4,28.6],[17.9,24.9],[-16.1,38.5],[-14.7,42.0],[-16.1,42.5],[-17.4,39.0],[-41.3,48.5],[-46.0,37.1],[-60.3,43.0],[-54.7,56.5],[-46.9,55.0],[-31.0,54.2],[-29.9,56.9]],"s2":[[-53.7,-38.5],[-21.0,-51.5],[-22.5,-55.2],[-17.1,-57.5],[-15.6,-53.9],[16.9,-66.8],[14.7,-72.2],[-17.2,-67.7],[-19.3,-67.0],[-27.5,-63.6],[-32.3,-60.8],[-42.7,-53.1],[-44.2,-52.0],[-55.6,-43.8]],"s3":[[-62.2,7.8],[-58.5,6.3],[-67.5,-15.9],[-78.8,-11.3],[-78.3,-3.5],[-77.2,4.0],[-75.1,11.4],[-71.9,19.6],[-68.4,26.2],[-64.1,32.5],[-58.9,38.8],[-47.4,34.0],[-56.3,11.8],[-60.0,13.2]],"s4":[[82.6,-51.9],[79.0,-58.2],[74.7,-64.8],[69.6,-71.0],[58.0,-66.3],[67.0,-44.0],[70.7,-45.5],[72.8,-40.0],[69.2,-38.5],[78.2,-16.1],[89.5,-20.9],[89.1,-28.9],[87.8,-36.4],[85.8,-43.8]],"s5":[[91.7,-7.5],[85.7,-10.3],[81.7,-1.9],[82.1,-1.6],[76.7,9.8],[82.2,12.3]],"ar":[[-102.8,35.2],[-117.0,21.8],[-35.8,-63.4],[-16.5,-64.2],[31.0,-70.0],[125.2,-73.7],[66.3,49.9],[-111.5,83.6],[-114.9,65.5],[-97.6,62.2]],"ax":[[-29.8,68.1],[-31.0,61.5],[16.5,52.5],[17.7,59.1]]},"hkgrandcentury":{"t1":[[15.8,33.0],[27.9,5.2],[27.5,5.0],[27.1,4.9],[26.7,4.7],[26.3,4.4],[25.9,4.3],[25.4,4.1],[25.1,3.9],[24.7,3.7],[24.0,3.2],[23.2,2.8],[22.9,2.5],[22.5,2.2],[22.1,2.0],[21.8,1.8],[21.4,1.4],[21.1,1.2],[20.8,0.9],[20.4,0.7],[20.1,0.3],[19.8,0.0],[19.5,-0.2],[19.2,-0.6],[18.9,-0.9],[18.5,-1.2],[18.0,-1.9],[17.4,-2.5],[17.2,-2.9],[16.9,-3.2],[15.9,-4.7],[15.7,-5.1],[15.2,-5.8],[15.0,-6.2],[14.8,-6.5],[14.6,-7.0],[14.0,-8.2],[13.7,-9.0],[13.6,-9.4],[13.4,-9.7],[13.2,-10.6],[13.0,-11.1],[12.9,-11.5],[12.8,-11.8],[12.4,-13.6],[12.4,-14.1],[12.2,-14.9],[12.2,-15.3],[12.1,-15.7],[12.1,-17.1],[11.9,-17.5],[11.9,-18.8],[12.1,-19.3],[12.1,-20.6],[12.2,-21.0],[12.2,-21.5],[12.4,-22.3],[12.4,-22.7],[13.3,-26.4],[-12.5,-35.2],[-17.2,-28.8],[-19.1,-25.4],[-20.5,-21.9],[-22.5,-14.6],[-22.9,-10.9],[-22.9,-3.9],[-22.4,-0.4],[-21.5,3.0],[-20.4,6.2],[-17.0,13.0],[-16.6,13.5],[-16.2,14.2],[-15.3,15.3],[-14.1,17.1],[-12.3,19.3],[-10.8,20.8],[-10.3,21.4],[-9.8,21.8],[-9.3,22.4],[-8.2,23.3],[-7.6,23.7],[-5.4,25.5],[-4.2,26.2],[-3.6,26.7],[-3.0,27.0],[-2.4,27.5],[-1.1,28.1],[-0.5,28.5],[0.8,29.1],[1.4,29.3],[2.1,29.7],[2.8,30.0],[3.4,30.2],[4.7,30.8],[5.5,31.0],[6.1,31.2],[12.8,32.6]],"t2":[[36.5,7.0],[38.4,37.0],[48.2,38.6],[48.8,38.8],[49.5,38.8],[51.0,39.0],[51.7,39.0],[52.4,39.1],[55.9,39.1],[56.7,39.0],[57.4,39.0],[58.0,38.9],[58.7,38.9],[59.4,38.8],[60.2,38.6],[62.9,38.2],[63.6,38.0],[64.3,37.9],[65.0,37.6],[65.6,37.4],[66.3,37.3],[67.7,36.9],[68.3,36.5],[69.6,36.1],[72.2,34.9],[72.8,34.5],[74.7,33.6],[75.3,33.2],[75.9,32.9],[76.5,32.4],[77.2,32.1],[79.9,29.9],[80.5,29.5],[81.0,29.0],[81.6,28.6],[81.7,28.3],[82.6,27.6],[83.0,27.0],[84.9,25.0],[85.3,24.5],[86.9,22.1],[87.4,21.6],[87.7,21.0],[88.1,20.4],[88.4,19.8],[88.8,19.2],[90.7,15.4],[90.9,14.7],[91.2,14.1],[91.4,13.4],[91.7,12.7],[92.5,10.1],[92.6,9.4],[93.0,8.1],[93.7,3.2],[93.7,2.5],[93.8,1.8],[93.8,-2.4],[93.7,-3.1],[93.7,-3.8],[93.6,-4.5],[93.6,-5.2],[93.3,-7.3],[91.3,-15.2],[62.5,-16.1],[62.2,-14.5],[62.2,-14.1],[61.9,-12.7],[61.8,-12.4],[61.4,-10.6],[61.3,-10.3],[61.1,-9.9],[61.0,-9.4],[60.8,-9.0],[60.7,-8.6],[60.5,-8.2],[60.3,-7.9],[60.2,-7.4],[60.0,-7.0],[59.7,-6.6],[59.5,-6.2],[59.3,-5.9],[59.1,-5.4],[58.8,-5.1],[58.6,-4.8],[58.4,-4.3],[58.1,-4.0],[57.9,-3.7],[57.7,-3.3],[56.9,-2.2],[56.6,-1.9],[56.2,-1.6],[55.7,-0.9],[55.4,-0.7],[55.1,-0.3],[54.8,0.0],[54.4,0.3],[53.5,1.2],[53.2,1.4],[52.7,1.8],[52.4,2.0],[52.0,2.2],[51.7,2.5],[51.0,3.0],[50.6,3.2],[49.9,3.7],[49.4,3.9],[49.0,4.1],[48.7,4.3],[48.3,4.4],[47.9,4.7],[47.5,4.9],[47.1,5.0],[46.7,5.2],[45.8,5.4],[45.0,5.8],[42.0,6.5],[41.6,6.5],[41.2,6.6],[40.8,6.8],[40.4,6.8],[39.9,6.9],[38.6,6.9],[38.1,7.0]],"pod":[[-16.9,13.8],[-19.8,8.0],[-21.8,1.7],[-22.8,-4.7],[-22.7,-11.3],[-21.6,-17.7],[-19.4,-23.9],[-16.2,-29.6],[-12.2,-34.7],[-5.0,-42.2],[-11.5,-47.1],[-4.3,-55.8],[4.3,-63.0],[14.2,-68.5],[25.0,-72.1],[32.2,-73.3],[46.2,-73.2],[59.7,-70.4],[72.2,-63.5],[75.9,-71.4],[79.1,-69.9],[87.7,-85.9],[83.1,-96.8],[94.4,-125.8],[121.7,-182.1],[177.7,-192.3],[178.6,-180.7],[170.0,-159.2],[158.0,-120.6],[140.8,-78.6],[126.2,-61.8],[119.3,-41.2],[119.0,-26.4],[110.9,-13.9],[89.6,-15.5],[91.5,-9.2],[92.2,-2.7],[92.0,3.8],[90.6,10.2],[88.3,16.3],[85.0,21.9],[80.8,27.0],[109.9,31.8],[106.9,48.9],[9.3,31.9],[-10.2,37.8]],"stn":[[169.0,-191.0],[167.1,-190.6],[165.5,-190.4],[164.1,-187.4],[166.3,-186.3],[163.5,-180.9],[159.7,-183.7],[158.3,-184.4],[155.6,-185.6],[154.1,-185.9],[152.7,-186.4],[146.9,-186.8],[145.5,-186.3],[145.4,-186.6],[143.3,-186.1],[143.4,-185.7],[139.3,-184.9],[139.2,-185.4],[137.1,-184.9],[136.6,-185.0],[136.1,-185.3],[135.8,-185.4],[135.5,-185.4],[135.2,-185.5],[134.8,-185.5],[134.3,-185.6],[134.0,-185.7],[131.0,-185.7],[130.7,-185.6],[129.0,-185.3],[128.7,-185.1],[128.4,-185.0],[128.0,-185.0],[127.2,-184.7],[126.7,-184.4],[126.4,-184.3],[124.6,-183.2],[123.7,-182.5],[123.3,-182.0],[121.2,-181.7],[113.9,-174.9],[115.1,-173.6],[116.1,-174.6],[117.1,-173.5],[117.8,-172.9],[92.2,-126.6],[83.0,-92.7],[82.9,-90.6],[83.1,-88.6],[83.8,-86.6],[84.4,-85.2],[85.3,-83.7],[85.9,-83.1],[79.0,-70.2],[76.2,-71.5],[74.5,-68.4],[73.8,-67.9],[71.9,-66.2],[69.6,-65.4],[68.5,-66.1],[67.7,-66.4],[67.2,-66.8],[65.5,-67.4],[65.0,-67.8],[63.0,-68.5],[62.7,-68.7],[60.8,-69.4],[60.3,-69.5],[60.0,-69.7],[59.6,-69.8],[58.5,-70.2],[58.0,-70.3],[56.6,-70.8],[56.2,-70.9],[55.9,-71.0],[55.4,-71.1],[54.5,-71.4],[54.0,-71.5],[53.7,-71.6],[53.4,-71.6],[53.1,-71.8],[52.2,-72.0],[51.9,-72.1],[50.2,-72.4],[49.9,-72.5],[49.5,-72.5],[49.2,-72.6],[48.9,-72.6],[48.1,-72.9],[47.8,-72.9],[47.2,-73.0],[46.9,-73.0],[46.6,-73.1],[46.0,-73.2],[45.4,-73.2],[44.8,-76.1],[30.2,-73.3],[28.6,-73.1],[28.1,-73.0],[27.8,-73.0],[27.5,-72.9],[27.0,-72.8],[26.7,-72.8],[26.4,-72.6],[25.8,-72.5],[25.4,-72.5],[24.9,-72.4],[24.3,-72.2],[24.0,-72.2],[23.7,-72.1],[2.6,-68.1],[-1.2,-65.0],[-1.8,-63.0],[-5.7,-63.9],[-6.5,-63.6],[-6.7,-63.3],[-7.0,-63.1],[-7.3,-62.7],[-9.3,-52.2],[-9.2,-51.8],[-9.1,-51.5],[-8.7,-50.9],[-10.9,-47.7],[-13.2,-49.7],[-35.7,-22.4],[-35.3,-19.0],[-34.6,-19.4],[-23.8,42.6],[-24.9,42.9],[-24.3,46.5],[-23.4,46.3],[-22.7,49.5],[-22.1,51.5],[-11.5,102.0],[1.3,99.8],[1.9,101.0],[47.0,227.2],[47.1,227.8],[80.8,322.0],[104.6,317.6],[102.8,311.6],[102.6,311.3],[91.0,271.3],[82.2,223.9],[82.1,223.6],[80.1,211.8],[80.0,211.5],[80.0,210.9],[79.9,210.5],[79.9,210.2],[79.8,209.7],[79.8,209.2],[82.4,45.6],[83.8,45.8],[85.9,32.2],[88.4,30.5],[83.0,29.6],[81.7,28.3],[82.6,27.6],[83.0,27.0],[84.9,25.0],[85.3,24.5],[86.9,22.1],[87.4,21.6],[87.7,21.0],[88.1,20.4],[88.4,19.8],[88.8,19.2],[90.7,15.4],[90.9,14.7],[91.2,14.1],[91.4,13.4],[91.7,12.7],[92.5,10.1],[92.6,9.4],[93.0,8.1],[93.7,3.2],[93.7,2.5],[93.8,1.8],[93.8,-2.4],[93.7,-3.1],[93.7,-3.8],[93.6,-4.5],[93.6,-5.2],[93.3,-7.3],[91.7,-13.6],[111.4,-11.7],[116.3,-24.3],[116.0,-24.4],[116.8,-26.4],[117.1,-38.8],[126.1,-61.0],[138.1,-76.5],[140.6,-78.3],[173.3,-169.9],[178.6,-180.8],[177.8,-185.9],[176.6,-187.7],[175.8,-189.9],[175.7,-190.5],[175.6,-190.8],[175.3,-192.2],[171.5,-191.5],[172.0,-188.8],[172.3,-187.7],[171.5,-187.5],[168.2,-189.2]],"rp":[[134.0,-172.0],[90.9,-92.0],[90.0,-90.6],[76.8,-65.9],[74.9,-61.6],[73.3,-57.1],[72.2,-52.6],[70.9,-36.3],[71.2,-35.2],[71.8,-34.1],[72.5,-33.1],[73.6,-32.3],[74.7,-31.9],[75.9,-31.7],[85.0,-31.1],[86.4,-31.3],[87.7,-31.8],[88.8,-32.7],[89.7,-33.7],[90.3,-35.0],[90.5,-36.3],[90.5,-41.4],[90.7,-41.7],[90.7,-42.6],[90.8,-43.0],[90.8,-43.5],[90.9,-43.9],[90.9,-44.4],[91.0,-44.7],[91.0,-45.3],[91.1,-45.6],[91.3,-46.7],[91.3,-47.1],[93.4,-54.1],[95.4,-58.5],[151.3,-162.7],[151.4,-163.2],[151.4,-163.6],[151.5,-164.1],[151.5,-165.3],[151.4,-165.9],[151.3,-166.2],[151.2,-166.8],[151.1,-167.1],[150.8,-167.5],[150.7,-167.9],[149.7,-169.3],[149.2,-169.8],[141.3,-174.0],[140.8,-174.2],[140.5,-174.2],[140.2,-174.3],[138.1,-174.3],[137.5,-174.1],[137.0,-174.0],[136.7,-173.9],[136.4,-173.7],[135.9,-173.5],[135.4,-173.2],[134.9,-172.7],[134.6,-172.6]]},"hkpioneer":{"pod":[[8.3,-56.7],[3.1,-55.7],[-26.3,-25.2],[-12.8,47.6],[26.6,40.1]],"tw":[[-6.1,-16.7],[12.3,-35.9],[8.3,-56.7],[3.1,-55.7],[-26.3,-25.2],[-16.0,30.8],[10.6,43.2],[26.6,40.1],[23.8,25.2],[18.4,26.5],[0.3,18.0]]},"hksinocentre":{"pod":[[14.8,13.9],[8.6,-17.9],[-14.7,-13.5],[-8.6,18.4]],"tw":[[-9.6,-14.5],[-8.7,-9.9],[-13.8,-8.9],[-9.5,13.2],[-4.5,12.2],[-3.5,17.4],[9.0,15.0],[2.8,-16.9]]},"hkmkpolice":{"m":[[5.0,-44.5],[7.0,-45.1],[5.2,-53.2],[-7.2,-50.9],[1.1,-8.3],[1.1,-8.0],[-44.0,1.2],[-41.8,13.0],[-12.4,7.1],[-12.1,9.8],[-44.5,16.2],[-42.5,27.2],[-40.0,26.6],[-38.5,26.4],[-36.0,25.8],[53.1,8.6],[50.5,-5.4],[13.8,1.9]],"old":[[-28.4,-51.7],[-27.6,-47.8],[-33.9,-46.6],[-33.6,-45.4],[-35.0,-45.1],[-33.9,-39.2],[-32.5,-39.4],[-32.1,-37.9],[-25.9,-39.2],[-24.4,-31.2],[-30.6,-29.7],[-30.4,-28.6],[-31.8,-28.3],[-30.8,-22.4],[-29.4,-22.8],[-29.1,-21.7],[-22.8,-22.9],[-21.1,-14.2],[-27.4,-13.1],[-27.1,-11.8],[-28.6,-11.6],[-28.1,-8.7],[-6.8,-13.1],[-14.7,-54.4]],"oo":[[-20.8,-15.1],[-22.3,-22.2],[-30.1,-20.6],[-31.7,-28.9],[-23.9,-30.5],[-25.4,-38.2],[-33.1,-36.7],[-34.8,-44.8],[-27.1,-46.4],[-27.9,-50.3],[-14.6,-52.9],[-6.5,-12.2],[-27.2,-8.2],[-28.3,-13.6]]},"hkfayuenmsb":{"pod":[[-23.6,-17.2],[-15.7,24.8],[23.3,17.4],[15.3,-24.6]],"tw":[[-21.8,-8.2],[-17.7,13.8],[-11.8,12.6],[-10.5,19.9],[17.0,14.5],[15.7,7.3],[21.2,6.2],[17.1,-15.6]]},"hkmacpherson":{"pod":[[-18.2,28.7],[-17.2,28.5],[-17.4,27.7],[-11.5,26.6],[-11.4,27.4],[32.3,18.8],[12.6,-29.7],[-28.1,-21.8]],"tw":[[12.6,-29.7],[6.9,-28.6],[7.4,-25.8],[6.8,-26.2],[5.5,-25.9],[4.8,-25.1],[5.7,-21.2],[4.7,-20.9],[3.4,-27.9],[-2.5,-26.7],[3.8,5.4],[7.2,4.8],[10.8,23.0],[16.9,21.8],[16.3,18.5],[16.9,18.9],[18.1,18.6],[18.9,17.8],[18.0,13.7],[18.9,13.5],[20.4,21.2],[27.1,19.8],[22.4,-4.2],[14.1,-2.5],[13.6,-5.0],[17.2,-5.6]]},"hkolympian":{"o":[[36.8,151.3],[-13.7,170.8],[-99.6,-31.5],[-98.8,-33.0],[-94.1,-43.4],[-41.4,-66.0],[-26.1,-58.8],[-9.6,-79.4],[-1.9,-84.1],[10.6,-93.7],[30.5,-105.5],[48.7,-111.2],[71.2,-116.0],[118.8,-114.5],[120.0,-107.5],[123.5,-105.3],[124.6,-102.9],[125.2,-101.9],[125.3,-96.6],[134.6,-76.3],[-11.6,-15.4],[-22.2,10.4],[-15.3,12.6],[5.6,64.9],[3.7,65.7]],"lv":[[-41.6,99.7],[-41.5,100.0],[-41.3,100.2],[-41.1,100.7],[-40.7,101.2],[-40.5,101.7],[-40.1,102.2],[-40.6,102.5],[-39.2,105.8],[-40.4,106.2],[-38.3,111.5],[-37.3,111.2],[-19.6,156.7],[-20.7,157.1],[-18.6,162.3],[-15.1,160.9],[-14.6,160.8],[4.7,211.1],[5.3,212.3],[48.6,197.7],[46.5,192.1],[45.9,190.8],[27.4,142.7],[28.8,142.2],[6.9,84.8],[7.6,84.5],[-20.6,11.4],[-28.9,9.4],[-28.0,5.4],[-25.4,6.2],[-21.3,-10.3],[-18.6,-4.0],[-16.5,-5.0],[-16.2,-5.0],[-6.5,-9.1],[-6.1,-9.2],[-3.9,-10.2],[-6.5,-16.4],[-7.4,-16.8],[-5.9,-20.9],[19.9,-31.4],[23.0,-30.1],[25.4,-24.2],[27.7,-25.1],[37.2,-29.1],[39.3,-29.9],[36.9,-35.8],[38.1,-39.0],[64.2,-49.6],[67.2,-48.5],[67.9,-46.8],[68.3,-47.0],[69.4,-44.2],[74.9,-46.5],[75.9,-47.0],[76.9,-47.4],[82.6,-49.6],[81.5,-52.5],[82.0,-52.5],[81.3,-54.1],[82.5,-57.1],[108.6,-68.0],[111.6,-66.8],[112.2,-65.0],[112.7,-65.2],[113.8,-62.5],[126.9,-68.0],[125.9,-70.5],[126.3,-70.8],[125.7,-72.5],[127.8,-77.8],[132.6,-79.8],[130.6,-85.2],[128.4,-90.2],[118.2,-94.3],[116.4,-98.5],[113.4,-99.8],[113.5,-100.2],[113.7,-100.5],[113.9,-101.2],[114.0,-101.8],[114.0,-102.2],[114.1,-102.5],[114.1,-104.8],[114.0,-105.2],[113.9,-105.5],[113.7,-106.3],[113.4,-107.2],[113.2,-107.5],[113.0,-108.0],[112.8,-108.5],[112.5,-108.8],[112.3,-109.2],[111.7,-109.8],[111.6,-110.0],[111.3,-110.3],[110.9,-110.5],[110.6,-110.8],[110.3,-111.0],[109.9,-111.3],[109.1,-111.8],[108.8,-111.8],[108.5,-112.2],[108.2,-112.2],[107.8,-112.3],[107.5,-112.5],[108.6,-120.2],[96.8,-121.5],[97.0,-124.8],[92.2,-125.0],[92.0,-121.7],[75.8,-121.5],[65.0,-120.3],[55.2,-118.5],[54.7,-120.8],[50.0,-119.7],[50.5,-117.5],[38.3,-114.0],[38.1,-114.5],[31.5,-112.2],[33.3,-107.5],[31.8,-107.0],[30.2,-111.2],[19.0,-106.2],[20.9,-102.0],[19.6,-101.3],[17.3,-105.8],[11.1,-102.5],[11.4,-102.0],[0.6,-95.2],[-1.2,-98.0],[-5.3,-95.2],[-3.3,-92.5],[-30.3,-67.3],[-32.4,-69.0],[-33.0,-69.5],[-35.9,-65.8],[-33.4,-63.6],[-35.8,-60.2],[-49.2,-70.2],[-100.5,-48.1],[-104.8,-37.0],[-69.1,36.2],[-70.5,36.8],[-68.1,43.0],[-66.3,42.2],[-58.1,60.8],[-58.0,61.0],[-57.9,61.5],[-57.7,62.0],[-57.6,62.5],[-57.4,63.0],[-57.3,63.5],[-57.0,64.3],[-57.0,64.7],[-56.6,65.8],[-56.4,66.2],[-56.3,66.5],[-55.4,69.2],[-55.3,69.7],[-55.1,70.2],[-54.9,70.7],[-54.0,73.3],[-53.8,73.8],[-53.2,75.5],[-53.0,75.8],[-52.8,76.2],[-52.7,76.5],[-52.6,76.8],[-52.4,77.2],[-51.9,78.7],[-51.7,79.0],[-51.5,79.5],[-51.3,80.0],[-51.0,80.8],[-50.8,81.2],[-50.5,82.0],[-50.3,82.3],[-50.2,82.7],[-50.1,83.0],[-49.9,83.3],[-49.8,83.7],[-49.4,84.2],[-49.3,84.5],[-49.1,84.8],[-49.1,85.2],[-48.9,85.5],[-48.7,85.8],[-48.6,86.2],[-48.4,86.5],[-48.2,87.0],[-48.0,87.3],[-47.9,87.7],[-47.7,88.0],[-47.5,88.5],[-47.3,88.8],[-47.1,89.2],[-46.9,89.8],[-46.7,90.2],[-46.5,90.5],[-46.4,90.8],[-46.1,91.0],[-46.0,91.5],[-45.8,91.8],[-45.6,92.3],[-45.2,93.0],[-45.0,93.3],[-44.9,93.7],[-44.5,94.2],[-44.3,94.8],[-44.1,95.2],[-44.0,95.5],[-43.6,96.0],[-43.4,96.5],[-43.3,96.8],[-42.7,97.7],[-42.6,98.0],[-42.0,98.8],[-41.9,99.2]],"t1":[[-28.5,-44.2],[-28.6,-44.5],[-28.8,-44.9],[-29.2,-45.1],[-29.8,-45.4],[-30.5,-45.4],[-31.1,-45.1],[-31.7,-44.2],[-31.8,-43.9],[-31.9,-43.5],[-31.7,-43.0],[-32.0,-42.8],[-31.2,-40.8],[-33.5,-40.0],[-31.6,-35.5],[-30.8,-35.2],[-33.4,-28.9],[-34.3,-29.1],[-38.6,-27.4],[-37.7,-25.2],[-39.8,-24.4],[-39.6,-24.1],[-39.9,-23.9],[-40.2,-23.8],[-40.4,-23.4],[-40.5,-23.1],[-40.7,-22.9],[-40.7,-22.1],[-40.5,-21.6],[-40.2,-21.4],[-40.1,-21.1],[-39.8,-20.9],[-39.5,-20.8],[-38.4,-20.8],[-36.3,-21.6],[-36.1,-21.1],[-30.4,-23.6],[-30.6,-23.9],[-28.0,-24.9],[-27.8,-24.6],[-27.0,-24.9],[-26.7,-24.1],[-24.0,-25.2],[-23.1,-23.1],[-25.8,-21.9],[-25.4,-21.4],[-26.4,-20.9],[-26.2,-20.4],[-28.6,-19.4],[-28.8,-19.9],[-34.6,-17.6],[-34.4,-17.1],[-36.4,-16.2],[-36.6,-15.9],[-36.9,-15.8],[-37.3,-15.2],[-37.4,-14.9],[-37.4,-14.2],[-37.3,-13.8],[-37.2,-13.6],[-36.6,-13.2],[-36.4,-12.8],[-36.1,-12.8],[-35.4,-12.8],[-35.1,-12.8],[-34.8,-12.6],[-32.9,-13.4],[-31.9,-11.2],[-27.6,-13.1],[-27.3,-13.8],[-20.9,-11.2],[-21.3,-10.3],[-19.5,-6.0],[-17.3,-7.0],[-16.5,-5.0],[-16.2,-5.0],[-16.0,-4.7],[-15.8,-4.3],[-15.4,-4.2],[-14.5,-4.0],[-13.6,-4.2],[-13.3,-4.5],[-13.1,-4.8],[-12.9,-5.2],[-12.8,-5.5],[-12.8,-6.2],[-13.7,-8.4],[-13.2,-8.6],[-15.6,-14.3],[-16.0,-14.2],[-17.1,-16.6],[-16.6,-16.8],[-17.0,-17.8],[-14.8,-18.6],[-14.4,-17.8],[-13.9,-17.9],[-12.9,-15.3],[-13.4,-15.2],[-11.0,-9.4],[-10.6,-9.7],[-9.8,-7.7],[-9.6,-7.3],[-9.0,-7.0],[-8.8,-6.7],[-8.2,-6.7],[-7.9,-6.5],[-7.6,-6.7],[-6.7,-7.2],[-6.3,-8.4],[-6.4,-8.8],[-6.4,-9.1],[-6.1,-9.2],[-6.9,-11.2],[-4.7,-12.2],[-6.5,-16.4],[-7.4,-16.8],[-5.0,-22.8],[0.5,-24.9],[-1.3,-29.6],[-3.6,-28.8],[-3.9,-29.6],[-9.1,-27.2],[-9.9,-25.2],[-11.0,-24.9],[-12.1,-27.4],[-14.1,-26.6],[-15.2,-29.1],[-13.7,-29.9],[-14.5,-31.9],[-14.1,-32.6],[-14.1,-33.2],[-10.4,-31.8],[-9.3,-32.1],[-9.1,-32.8],[-8.2,-32.2],[-7.2,-32.8],[-6.0,-36.0],[-21.6,-42.5],[-23.1,-39.0],[-22.9,-38.5],[-21.4,-37.9],[-22.0,-36.5],[-19.6,-35.5],[-19.8,-35.0],[-20.1,-35.0],[-20.6,-34.0],[-23.2,-32.9],[-23.8,-34.2],[-24.2,-34.1],[-25.2,-36.5],[-24.8,-36.9],[-27.2,-42.5],[-27.6,-42.4]],"t2":[[33.9,-27.8],[34.0,-27.4],[34.2,-27.1],[34.5,-26.9],[35.1,-26.8],[35.9,-26.8],[36.2,-26.9],[36.5,-27.1],[36.7,-27.4],[36.9,-27.8],[37.0,-28.1],[37.0,-28.8],[37.2,-29.1],[36.4,-31.1],[38.4,-32.0],[36.9,-35.8],[39.1,-41.2],[44.6,-43.5],[42.8,-48.1],[40.5,-47.2],[40.2,-48.0],[35.0,-45.9],[34.1,-43.6],[33.0,-44.2],[32.3,-45.6],[30.3,-44.8],[29.2,-47.5],[30.7,-48.1],[29.9,-50.0],[30.2,-50.9],[30.3,-51.5],[33.9,-50.0],[35.1,-50.5],[35.3,-50.9],[36.2,-50.5],[37.1,-51.0],[38.4,-54.1],[22.8,-60.8],[21.2,-57.1],[21.5,-56.6],[22.9,-56.0],[22.4,-54.8],[24.5,-53.9],[23.8,-52.0],[23.1,-51.9],[23.8,-50.1],[22.2,-49.5],[21.4,-51.2],[20.8,-50.9],[19.1,-51.6],[19.9,-53.8],[18.6,-54.4],[19.2,-55.8],[19.0,-56.4],[15.5,-57.8],[9.0,-42.0],[12.2,-40.6],[13.1,-41.1],[13.5,-42.0],[13.9,-41.6],[15.0,-42.2],[16.6,-45.9],[17.2,-45.6],[17.9,-45.1],[18.8,-43.1],[20.3,-43.8],[21.3,-41.1],[19.3,-40.2],[19.9,-38.9],[19.4,-37.5],[17.2,-38.5],[12.1,-36.4],[12.4,-35.5],[10.1,-34.8],[12.1,-30.1],[17.6,-32.4],[23.0,-30.1],[24.5,-26.2],[26.6,-27.1],[27.4,-25.1],[27.7,-25.1],[27.9,-24.9],[28.8,-24.2],[29.1,-24.1],[29.5,-24.1],[29.8,-24.2],[30.4,-24.6],[30.8,-25.2],[30.8,-25.6],[30.9,-25.9],[30.8,-26.1],[30.8,-26.4],[27.6,-34.1],[25.6,-35.0],[25.9,-36.0],[30.7,-38.0],[31.5,-37.5],[30.7,-35.5]],"t3":[[53.3,-60.2],[56.5,-59.0],[57.5,-59.5],[57.8,-60.1],[58.3,-60.0],[59.4,-60.5],[61.0,-64.2],[61.5,-64.0],[62.3,-63.4],[63.0,-61.4],[64.6,-62.0],[65.7,-59.5],[63.6,-58.5],[64.2,-57.0],[63.7,-55.9],[61.6,-56.8],[56.4,-54.6],[56.7,-53.9],[54.5,-53.0],[56.4,-48.4],[61.9,-50.6],[67.2,-48.5],[67.9,-46.8],[68.3,-47.0],[69.4,-44.2],[74.9,-46.5],[72.7,-51.9],[71.9,-51.5],[71.4,-52.6],[69.7,-53.4],[70.1,-54.0],[70.4,-53.9],[75.2,-55.9],[75.9,-55.9],[75.3,-54.4],[75.7,-53.0],[74.9,-52.8],[77.1,-47.5],[82.6,-49.6],[81.5,-52.5],[82.0,-52.5],[81.3,-54.1],[83.5,-59.5],[86.9,-61.0],[86.0,-63.2],[87.5,-64.0],[86.2,-67.0],[80.0,-64.3],[80.3,-64.0],[79.1,-63.5],[78.4,-61.9],[77.4,-62.1],[76.7,-64.0],[74.6,-63.0],[73.6,-65.8],[75.0,-66.2],[74.3,-68.2],[74.6,-69.0],[74.6,-69.8],[78.3,-68.2],[79.4,-68.8],[79.6,-69.0],[79.9,-69.0],[80.5,-68.8],[81.5,-69.2],[82.8,-72.5],[67.1,-79.0],[65.6,-75.5],[65.8,-75.0],[67.3,-74.3],[66.8,-73.0],[68.9,-72.2],[68.1,-70.3],[67.5,-70.0],[68.2,-68.3],[66.5,-67.8],[65.9,-69.0],[65.8,-69.3],[65.2,-69.2],[63.4,-70.0],[64.3,-72.0],[62.9,-72.5],[63.6,-74.0],[63.4,-74.5],[59.9,-76.0]],"t5":[[121.5,-65.8],[126.9,-68.0],[125.9,-70.5],[126.3,-70.8],[125.7,-72.5],[127.8,-77.8],[131.3,-79.2],[130.3,-81.5],[131.9,-82.2],[130.6,-85.2],[124.4,-82.7],[124.5,-82.2],[123.4,-81.7],[122.8,-80.0],[121.8,-80.5],[121.0,-82.2],[119.0,-81.3],[117.9,-84.0],[119.4,-84.5],[118.6,-86.5],[119.0,-87.3],[119.0,-88.0],[122.7,-86.5],[123.8,-87.0],[124.0,-87.5],[124.9,-87.0],[125.8,-87.5],[127.1,-90.7],[111.5,-97.2],[110.0,-93.8],[110.2,-93.2],[111.7,-92.7],[111.1,-91.2],[113.2,-90.5],[112.9,-88.8],[111.9,-88.3],[112.5,-86.7],[110.8,-86.0],[110.2,-87.7],[109.5,-87.5],[107.8,-88.2],[108.6,-90.2],[107.3,-90.8],[108.0,-92.2],[107.7,-92.8],[104.3,-94.2],[97.7,-78.5],[100.9,-77.2],[101.8,-77.5],[102.2,-78.5],[102.6,-78.2],[103.8,-78.7],[105.4,-82.5],[105.9,-82.2],[105.8,-82.0],[106.6,-81.7],[107.4,-79.7],[109.0,-80.2],[110.0,-77.7],[108.0,-76.8],[108.6,-75.3],[108.1,-74.2],[105.9,-75.0],[100.8,-73.0],[101.1,-72.2],[98.9,-71.2],[99.7,-69.0],[100.8,-66.7],[106.2,-69.0],[111.6,-66.8],[112.2,-65.0],[112.7,-65.2],[113.8,-62.5],[119.3,-64.8],[117.1,-70.2],[116.2,-69.8],[115.8,-71.0],[114.1,-71.5],[114.5,-72.2],[119.6,-74.2],[120.3,-74.2],[119.6,-72.5],[120.1,-71.3],[119.3,-71.0]]},"hkhermitage":{"pod":[[41.2,-29.1],[-7.1,-27.5],[-7.1,-27.1],[-17.6,-26.8],[-17.7,-27.4],[-103.5,-23.9],[-103.5,-23.6],[-106.1,-23.6],[-106.1,-23.9],[-122.3,-23.4],[-122.5,-22.9],[-108.6,37.9],[-102.5,41.6],[-15.0,23.6],[-9.9,23.4],[-9.6,23.4],[-5.2,23.4],[-4.9,23.4],[-2.3,23.4],[-1.9,23.6],[-0.4,23.6],[-0.1,23.6],[1.0,23.6],[1.3,23.8],[2.5,23.8],[2.8,23.9],[3.2,23.9],[3.9,23.9],[4.6,23.9],[4.9,24.1],[5.3,24.1],[5.7,24.1],[6.4,24.1],[7.5,24.4],[8.2,24.6],[8.5,24.6],[8.9,24.6],[9.3,24.6],[9.7,24.8],[10.0,24.8],[10.4,24.9],[11.1,24.9],[11.4,25.1],[11.8,25.1],[12.1,25.1],[12.6,25.1],[12.9,25.2],[13.3,25.4],[14.0,25.6],[14.3,25.6],[19.6,26.9],[18.8,29.6],[21.6,30.1],[25.6,31.4],[26.0,31.4],[26.4,31.8],[26.8,31.9],[27.1,31.9],[27.5,32.0],[27.8,32.1],[28.2,32.4],[28.5,32.5],[28.9,32.6],[30.0,33.0],[30.4,33.1],[30.7,33.2],[31.1,33.0],[32.5,33.5],[32.3,34.0],[39.4,37.2],[39.7,37.5],[40.1,37.5],[40.4,37.9],[40.8,38.0],[41.4,38.4],[41.7,38.5],[42.9,39.2],[43.3,39.4],[43.6,39.5],[43.9,39.6],[44.2,40.0],[44.5,40.1],[44.8,40.2],[45.2,40.5],[45.5,40.6],[45.8,40.8],[46.1,41.0],[46.4,41.2],[46.8,41.5],[47.1,41.5],[47.4,41.8],[47.7,42.0],[48.8,42.8],[49.1,43.0],[49.4,43.2],[49.7,43.4],[50.0,43.5],[50.4,43.8],[50.7,44.0],[51.6,44.6],[52.1,45.0],[54.2,46.5],[54.5,46.8],[54.8,47.0],[55.1,47.2],[55.6,47.6],[55.9,47.9],[56.2,48.1],[56.7,48.5],[57.1,48.8],[57.4,49.0],[57.6,49.2],[57.9,49.5],[58.5,50.0],[58.7,50.2],[59.3,50.6],[59.8,51.0],[60.1,51.5],[61.0,52.0],[61.2,52.4],[61.5,52.6],[62.0,53.0],[63.3,54.4],[63.9,54.9],[64.4,55.4],[64.6,55.6],[64.9,55.9],[65.4,56.5],[65.9,56.9],[66.1,57.1],[66.9,58.0],[67.2,58.1],[67.4,58.5],[67.7,58.8],[68.2,59.2],[68.6,59.9],[68.9,60.0],[69.3,60.6],[69.6,60.9],[69.8,61.1],[70.3,61.8],[70.8,62.2],[71.0,62.5],[71.3,62.9],[71.7,63.4],[71.9,63.8],[77.1,59.9],[66.0,-11.2],[49.2,-24.6],[44.4,-23.9],[44.2,-29.0]],"t1":[[55.8,-19.1],[55.4,-19.4],[50.5,-19.1],[50.6,-18.4],[49.0,-18.2],[48.8,-19.4],[45.3,-18.9],[44.8,-18.6],[45.0,-16.8],[44.3,-16.6],[44.5,-15.4],[40.1,-14.8],[40.9,-8.7],[41.7,-8.1],[42.2,-8.2],[42.4,-6.2],[42.1,-5.2],[42.3,-3.9],[38.7,-3.4],[38.7,-3.9],[36.8,-3.7],[37.7,4.0],[45.6,3.0],[45.8,4.2],[54.9,3.0],[54.8,1.8],[67.3,0.7],[66.6,-4.3],[63.9,-4.1],[63.4,-5.8],[56.2,-4.8],[55.6,-9.6],[56.4,-10.6],[56.1,-12.9],[56.4,-14.4]],"t2":[[23.7,-16.4],[20.2,-15.9],[20.3,-15.1],[13.9,-14.2],[13.5,-13.8],[14.0,-9.2],[15.6,-8.6],[16.1,-5.2],[17.4,-5.1],[17.6,-3.3],[17.5,-2.2],[17.7,-0.3],[14.6,-0.0],[14.5,-0.8],[12.6,-0.7],[13.6,7.0],[21.0,6.0],[21.1,7.2],[29.9,6.2],[29.8,5.0],[37.7,4.0],[36.8,-3.7],[34.8,-3.3],[34.9,-3.1],[31.3,-2.7],[31.2,-3.8],[30.6,-4.8],[30.4,-6.6],[31.6,-7.2],[30.8,-13.6],[26.9,-13.1],[27.1,-11.4],[24.4,-11.1]],"t3":[[0.2,-13.4],[-3.3,-12.9],[-3.2,-12.1],[-9.6,-11.4],[-10.0,-10.9],[-9.4,-6.2],[-7.9,-6.3],[-7.4,-2.8],[-7.0,-1.0],[-6.3,-1.0],[-5.8,2.5],[-8.9,3.0],[-9.0,2.0],[-11.0,2.2],[-10.1,9.9],[-2.5,8.9],[-2.3,10.2],[6.2,9.1],[6.1,7.8],[13.6,7.0],[12.6,-0.7],[10.7,-0.3],[10.8,0.5],[7.7,0.8],[7.5,-0.8],[7.1,-2.1],[6.9,-3.8],[7.4,-3.8],[8.0,-4.7],[7.3,-10.6],[3.4,-10.2],[3.6,-8.4],[1.0,-8.2]],"t6":[[-43.8,-9.2],[-44.3,-9.6],[-50.8,-9.6],[-50.8,-10.4],[-54.3,-10.6],[-54.5,-6.2],[-54.6,-5.3],[-57.2,-5.3],[-57.2,-7.2],[-61.1,-7.2],[-61.2,-1.0],[-60.9,1.0],[-60.9,2.2],[-65.2,2.2],[-65.3,10.6],[-41.5,11.1],[-41.3,2.8],[-44.4,2.4],[-45.9,2.4],[-45.9,0.8],[-45.5,-0.8],[-45.4,-3.8],[-43.9,-4.4]],"t7":[[-75.7,-10.9],[-79.2,-10.9],[-79.2,-10.1],[-85.7,-10.2],[-86.2,-9.9],[-86.2,-5.2],[-84.8,-4.3],[-84.8,-1.3],[-84.5,0.8],[-84.5,1.8],[-89.0,2.0],[-88.9,5.8],[-89.0,10.2],[-65.3,10.6],[-65.2,2.2],[-69.5,2.2],[-69.5,1.0],[-69.1,-1.2],[-69.0,-7.2],[-72.9,-7.3],[-73.1,-5.6],[-75.7,-5.6]],"t8":[[-99.3,-14.9],[-106.1,-15.1],[-106.1,-7.4],[-107.0,-7.4],[-107.1,-3.9],[-107.7,-3.9],[-109.2,-2.3],[-108.0,-1.2],[-108.9,-0.2],[-107.9,1.0],[-107.9,2.0],[-113.5,1.8],[-114.1,10.6],[-105.4,10.7],[-105.4,11.2],[-96.5,11.3],[-96.5,10.2],[-89.0,10.2],[-88.9,4.2],[-93.1,4.0],[-93.1,2.9],[-93.9,2.9],[-93.8,-0.8],[-92.8,-1.5],[-92.7,-7.8],[-96.6,-7.8],[-96.6,-6.1],[-99.3,-6.1]]},"hkonesilversea":{"pod":[[128.5,-50.4],[128.1,-51.0],[127.7,-52.2],[127.4,-52.6],[127.3,-52.9],[126.8,-53.7],[126.3,-54.4],[126.2,-54.7],[125.8,-55.1],[124.9,-56.3],[124.6,-56.5],[123.7,-57.4],[122.6,-58.2],[122.4,-58.5],[121.4,-59.1],[121.1,-59.2],[120.3,-59.7],[119.8,-59.9],[119.0,-60.4],[118.2,-60.7],[117.3,-60.9],[116.7,-61.1],[116.2,-61.2],[115.9,-61.3],[115.6,-61.3],[115.3,-61.5],[114.8,-61.6],[114.1,-61.6],[113.5,-61.7],[111.5,-61.7],[110.8,-61.6],[110.2,-61.6],[109.9,-61.5],[109.4,-61.5],[109.1,-61.3],[108.5,-61.2],[108.2,-61.1],[107.6,-61.0],[107.0,-60.8],[106.5,-60.7],[105.9,-60.5],[105.1,-60.0],[104.0,-59.6],[103.5,-59.2],[102.5,-58.6],[102.1,-58.2],[101.4,-57.7],[101.0,-57.2],[100.7,-57.0],[100.4,-56.9],[100.0,-56.5],[98.9,-55.1],[97.9,-53.6],[97.6,-53.2],[97.5,-52.8],[97.2,-52.6],[97.0,-52.0],[96.7,-51.5],[95.9,-49.3],[95.8,-48.7],[95.7,-48.4],[-9.9,-48.3],[-9.9,-22.1],[-7.7,-22.1],[-7.7,-13.4],[-8.6,-13.5],[-8.6,-9.6],[-11.4,-9.6],[-11.4,10.5],[-9.5,10.5],[-9.4,12.0],[93.4,12.0],[93.4,9.0],[96.0,7.5],[96.7,8.9],[100.1,7.0],[100.7,8.0],[111.6,1.7],[111.0,0.7],[124.3,-7.1],[123.4,-8.6],[126.1,-10.2],[126.8,-13.8],[128.0,-24.4],[125.9,-28.0],[126.4,-28.5],[126.7,-28.7],[126.9,-29.0],[127.2,-29.3],[127.4,-29.6],[127.7,-29.9],[127.9,-30.2],[128.3,-30.6],[129.4,-32.2],[129.6,-32.6],[130.0,-33.2],[130.4,-34.0],[130.5,-34.3],[130.7,-34.7],[130.9,-35.0],[131.0,-35.4],[131.2,-35.8],[131.3,-36.1],[131.7,-36.9],[131.8,-37.3],[132.2,-38.4],[132.3,-38.9],[132.4,-39.2],[132.4,-39.6],[132.7,-40.8],[132.7,-41.2],[132.8,-41.6],[132.8,-42.0],[132.9,-42.4],[132.9,-43.6],[133.0,-44.0],[133.0,-44.8],[132.9,-45.2],[133.0,-49.4],[132.8,-50.4]],"t1":[[11.8,1.2],[7.0,1.2],[7.0,-0.9],[7.6,-1.6],[7.6,-6.8],[9.0,-6.8],[9.1,-11.7],[9.3,-12.7],[2.2,-12.7],[2.2,-13.2],[-1.2,-13.2],[-1.2,-9.1],[-4.0,-9.1],[-4.0,-6.8],[-1.1,-6.8],[-1.1,-4.9],[-4.0,-4.9],[-4.0,-4.1],[-6.4,-4.1],[-6.5,-5.5],[-5.8,-5.5],[-5.8,-9.9],[-8.6,-9.9],[-8.6,-8.2],[-10.5,-8.1],[-10.5,-0.7],[-11.1,-0.7],[-11.1,1.6],[-11.4,1.6],[-11.4,6.3],[-4.5,6.3],[-4.5,9.3],[4.4,9.3],[4.4,9.0],[8.2,9.0],[8.2,9.7],[11.8,9.7]],"t2":[[11.8,1.2],[11.8,9.7],[15.7,9.7],[15.7,8.9],[27.7,8.9],[27.7,9.7],[31.4,9.7],[31.4,1.2],[29.9,1.2],[28.3,1.0],[28.3,-1.6],[28.5,-3.9],[27.6,-4.8],[22.1,-4.8],[22.1,-6.2],[27.2,-6.2],[27.2,-7.3],[28.5,-7.3],[28.5,-10.2],[28.7,-11.2],[22.0,-11.2],[22.0,-11.7],[18.7,-11.7],[18.7,-11.0],[17.1,-11.0],[17.1,-10.2],[15.6,-10.2],[15.6,-5.6],[14.8,-5.6],[14.8,-1.8],[15.1,-1.4],[15.1,1.0],[13.5,1.0]],"t3":[[31.4,1.2],[31.4,9.7],[35.1,9.7],[35.1,9.0],[47.2,9.0],[47.2,9.7],[51.1,9.7],[51.1,1.2],[49.3,1.2],[47.9,1.0],[47.8,-1.6],[48.0,-3.9],[47.2,-4.8],[41.6,-4.8],[41.6,-6.2],[46.7,-6.2],[46.7,-7.3],[48.1,-7.3],[48.1,-10.2],[48.2,-11.2],[41.5,-11.2],[41.5,-11.7],[38.2,-11.7],[38.2,-11.0],[36.6,-11.0],[36.6,-10.2],[35.1,-10.2],[35.1,-5.6],[34.3,-5.6],[34.3,-1.8],[34.6,-1.4],[34.6,1.0],[33.0,1.0]],"t5":[[71.3,1.1],[69.7,1.1],[68.3,1.0],[68.3,-1.3],[68.7,-1.8],[68.7,-3.9],[67.8,-4.8],[62.3,-4.8],[62.3,-6.2],[67.4,-6.2],[67.4,-7.3],[68.8,-7.3],[68.8,-10.3],[68.9,-11.3],[62.2,-11.3],[62.2,-11.7],[58.9,-11.7],[58.9,-11.1],[57.3,-11.0],[57.3,-10.2],[55.8,-10.2],[55.7,-5.8],[55.0,-5.8],[55.0,-1.8],[55.4,-1.4],[55.4,1.0],[52.3,1.1],[52.3,9.3],[56.1,9.3],[56.1,8.5],[67.6,8.5],[67.6,9.3],[71.3,9.3]],"t6":[[71.3,1.1],[71.3,9.3],[75.0,9.3],[75.0,8.5],[86.5,8.5],[86.5,9.3],[90.3,9.3],[90.3,1.2],[88.7,1.2],[87.3,1.0],[87.3,-1.4],[87.6,-1.8],[87.6,-5.8],[86.8,-5.8],[86.8,-9.5],[86.0,-11.0],[83.6,-11.1],[83.6,-11.7],[80.5,-11.7],[80.5,-11.3],[73.7,-11.3],[73.7,-10.3],[73.9,-7.3],[75.3,-7.3],[75.3,-6.3],[80.4,-6.2],[80.4,-4.8],[74.8,-4.8],[73.9,-3.9],[73.9,-1.8],[74.3,-1.3],[74.3,1.0],[72.8,1.0]],"t7":[[108.8,-8.7],[106.1,-7.4],[104.9,-9.4],[105.1,-10.0],[104.0,-11.8],[102.8,-12.2],[98.0,-9.3],[97.2,-10.6],[101.6,-13.2],[101.1,-14.1],[102.3,-14.8],[100.4,-18.3],[94.7,-14.9],[94.4,-15.4],[92.4,-14.3],[91.6,-13.7],[92.0,-13.2],[89.9,-12.0],[89.9,-10.2],[91.9,-7.0],[91.2,-6.5],[93.1,-3.1],[93.6,-3.0],[94.9,-1.0],[93.6,-0.2],[92.3,0.8],[96.3,7.8],[99.6,5.9],[99.2,5.2],[109.2,-0.6],[109.6,0.1],[112.9,-1.8]],"t8":[[109.5,-7.6],[112.9,-1.8],[115.7,-3.3],[115.1,-4.4],[116.9,-5.4],[117.2,-4.9],[122.4,-7.8],[122.3,-8.1],[125.4,-9.9],[125.2,-10.3],[126.2,-10.9],[125.1,-12.7],[126.4,-13.6],[124.0,-17.6],[123.3,-17.3],[121.5,-15.9],[120.9,-16.9],[121.5,-18.4],[120.3,-20.2],[119.2,-20.5],[115.5,-18.4],[115.1,-19.0],[117.2,-20.4],[116.9,-20.9],[118.0,-21.6],[117.4,-22.5],[118.7,-23.1],[117.2,-25.7],[116.8,-26.7],[111.0,-23.4],[110.8,-23.7],[108.0,-22.1],[108.4,-21.5],[106.9,-20.7],[107.3,-19.9],[106.0,-19.2],[108.3,-15.3],[107.5,-14.9],[109.5,-11.5],[110.9,-11.2],[112.2,-9.4],[110.7,-8.5]]},"hkdragoncentre":{"pod":[[9.2,-62.7],[-59.9,20.3],[-17.5,55.1],[-14.8,52.0],[-14.7,52.3],[-6.7,58.7],[14.4,33.4],[16.7,30.8],[18.3,28.7],[10.3,21.8],[15.9,19.2],[20.7,15.4],[22.8,13.1],[24.6,10.5],[25.9,7.5],[26.8,4.3],[27.2,1.4],[28.4,0.0],[36.6,6.9],[51.6,-11.1],[50.7,-12.0],[53.9,-18.6],[48.2,-23.8],[51.3,-27.6]],"tw":[[17.6,-55.6],[13.9,-51.0],[12.1,-52.6],[-2.9,-34.7],[-0.9,-33.1],[-2.5,-31.2],[-7.6,-35.4],[-10.3,-32.1],[-7.1,-29.5],[-7.8,-28.7],[-11.5,-26.6],[-16.2,-23.1],[-20.1,-18.7],[-21.7,-16.2],[-23.2,-13.5],[-24.4,-10.7],[-25.2,-7.8],[-28.5,-10.5],[-31.2,-7.3],[-26.0,-2.9],[-27.6,-1.0],[-29.5,-2.5],[-49.3,21.3],[-47.5,22.8],[-51.3,27.5],[-41.0,36.0],[-37.5,31.9],[-34.9,34.0],[-38.4,38.2],[-30.7,44.6],[-27.2,40.5],[-24.6,42.6],[-28.0,46.8],[-17.7,55.5],[-17.2,54.9],[-16.7,54.1],[-15.2,52.5],[-13.8,50.8],[-12.3,52.2],[7.5,28.5],[5.9,27.1],[7.5,25.1],[11.1,28.0],[13.9,24.8],[10.3,21.8],[15.9,19.2],[20.7,15.4],[22.8,13.1],[24.6,10.5],[25.9,7.5],[26.8,4.3],[27.2,1.4],[28.4,0.0],[32.0,3.0],[34.8,-0.2],[31.1,-3.2],[32.7,-5.1],[34.5,-3.7],[36.0,-5.3],[49.3,-21.5],[47.5,-23.0],[51.3,-27.6]]},"hkleichenguk":{"m":[[10.2,7.3],[9.7,6.8],[4.2,2.5],[1.8,5.2],[0.4,4.0],[-3.5,8.8],[-9.3,4.2],[-11.1,7.2],[1.0,17.2],[2.5,15.6],[3.0,15.9]],"ar":[[-2.8,-19.9],[20.3,-0.3],[2.9,19.9],[-20.2,0.3]]},"hkssppolice":{"m":[[-17.8,-34.3],[-16.7,-33.4],[-28.4,-19.3],[-22.6,-14.4],[-10.3,-29.0],[-7.1,-26.2],[-10.5,-22.3],[16.1,-0.1],[11.6,5.2],[5.8,0.2],[1.3,5.5],[7.2,10.4],[2.9,15.5],[-23.5,-6.5],[-29.5,0.8],[2.8,27.6],[4.3,27.6],[28.8,-1.8],[-14.7,-38.1]],"ax":[[-39.1,-6.1],[-29.3,-17.8],[-23.9,-13.2],[-33.6,-1.6]]},"hkdbs":{"mb":[[21.9,-93.6],[13.2,-93.6],[13.2,-91.8],[-18.7,-91.5],[-18.6,-78.5],[-11.5,-78.5],[-11.5,-80.1],[7.0,-80.1],[7.1,-60.9],[-18.5,-60.7],[-18.4,-51.5],[7.2,-51.6],[7.3,-29.9],[-18.3,-29.9],[-18.3,-27.4],[-18.2,-26.1],[-18.2,-20.5],[4.0,-20.5],[4.1,-14.3],[4.8,-14.4],[7.0,-14.4],[7.1,-11.6],[16.5,-11.7],[16.5,-10.6],[15.0,-10.5],[15.0,-7.2],[21.2,-7.3],[21.1,-10.6],[19.3,-10.6],[19.3,-11.6],[29.1,-11.7],[29.1,-14.4],[32.2,-14.4],[32.1,-20.2],[54.3,-20.3],[54.3,-29.9],[28.6,-29.9],[28.4,-51.5],[54.2,-51.7],[54.1,-61.5],[28.3,-61.3],[28.2,-81.7],[46.8,-81.9],[46.8,-79.1],[54.0,-79.1],[54.0,-91.9],[38.9,-91.9],[38.9,-93.3],[37.4,-93.3],[37.3,-92.0],[34.7,-92.0],[34.7,-93.3],[33.2,-93.2],[33.2,-92.0],[21.8,-92.0]],"nw":[[-73.1,-43.5],[-67.9,-43.5],[-66.5,-43.6],[-65.1,-43.6],[-65.2,-48.5],[-67.9,-48.5],[-69.2,-48.4],[-85.4,-48.3],[-84.9,-17.3],[-73.1,-17.5],[-73.1,-14.0],[-66.7,-14.0],[-66.2,16.7],[-20.0,16.4],[-20.1,4.2],[-53.9,4.5],[-54.1,-14.2],[-20.3,-14.5],[-20.4,-26.6],[-72.9,-26.1]],"ts":[[-53.6,-50.4],[-53.7,-60.7],[-55.3,-60.7],[-55.5,-73.9],[-50.9,-74.0],[-50.9,-78.1],[-33.8,-78.2],[-33.7,-73.1],[-26.5,-73.1],[-26.6,-92.0],[-70.0,-91.8],[-69.8,-83.9],[-76.8,-83.8],[-76.6,-60.5],[-83.0,-60.4],[-83.0,-50.1]],"pa":[[64.6,-32.3],[101.4,-24.4],[102.1,-28.1],[113.7,-25.7],[116.8,-39.5],[116.2,-39.6],[115.6,-39.9],[114.9,-40.0],[114.2,-40.0],[112.9,-40.2],[112.9,-42.5],[112.6,-46.0],[112.4,-47.1],[109.0,-46.6],[108.0,-53.9],[104.4,-53.5],[102.4,-59.1],[100.7,-62.7],[99.7,-64.4],[97.5,-63.1],[96.9,-64.0],[96.5,-64.8],[95.4,-66.3],[94.9,-67.1],[94.3,-67.9],[91.8,-66.2],[91.0,-67.4],[89.2,-69.7],[87.4,-71.6],[86.3,-72.5],[71.5,-59.8],[64.7,-57.1]],"nn":[[-72.8,-17.3],[-85.0,-17.2],[-85.3,-48.3],[-65.2,-48.4],[-65.1,-43.5],[-73.0,-43.5]]},"hkbanyan":{"pod":[[123.2,12.0],[120.5,12.2],[114.6,-77.6],[114.4,-78.4],[113.0,-78.3],[112.4,-78.3],[112.1,-82.9],[115.6,-83.2],[115.1,-90.8],[111.6,-90.6],[111.3,-95.7],[102.3,-95.1],[97.7,-89.7],[97.1,-90.1],[95.9,-88.9],[94.4,-88.0],[93.0,-87.4],[91.8,-86.7],[90.4,-86.2],[89.1,-85.5],[87.8,-84.9],[82.3,-82.9],[76.6,-81.1],[77.9,-77.5],[72.2,-75.6],[71.4,-78.0],[64.1,-75.4],[64.4,-74.4],[62.3,-73.6],[61.1,-73.3],[58.2,-73.4],[55.2,-73.3],[52.3,-72.8],[49.8,-72.0],[47.2,-70.9],[42.5,-68.0],[40.5,-66.2],[38.1,-65.4],[37.7,-66.6],[30.5,-64.1],[31.2,-61.9],[25.7,-60.0],[24.5,-63.6],[-11.4,-51.4],[-10.8,-49.4],[-20.4,-46.2],[-20.6,-46.6],[-27.1,-44.4],[-20.2,60.2],[-1.5,59.0],[1.4,55.6],[7.3,55.1],[10.7,58.1],[94.9,52.6],[97.9,49.2],[103.7,48.7],[107.2,51.7],[125.8,50.5]],"t1":[[22.8,-46.4],[27.0,-46.7],[26.3,-56.7],[17.6,-56.1],[13.1,-60.0],[-11.0,-32.6],[-7.4,-29.3],[-6.7,-19.4],[4.9,-20.2],[4.5,-25.6]],"t2":[[5.0,-18.3],[-6.4,-17.5],[-6.0,-10.3],[-6.9,-10.2],[-6.8,-8.2],[-13.7,-7.6],[-12.6,9.6],[-5.7,9.2],[-5.6,11.3],[-4.2,11.2],[-3.7,18.4],[7.4,17.6],[6.7,7.0],[7.8,5.8],[12.2,5.4],[11.3,-6.8],[7.0,-6.5],[5.8,-7.6]],"t3":[[8.0,26.7],[7.5,19.5],[-3.6,20.3],[-3.0,29.5],[-6.9,33.9],[16.7,54.5],[31.7,53.5],[34.2,50.7],[33.5,39.4],[23.4,40.1]],"t5":[[91.6,14.3],[92.0,21.2],[78.0,37.2],[70.7,37.6],[71.3,48.1],[76.3,52.4],[87.6,51.7],[109.3,26.8],[103.7,21.8],[103.1,13.5]],"t6":[[108.8,-14.0],[107.9,-14.0],[105.5,-13.7],[101.1,-17.7],[100.7,-22.9],[89.1,-22.1],[89.8,-11.7],[88.6,-10.3],[84.5,-10.0],[85.3,2.1],[89.3,1.9],[90.9,3.1],[91.5,13.6],[103.1,12.8],[102.7,7.5],[106.6,3.0],[109.9,2.9]],"t7":[[84.1,-54.6],[84.6,-46.6],[82.1,-46.5],[82.9,-34.3],[86.9,-34.7],[88.4,-33.3],[89.1,-22.9],[89.8,-22.9],[100.6,-23.7],[100.3,-29.0],[104.3,-33.4],[107.4,-33.7],[106.3,-50.5],[103.1,-50.3],[98.8,-54.0],[98.7,-55.6]],"t8":[[98.7,-55.6],[97.9,-68.4],[99.2,-70.1],[110.3,-82.8],[115.6,-83.2],[115.1,-90.8],[111.6,-90.6],[111.3,-95.7],[102.3,-95.1],[97.7,-89.7],[97.1,-90.1],[85.9,-77.4],[86.4,-77.0],[83.8,-73.9],[76.0,-73.3],[76.4,-66.7],[83.6,-60.4],[84.1,-54.6]]},"hkmanhattanhill":{"o":[[-4.2,101.4],[2.7,109.0],[0.2,111.2],[1.8,113.0],[-9.9,123.5],[-11.0,122.3],[-13.9,124.9],[-21.8,115.5],[-25.8,119.4],[-25.1,120.1],[-32.4,128.0],[-43.0,126.2],[3.7,-114.1],[5.2,-113.9],[6.0,-118.3],[47.9,-109.6],[45.6,-99.0],[45.0,-96.9],[39.6,-71.1],[32.9,-67.6],[35.3,-65.1],[35.7,-63.5],[35.1,-60.0],[22.9,-47.9],[23.6,-44.1]],"pod":[[2.8,-126.9],[1.4,-119.7],[0.4,-120.0],[-43.7,120.6],[-43.3,120.7],[-43.6,121.9],[-35.5,123.4],[-35.4,122.3],[-33.6,124.1],[-33.0,124.3],[-32.6,124.3],[-32.0,124.1],[-26.7,117.5],[-28.8,115.2],[-25.1,111.6],[-17.4,119.4],[-16.6,118.7],[-15.3,119.9],[-12.9,117.7],[-12.2,118.3],[-0.4,106.9],[-1.2,106.2],[1.1,103.8],[-0.2,102.5],[0.6,101.5],[-8.0,92.8],[-6.8,91.5],[-8.4,89.8],[-7.3,88.6],[-4.6,89.0],[3.3,45.6],[3.9,45.1],[3.5,44.6],[3.6,43.7],[12.5,-5.3],[13.2,-5.9],[12.7,-6.3],[17.6,-33.0],[15.7,-33.4],[16.0,-35.4],[16.1,-35.8],[17.5,-35.5],[17.6,-44.0],[17.1,-44.0],[17.4,-45.3],[17.8,-45.3],[18.4,-49.1],[18.0,-49.1],[16.8,-48.1],[17.6,-53.6],[17.9,-54.7],[32.9,-69.6],[33.1,-70.2],[33.0,-70.6],[32.8,-71.0],[30.7,-72.8],[31.2,-73.3],[30.9,-73.7],[32.5,-75.1],[33.1,-75.0],[41.0,-118.6]],"t1":[[-32.7,96.0],[-40.4,103.6],[-38.0,106.1],[-36.4,107.4],[-37.7,108.7],[-35.6,110.7],[-35.0,111.0],[-36.2,112.3],[-36.5,111.9],[-38.9,114.4],[-38.3,115.0],[-40.5,117.2],[-33.6,124.1],[-33.0,124.3],[-32.6,124.3],[-32.0,124.1],[-26.7,117.5],[-26.2,118.1],[-25.8,117.7],[-24.8,118.6],[-21.9,115.7],[-21.5,115.2],[-18.6,112.4],[-19.6,111.5],[-19.0,110.9],[-19.4,110.6],[-16.9,108.0],[-16.6,108.4],[-13.9,105.7],[-19.2,100.2],[-20.9,102.0],[-21.8,101.0],[-24.0,103.2],[-25.2,101.8],[-25.2,100.5],[-26.6,100.5],[-27.5,99.6],[-28.4,100.5]],"t2":[[-19.2,100.2],[-13.9,105.7],[-11.0,103.1],[-11.3,102.7],[-8.9,100.2],[-8.5,100.5],[-7.9,100.0],[-7.1,101.0],[-6.9,100.7],[-1.2,95.2],[-2.2,94.1],[-1.5,93.5],[-1.9,93.2],[3.6,88.8],[3.9,88.6],[4.2,87.7],[4.1,87.3],[3.9,87.0],[-2.1,80.8],[-4.2,82.8],[-4.9,82.1],[-7.8,84.9],[-10.2,82.6],[-11.3,83.7],[-13.1,81.9],[-15.6,79.0],[-23.3,86.8],[-20.7,89.3],[-18.7,91.0],[-19.8,92.0],[-19.0,92.8],[-19.0,94.2],[-17.5,94.2],[-16.3,95.4],[-18.4,97.5],[-17.5,98.5]],"t3":[[-26.0,55.7],[-25.0,54.8],[-24.7,55.0],[-23.9,54.2],[-22.6,55.6],[-21.9,55.0],[-19.6,57.3],[-22.0,59.8],[-20.3,61.5],[-20.7,61.9],[-17.6,65.0],[-15.2,62.6],[-15.6,62.2],[-14.2,60.9],[-13.2,61.8],[-7.6,56.2],[-8.2,55.6],[-7.9,55.2],[-8.2,55.0],[0.1,46.7],[0.4,46.5],[1.1,47.2],[3.9,45.1],[2.9,44.0],[4.2,42.7],[5.4,43.8],[5.7,43.6],[6.6,44.5],[9.6,42.0],[8.4,40.8],[9.8,39.4],[10.3,39.8],[13.1,37.8],[13.3,37.5],[13.4,37.2],[13.4,36.8],[13.3,36.5],[11.1,34.4],[11.6,34.0],[8.8,31.2],[7.5,32.4],[5.8,30.6],[3.4,33.1],[2.8,32.4],[2.1,33.1],[-0.1,30.8],[0.5,30.2],[0.2,29.9],[1.3,28.6],[-2.8,24.7],[-4.7,26.5],[-5.1,26.1],[-7.1,28.1],[-6.7,28.4],[-7.8,29.6],[-6.1,31.5],[-7.7,33.1],[-9.2,34.2],[-9.6,33.7],[-9.8,34.1],[-10.8,33.1],[-12.9,35.2],[-12.2,36.0],[-18.5,42.3],[-19.3,41.5],[-21.4,43.6],[-20.5,44.6],[-20.5,45.1],[-22.8,47.4],[-22.5,47.7],[-23.1,48.4],[-24.9,46.5],[-26.1,47.7],[-26.6,47.2],[-28.4,49.1],[-28.0,49.6],[-30.1,51.6]],"t5":[[-19.3,-1.9],[-18.7,-1.4],[-20.8,0.6],[-16.7,4.7],[-15.8,3.7],[-15.4,4.1],[-14.6,3.2],[-13.3,4.6],[-12.7,4.0],[-10.4,6.4],[-12.8,8.8],[-11.0,10.5],[-11.4,10.9],[-8.3,14.0],[-6.0,11.6],[-6.4,11.3],[-5.7,10.6],[-4.9,9.9],[-3.9,10.8],[-1.9,8.8],[-2.9,7.8],[-1.3,6.4],[-0.4,7.3],[1.7,5.3],[1.0,4.5],[1.0,4.0],[9.4,-4.2],[9.6,-4.6],[10.4,-3.8],[13.2,-5.9],[12.1,-6.9],[13.5,-8.3],[14.5,-7.1],[14.9,-7.5],[15.8,-6.5],[18.9,-8.9],[17.6,-10.2],[19.1,-11.7],[19.7,-11.0],[22.4,-13.1],[22.6,-13.4],[22.8,-14.0],[22.7,-14.3],[22.5,-14.7],[20.4,-16.5],[20.8,-17.0],[18.0,-19.9],[16.7,-18.5],[15.0,-20.3],[12.7,-18.0],[12.1,-18.6],[11.3,-18.0],[9.2,-20.2],[9.7,-20.7],[9.5,-21.2],[10.6,-22.4],[8.8,-24.2],[8.4,-24.4],[6.5,-26.4],[4.5,-24.4],[4.1,-24.8],[2.2,-23.0],[2.6,-22.5],[1.3,-21.3],[3.2,-19.5],[1.5,-17.9],[0.1,-16.8],[-0.3,-17.2],[-0.6,-17.0],[-1.5,-17.9],[-3.6,-15.8],[-2.5,-14.5],[-8.9,-8.2],[-10.1,-9.4],[-12.2,-7.3],[-11.2,-6.3],[-11.2,-5.9],[-13.4,-3.7],[-14.9,-5.2],[-16.8,-3.2],[-17.3,-3.8]],"t6":[[-6.4,-51.5],[-5.5,-52.5],[-5.1,-52.2],[-4.3,-53.1],[-2.9,-51.7],[-2.4,-52.3],[0.0,-50.0],[-2.5,-47.5],[-0.7,-45.8],[-1.0,-45.4],[2.0,-42.3],[4.4,-44.7],[4.0,-45.0],[5.4,-46.4],[6.4,-45.4],[8.4,-47.5],[7.5,-48.5],[9.0,-49.9],[9.9,-49.0],[12.1,-51.1],[11.3,-51.7],[11.6,-52.1],[11.3,-52.3],[20.0,-60.8],[20.7,-60.1],[23.6,-62.2],[22.5,-63.3],[23.8,-64.6],[24.9,-63.4],[25.2,-63.7],[26.2,-62.8],[29.3,-65.1],[28.0,-66.5],[29.5,-67.9],[30.0,-67.4],[32.7,-69.4],[32.9,-69.7],[33.0,-70.0],[33.1,-70.4],[33.0,-70.7],[32.8,-71.0],[30.7,-72.8],[31.2,-73.3],[28.4,-76.1],[27.1,-74.9],[25.3,-76.6],[23.0,-74.2],[22.4,-74.9],[21.7,-74.2],[19.5,-76.6],[20.1,-77.0],[19.8,-77.4],[21.0,-78.7],[16.8,-82.6],[14.8,-80.6],[14.4,-81.2],[12.6,-79.2],[13.0,-78.8],[11.7,-77.7],[13.6,-75.8],[12.0,-74.1],[11.7,-74.3],[10.5,-73.0],[10.0,-73.5],[9.8,-73.2],[8.9,-74.2],[6.7,-72.1],[7.9,-70.9],[1.5,-64.6],[0.3,-65.7],[-1.9,-63.6],[-0.8,-62.7],[-1.1,-62.4],[-0.8,-62.2],[-3.1,-59.9],[-4.6,-61.4],[-6.5,-59.5],[-6.9,-60.1],[-8.8,-58.1],[-8.3,-57.6],[-10.4,-55.6]]},"hkpeihomsb":{"m":[[-50.1,-15.7],[-16.0,12.6],[-6.4,1.3],[2.6,8.6],[7.4,13.0],[-2.2,24.1],[24.9,46.7],[49.3,17.5],[-25.7,-45.0]],"ss":[[-13.7,14.6],[-4.4,22.3],[1.5,15.1],[-2.8,11.4],[-1.0,9.3],[-5.8,5.2]]},"hkhkbuach":{"o":[[-29.8,-4.5],[8.7,-17.3],[31.0,-14.7],[33.5,9.9],[13.9,17.1],[-27.2,13.8]],"pod":[[26.9,-41.1],[16.7,-44.0],[8.1,-43.1],[8.3,-41.9],[-2.3,-40.5],[-2.1,-38.6],[-10.9,-37.9],[-10.8,-36.4],[-21.9,-35.5],[-19.2,-6.3],[-23.7,-5.9],[-21.7,11.5],[-17.2,11.0],[-17.1,12.2],[-16.8,12.2],[-12.4,11.7],[-12.3,12.6],[-6.8,12.1],[-6.7,13.1],[-4.7,12.8],[-1.6,12.5],[-1.5,13.3],[1.9,13.0],[3.3,12.7],[6.2,12.5],[7.6,12.3],[9.0,12.2],[9.2,14.6],[23.7,13.1],[23.1,7.3],[26.0,7.1],[23.9,-12.2],[20.9,-12.0],[19.6,-23.7],[19.3,-25.6],[19.0,-28.8],[24.1,-27.4],[24.8,-27.1],[28.4,-26.1],[28.1,-27.7],[27.3,-36.8],[27.3,-37.2]],"tw":[[23.7,13.1],[23.1,7.3],[26.0,7.1],[23.9,-12.2],[20.9,-12.0],[20.3,-16.8],[12.2,-16.1],[10.8,-15.8],[5.4,-15.3],[5.6,-13.7],[1.2,-13.4],[1.3,-12.5],[-4.2,-12.1],[-4.1,-11.0],[-9.3,-10.4],[-9.2,-9.2],[-13.5,-8.9],[-14.5,-8.7],[-14.4,-8.0],[-19.3,-7.4],[-19.2,-6.3],[-23.7,-5.9],[-21.7,11.5],[-17.2,11.0],[-17.1,12.2],[-16.8,12.2],[-12.4,11.7],[-12.3,12.6],[-6.8,12.1],[-6.7,13.1],[-4.7,12.8],[-1.6,12.5],[-1.5,13.3],[1.9,13.0],[3.3,12.7],[6.2,12.5],[7.6,12.3],[9.0,12.2],[9.2,14.6]]},"hkclpclock":{"m":[[21.2,-1.5],[2.1,-17.0],[-2.0,-11.9],[-16.7,-0.4],[-6.2,20.4],[6.8,14.1],[6.3,13.0],[11.3,9.0],[12.2,9.8]],"o":[[-11.1,-13.7],[-2.9,-22.5],[22.1,-0.7],[13.5,10.8],[9.1,15.5],[-5.3,22.7],[-20.7,-10.0]]},"hkstteresa":{"ch":[[-11.3,11.9],[-7.2,11.2],[-2.0,37.2],[3.1,36.2],[3.9,39.5],[10.7,38.4],[9.9,35.0],[21.9,32.9],[21.1,28.4],[13.7,29.8],[9.3,8.3],[14.1,7.5],[13.2,3.0],[14.2,3.0],[13.8,1.4],[15.8,0.9],[14.6,-6.2],[12.4,-5.8],[12.1,-7.5],[11.2,-7.3],[10.2,-11.8],[12.4,-12.2],[12.3,-14.1],[12.2,-14.4],[11.8,-14.9],[11.6,-15.3],[11.2,-15.7],[11.1,-15.9],[10.8,-16.2],[10.4,-16.6],[9.8,-17.1],[9.4,-17.6],[9.1,-17.9],[8.7,-18.2],[8.3,-18.6],[8.0,-18.8],[7.8,-19.1],[7.3,-19.2],[7.0,-19.6],[6.7,-19.6],[6.5,-19.9],[6.2,-20.1],[5.8,-20.4],[5.3,-20.6],[5.0,-20.9],[4.5,-21.1],[4.2,-21.2],[3.9,-21.6],[3.4,-21.8],[3.0,-22.1],[2.6,-22.1],[1.4,-20.9],[0.6,-21.4],[0.4,-21.4],[-0.1,-21.6],[-0.6,-21.8],[-1.0,-21.8],[-1.5,-21.9],[-2.0,-22.1],[-4.0,-22.1],[-4.2,-21.9],[-4.8,-21.9],[-5.2,-21.8],[-5.7,-21.6],[-6.2,-21.4],[-6.9,-21.1],[-7.3,-20.9],[-8.6,-20.1],[-8.9,-19.6],[-9.3,-19.4],[-9.7,-19.1],[-9.8,-18.8],[-11.4,-19.4],[-11.8,-19.1],[-12.6,-18.4],[-12.9,-18.1],[-13.2,-17.6],[-13.6,-17.4],[-13.8,-17.1],[-14.1,-16.6],[-14.4,-16.4],[-14.6,-15.9],[-14.8,-15.7],[-14.9,-15.2],[-15.2,-14.9],[-15.4,-14.7],[-15.8,-14.1],[-15.9,-13.6],[-16.4,-12.8],[-16.4,-12.3],[-16.6,-11.9],[-16.9,-11.4],[-17.1,-11.1],[-17.1,-10.8],[-17.2,-10.4],[-17.4,-10.1],[-17.6,-9.4],[-17.6,-9.1],[-17.8,-8.4],[-17.4,-6.8],[-15.1,-7.2],[-14.2,-2.5],[-15.2,-2.5],[-14.9,-0.7],[-16.9,-0.3],[-15.6,6.7],[-13.6,6.3],[-13.2,7.8],[-12.2,7.8]],"o":[[-16.8,-0.4],[-15.3,-0.7],[-15.7,-2.8],[-14.7,-3.0],[-15.5,-7.2],[-17.5,-6.8],[-17.7,-8.6],[-15.2,-15.0],[-13.5,-17.6],[-11.6,-19.4],[-11.1,-19.0],[-10.4,-18.6],[-9.7,-19.8],[-7.4,-21.5],[-4.7,-22.4],[-1.9,-22.5],[0.9,-21.6],[2.2,-20.7],[3.0,-22.1],[5.8,-20.5],[9.3,-17.8],[12.4,-13.8],[12.7,-12.3],[10.7,-12.0],[11.5,-7.7],[12.6,-7.9],[13.0,-5.8],[14.7,-6.1],[14.9,-4.7],[16.1,1.6],[14.4,1.9],[14.7,3.6],[13.6,3.8],[14.4,8.0],[10.5,8.6],[14.5,30.2],[15.9,29.9],[15.6,28.6],[21.5,27.5],[22.6,33.6],[16.7,34.7],[16.5,33.3],[15.1,33.5],[15.3,34.2],[9.7,35.2],[10.3,38.1],[4.6,39.2],[3.0,39.4],[2.5,36.5],[-2.6,37.5],[-7.3,11.9],[-11.8,12.8],[-12.5,8.5],[-13.6,8.7],[-13.9,7.0],[-15.4,7.3]]},"hkgardenbakery":{"m":[[19.4,8.9],[2.3,-28.8],[-22.9,1.2],[5.8,25.1]]},"hkjaotsungi":{"ha":[[10.0,-18.2],[14.7,-19.9],[6.4,-41.7],[-3.4,-38.0],[4.8,-16.3],[8.0,-17.5],[8.7,-15.8],[10.5,-16.6]],"hb":[[-3.9,-13.8],[-1.0,-14.9],[-9.4,-36.8],[-19.0,-33.1],[-10.8,-11.2],[-7.3,-12.5],[-6.7,-11.0],[-3.3,-12.3]],"hc":[[-21.2,-7.2],[-16.4,-9.1],[-24.7,-30.8],[-34.3,-27.1],[-26.1,-5.3],[-23.1,-6.5],[-22.4,-4.9],[-20.6,-5.5]],"hd":[[-36.1,-1.6],[-31.1,-3.4],[-39.5,-25.2],[-49.3,-21.4],[-41.0,0.3],[-37.8,-0.9],[-37.2,0.8],[-35.4,0.1]],"he":[[-58.8,4.8],[-53.7,4.4],[-55.3,-18.8],[-65.8,-18.0],[-64.3,5.2],[-60.7,4.9],[-60.7,6.6],[-58.7,6.5]],"bf":[[29.7,24.3],[-0.6,21.7],[-1.6,34.8],[28.7,36.9]],"bg":[[20.6,43.9],[-2.4,42.1],[-2.9,49.2],[-2.9,50.2],[-3.0,50.8],[-3.1,51.8],[-3.1,52.6],[19.9,54.3],[20.3,49.2],[20.3,48.2]],"bh":[[19.3,63.1],[-3.6,61.6],[-4.4,72.0],[16.6,73.6],[18.5,73.9]],"bi":[[18.2,82.9],[-5.2,81.3],[-5.9,91.7],[17.4,93.3]],"bj":[[16.9,102.3],[-6.5,100.5],[-7.2,111.2],[16.1,112.8]],"bk":[[15.0,121.9],[-9.7,120.1],[-9.9,121.7],[-7.9,121.8],[-8.7,130.2],[14.3,131.9]],"bl":[[44.9,27.4],[41.6,27.0],[38.9,26.9],[38.3,34.1],[32.8,33.7],[32.4,37.2],[47.1,38.3],[47.4,32.7],[44.6,32.4]],"hh":[[-39.7,67.3],[-26.5,81.7],[-21.5,77.5],[-35.0,62.6]],"ga":[[-51.0,62.3],[-56.7,67.5],[-57.0,67.9],[-33.0,94.2],[-27.2,88.8]],"bn":[[-22.8,125.5],[-14.2,138.6],[-10.7,136.3],[-19.4,123.2]]},"hksspdispensary":{"m":[[-10.6,-5.5],[-9.5,-4.8],[-9.0,-5.4],[-8.2,-4.9],[-6.7,-6.9],[-4.9,-5.5],[-14.4,6.0],[-11.4,8.4],[-5.4,1.1],[2.0,7.0],[1.1,8.1],[5.8,11.8],[7.6,9.6],[6.3,8.6],[11.3,2.5],[-5.7,-11.6]],"o":[[-5.2,-11.5],[-1.9,-8.7],[0.5,-11.5],[14.2,-0.2],[6.8,8.7],[8.1,9.9],[6.3,12.0],[1.6,8.2],[2.3,7.3],[-4.6,1.5],[-12.5,11.0],[-16.3,7.9],[-5.4,-5.1],[-6.9,-6.4],[-8.7,-4.3],[-10.1,-5.5]]}};
+const DI = {"hkluisengchun": {"lv": [4.3, 20.3]}, "hkmeihohouse": {"h": [15.6, 31.5]}, "hkscad": {"l": [22.9, 45.4]}, "hkcitycmc": {"l": [81.7, 120.9]}, "hkjccac": {"l": [14.3, 42.6]}, "hkfestivalwalk": {"pod": [19.2, 36.4], "tw": [36.4, 56.4]}, "hkhkpc": {"tw": [18.1, 50.9]}, "hkmkstadium": {"s1": [7.4, 17.8], "s2": [6.9, 14.3], "s3": [7.1, 17.6], "s4": [7.1, 17.6], "s5": [7.6, 17.8]}, "hkgrandcentury": {"t1": [52.7, 92.1], "t2": [52.7, 92.1], "stn": [6.8, 53], "rp": [52.7, 79.9]}, "hkpioneer": {"pod": [5.4, 20.7], "tw": [20.7, 92]}, "hksinocentre": {"pod": [4.9, 19.8], "tw": [19.8, 81.9]}, "hkmkpolice": {"m": [5.3, 40.8], "old": [5.1, 18.4]}, "hkfayuenmsb": {"pod": [5.7, 21.3], "tw": [19.6, 74.7]}, "hkmacpherson": {"pod": [6.5, 31.8], "tw": [31.8, 99.1]}, "hkolympian": {"lv": [5.3, 30.9], "t1": [23.2, 154.8], "t2": [23.2, 154.8], "t3": [23.2, 154.8], "t5": [23.2, 154.8]}, "hkhermitage": {"pod": [6.4, 40.4], "t1": [40.4, 231.6], "t2": [40.4, 224.7], "t3": [40.4, 217.8], "t6": [40.4, 210.9], "t7": [40.4, 204], "t8": [40.4, 196.8]}, "hkonesilversea": {"pod": [5.2, 51.8], "t1": [51.8, 177.3], "t2": [51.8, 177.3], "t3": [51.8, 177.3], "t5": [51.8, 177.3], "t6": [51.8, 177.3], "t7": [51.8, 177.3], "t8": [51.8, 177.3]}, "hkdragoncentre": {"pod": [4.4, 19.7], "tw": [19.7, 49.5]}, "hkleichenguk": {"m": [7.2, 10.8]}, "hkssppolice": {"m": [4, 20.1]}, "hkdbs": {"mb": [36.9, 47.4], "nw": [36.9, 47], "ts": [37, 47], "pa": [37.2, 56.2]}, "hkbanyan": {"pod": [3.8, 23.5], "t1": [23.5, 153.7], "t2": [23.5, 182.7], "t3": [23.5, 171.1], "t5": [23.5, 174], "t6": [23.5, 182.7], "t7": [23.5, 182.7], "t8": [23.5, 153.7]}, "hkmanhattanhill": {"pod": [3.7, 32.7], "t1": [32.7, 187.3], "t2": [32.7, 187.3], "t3": [32.7, 175.6], "t5": [32.7, 175.6], "t6": [32.7, 175.6]}, "hkpeihomsb": {"m": [4.2, 8.9], "ss": [4.2, 24.6]}, "hkhkbuach": {"pod": [43.5, 56.8], "tw": [56.8, 72.5]}, "hkclpclock": {"m": [13.2, 26.5]}, "hkstteresa": {"ch": [11.9, 30.4]}, "hkgardenbakery": {"m": [8.8, 40.5]}, "hkjaotsungi": {"ha": [54.4, 62.4], "hb": [51.6, 59.7], "hc": [52.5, 60.3], "hd": [52.1, 59.8], "he": [49, 56.8], "bf": [29.3, 40.5], "bg": [28.6, 36.8], "bh": [28.6, 36.9], "bi": [28.6, 36.9], "bj": [28.6, 33.5], "bk": [26.6, 35.4], "bl": [29.5, 32.5], "hh": [19.3, 24.1], "ga": [18.5, 24.7], "bn": [22.8, 27]}, "hksspdispensary": {"m": [4.1, 12.5]}};
+// ---- shared helpers (block-scoped; copied into each of the lm50 HK modules)
+const PI = Math.PI, HP = PI/2, TAU = PI*2;
+const lerp = (a, b, t) => a + (b - a)*t, cl01 = t => t < 0 ? 0 : t > 1 ? 1 : t, sm = t => { t = cl01(t); return t*t*(3 - 2*t); };
+const dsS = c => typeof c === 'string' ? {c, ds:true} : Object.assign({ds:true}, c);
+// triangle batches: many parts of one colour spec become one LTris call
+const mkB = () => { const M = new Map(); return {
+  p(col){ const k = typeof col === 'string' ? col : JSON.stringify(col); let e = M.get(k); if (!e){ e = {col, a:[]}; M.set(k, e); } return e.a; },
+  flush(g){ for (const e of M.values()) if (e.a.length) LTris(g, e.a, e.col); M.clear(); } }; };
+const quadP = (o, a, b, c, d) => o.push(...a, ...b, ...c, ...a, ...c, ...d);
+const triP = (o, a, b, c) => o.push(...a, ...b, ...c);
+function segP(o, a, b, r, n){
+  n = n || 4; const dx = b[0]-a[0], dy = b[1]-a[1], dz = b[2]-a[2], L = Math.hypot(dx, dy, dz); if (L < 1e-4) return;
+  const d = [dx/L, dy/L, dz/L], up = Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  let ux = d[1]*up[2]-d[2]*up[1], uy = d[2]*up[0]-d[0]*up[2], uz = d[0]*up[1]-d[1]*up[0]; const ul = Math.hypot(ux, uy, uz); ux /= ul; uy /= ul; uz /= ul;
+  const vx = d[1]*uz-d[2]*uy, vy = d[2]*ux-d[0]*uz, vz = d[0]*uy-d[1]*ux;
+  const ring = p => { const R = []; for (let i = 0; i < n; i++){ const t = (i + 0.5)/n*TAU, c = Math.cos(t)*r, s = Math.sin(t)*r; R.push([p[0]+ux*c+vx*s, p[1]+uy*c+vy*s, p[2]+uz*c+vz*s]); } return R; };
+  const A = ring(a), Bq = ring(b);
+  for (let i = 0; i < n; i++){ const j = (i+1) % n; quadP(o, A[i], A[j], Bq[j], Bq[i]); }
+}
+const rotQ = (cx, cz, ry) => { const c = Math.cos(ry || 0), s = Math.sin(ry || 0); return (x, y, z) => [cx + x*c + z*s, y, cz - x*s + z*c]; };
+function boxP(o, w, h, d, x, y, z, ry){
+  const R = rotQ(x, z, ry), hw = w/2, hd = d/2;
+  const P = [R(-hw, y, -hd), R(hw, y, -hd), R(hw, y, hd), R(-hw, y, hd), R(-hw, y+h, -hd), R(hw, y+h, -hd), R(hw, y+h, hd), R(-hw, y+h, hd)];
+  for (const [a, b, c, e] of [[0,1,2,3],[4,7,6,5],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]]) quadP(o, P[a], P[b], P[c], P[e]);
+}
+// a box from plan point a to b (width w across), y0..y1
+function wallP(o, a, b, w, y0, y1){ const dx = b[0]-a[0], dz = b[1]-a[1], L = Math.hypot(dx, dz); if (L < 1e-3) return; boxP(o, L, y1 - y0, w, (a[0]+b[0])/2, y0, (a[1]+b[1])/2, -Math.atan2(dz, dx)); }
+function loftP(o, secs, cap){
+  const n = secs[0].length;
+  for (let s = 0; s < secs.length - 1; s++) for (let i = 0; i < n; i++){ const j = (i+1) % n; quadP(o, secs[s][i], secs[s][j], secs[s+1][j], secs[s+1][i]); }
+  if (cap){ const t = secs[secs.length - 1], c = [0, 0, 0]; for (const p of t){ c[0] += p[0]/n; c[1] += p[1]/n; c[2] += p[2]/n; } for (let i = 0; i < n; i++) o.push(...c, ...t[i], ...t[(i+1) % n]); }
+}
+// open strip loft (no wrap-around)
+function stripP(o, secs){ for (let s = 0; s < secs.length - 1; s++) for (let i = 0; i < secs[s].length - 1; i++) quadP(o, secs[s][i], secs[s][i+1], secs[s+1][i+1], secs[s+1][i]); }
+const area2 = P => { let s = 0; for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length]; s += a[0]*b[1] - b[0]*a[1]; } return s/2; };
+const cenP = P => { let x = 0, z = 0; for (const p of P){ x += p[0]; z += p[1]; } return [x/P.length, z/P.length]; };
+const bbP = P => { let a = [1e9, 1e9, -1e9, -1e9]; for (const p of P){ a[0] = Math.min(a[0], p[0]); a[1] = Math.min(a[1], p[1]); a[2] = Math.max(a[2], p[0]); a[3] = Math.max(a[3], p[1]); } return a; };
+const shiftP = (P, dx, dz) => P.map(p => [p[0] + dx, p[1] + dz]);
+function offP(P, d){
+  const n = P.length, s = area2(P) > 0 ? 1 : -1, L = [];
+  for (let i = 0; i < n; i++){ const a = P[i], b = P[(i+1) % n], ex = b[0]-a[0], ez = b[1]-a[1], l = Math.hypot(ex, ez) || 1; L.push([a[0] - ez/l*s*d, a[1] + ex/l*s*d, ex, ez]); }
+  const out = [];
+  for (let i = 0; i < n; i++){ const p = L[(i + n - 1) % n], q = L[i], den = p[2]*q[3] - p[3]*q[2];
+    if (Math.abs(den) < 1e-6){ out.push([q[0], q[1]]); continue; }
+    const t = ((q[0]-p[0])*q[3] - (q[1]-p[1])*q[2])/den; let x = p[0] + p[2]*t, z = p[1] + p[3]*t;
+    const ox = P[i][0], oz = P[i][1], dd = Math.hypot(x - ox, z - oz), mx = Math.abs(d)*2.5;
+    if (dd > mx){ x = ox + (x - ox)/dd*mx; z = oz + (z - oz)/dd*mx; }
+    out.push([x, z]); }
+  return out;
+}
+const outN = (P, i) => { const s = area2(P) > 0 ? 1 : -1, a = P[i], b = P[(i+1) % P.length], ex = b[0]-a[0], ez = b[1]-a[1], l = Math.hypot(ex, ez) || 1; return [ez/l*s, -ex/l*s]; };
+const inPoly = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++){ const a = P[i], b = P[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0]-a[0])*(z-a[1])/(b[1]-a[1]) + a[0]) c = !c; } return c; };
+const dSeg = (x, z, a, b) => { const ex = b[0]-a[0], ez = b[1]-a[1], L2 = ex*ex + ez*ez || 1, t = cl01(((x-a[0])*ex + (z-a[1])*ez)/L2); return Math.hypot(x - a[0] - ex*t, z - a[1] - ez*t); };
+const dPoly = (P, x, z) => { let d = 1e9; for (let i = 0; i < P.length; i++) d = Math.min(d, dSeg(x, z, P[i], P[(i+1) % P.length])); return d; };
+const dLine = (L, x, z) => { let d = 1e9; for (let i = 0; i < L.length - 1; i++) d = Math.min(d, dSeg(x, z, L[i], L[i+1])); return d; };
+const triang = P => THREE.ShapeUtils.triangulateShape(P.map(p => new THREE.Vector2(p[0], p[1])), []);
+// clip a polygon to the half plane a*x + b*z + c >= 0
+function clipP(P, a, b, c){ const out = [], f = p => a*p[0] + b*p[1] + c;
+  for (let i = 0; i < P.length; i++){ const p = P[i], q = P[(i+1) % P.length], fp = f(p), fq = f(q);
+    if (fp >= 0) out.push(p); if ((fp >= 0) !== (fq >= 0)){ const t = fp/(fp - fq); out.push([p[0] + (q[0]-p[0])*t, p[1] + (q[1]-p[1])*t]); } }
+  return out; }
+// walls of a plan polygon from y0 (number or f(x, z)) up to ytop (number or f) and its top cap
+function prismP(o, P, y0, ytop, noTop, bottom){
+  const f = typeof ytop === 'function' ? ytop : () => ytop, f0 = typeof y0 === 'function' ? y0 : () => y0;
+  for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length]; quadP(o, [a[0], f0(a[0], a[1]), a[1]], [b[0], f0(b[0], b[1]), b[1]], [b[0], f(b[0], b[1]), b[1]], [a[0], f(a[0], a[1]), a[1]]); }
+  if (!noTop) for (const t of triang(P)) for (const k of t){ const p = P[k]; o.push(p[0], f(p[0], p[1]), p[1]); }
+  if (bottom) for (const t of triang(P)) for (const k of t){ const p = P[k]; o.push(p[0], f0(p[0], p[1]), p[1]); }
+}
+const flatP = (o, P, y) => { for (const t of triang(P)) for (const k of t){ const p = P[k]; o.push(p[0], typeof y === 'function' ? y(p[0], p[1]) : y, p[1]); } };
+// floor bands round a polygon every `step` between y0 and y1
+function bandsP(o, P, y0, y1, step, bh, off, edges){
+  off = off || 0.12;
+  for (let i = 0; i < P.length; i++){ if (edges && !edges(i)) continue;
+    const a = P[i], b = P[(i+1) % P.length]; if (Math.hypot(b[0]-a[0], b[1]-a[1]) < 0.3) continue; const [nx, nz] = outN(P, i);
+    for (let y = y0 + step; y < y1 - 0.3; y += step) quadP(o, [a[0]+nx*off, y, a[1]+nz*off], [b[0]+nx*off, y, b[1]+nz*off], [b[0]+nx*off, y+bh, b[1]+nz*off], [a[0]+nx*off, y+bh, a[1]+nz*off]);
+  }
+}
+// vertical strips about `sp` apart, `w` wide, `off` proud of the walls (a fin with depth when dep is given)
+function mullP(o, P, y0, y1, sp, w, off, edges, dep){
+  for (let i = 0; i < P.length; i++){ if (edges && !edges(i)) continue;
+    const a = P[i], b = P[(i+1) % P.length], ex = b[0]-a[0], ez = b[1]-a[1], L = Math.hypot(ex, ez); if (L < sp*0.6) continue;
+    const [nx, nz] = outN(P, i), n = Math.max(1, Math.round(L/sp)), ux = ex/L, uz = ez/L;
+    for (let k = 0; k <= n; k++){
+      const t = k/n, x = a[0] + ex*t + nx*off, z = a[1] + ez*t + nz*off;
+      if (dep) { boxP(o, w, y1 - y0, dep, x + nx*dep/2, y0, z + nz*dep/2, -Math.atan2(uz, ux)); continue; }
+      const p = [x - ux*w/2, z - uz*w/2], q = [x + ux*w/2, z + uz*w/2];
+      quadP(o, [p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]]); }
+  }
+}
+// window slots in bays along every edge, rows every fh
+function winsP(o, P, y0, y1, fh, sp, ww, wh, off, edges){
+  for (let i = 0; i < P.length; i++){ if (edges && !edges(i)) continue;
+    const a = P[i], b = P[(i+1) % P.length], ex = b[0]-a[0], ez = b[1]-a[1], L = Math.hypot(ex, ez); if (L < sp) continue;
+    const [nx, nz] = outN(P, i), n = Math.floor(L/sp), ux = ex/L, uz = ez/L, s0 = (L - n*sp)/2 + sp/2;
+    for (let y = y0; y + wh <= y1 + 0.01; y += fh) for (let k = 0; k < n; k++){
+      const s = s0 + k*sp, x = a[0] + ux*s + nx*off, z = a[1] + uz*s + nz*off;
+      quadP(o, [x - ux*ww/2, y, z - uz*ww/2], [x + ux*ww/2, y, z + uz*ww/2], [x + ux*ww/2, y + wh, z + uz*ww/2], [x - ux*ww/2, y + wh, z - uz*ww/2]); }
+  }
+}
+function lineRingP(o, P, y, r, n){ for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length]; segP(o, [a[0], y, a[1]], [b[0], y, b[1]], r, n || 3); } }
+function lineP(o, L, y, r, n){ for (let i = 0; i < L.length - 1; i++) segP(o, [L[i][0], typeof y === 'function' ? y(L[i][0], L[i][1]) : y, L[i][1]], [L[i+1][0], typeof y === 'function' ? y(L[i+1][0], L[i+1][1]) : y, L[i+1][1]], r, n || 3); }
+// railing along a polyline: posts every `sp`, top rail
+function railP(o, L, yf, h, sp, closed){
+  const Q = closed ? L.concat([L[0]]) : L;
+  for (let i = 0; i < Q.length - 1; i++){ const a = Q[i], b = Q[i+1], d = Math.hypot(b[0]-a[0], b[1]-a[1]), n = Math.max(1, Math.round(d/sp));
+    for (let k = 0; k < n; k++){ const t = k/n, x = a[0] + (b[0]-a[0])*t, z = a[1] + (b[1]-a[1])*t, y = yf(x, z); boxP(o, 0.12, h, 0.12, x, y, z, 0); }
+    const ya = yf(a[0], a[1]), yb = yf(b[0], b[1]); segP(o, [a[0], ya + h, a[1]], [b[0], yb + h, b[1]], 0.06, 3); }
+}
+function treeP(B, x, y, z, s, crown, trunk, tall){
+  const th = (tall ? 4.5 : 2.6)*s;
+  segP(B.p(trunk || '#5d4a3a'), [x, y, z], [x, y + th, z], 0.22*s, 3);
+  const c = B.p(crown || '#557f3c'), R = (tall ? 1.9 : 2.3)*s, cy = y + th + R*0.5, top = [x, cy + R*(tall ? 2.2 : 0.85), z], bot = [x, cy - R*0.6, z], ring = [];
+  for (let i = 0; i < 6; i++){ const a = i/6*TAU + s; ring.push([x + Math.cos(a)*R, cy, z + Math.sin(a)*R]); }
+  for (let i = 0; i < 6; i++){ const j = (i+1) % 6; triP(c, top, ring[j], ring[i]); triP(c, bot, ring[i], ring[j]); }
+}
+// resample a closed polygon to n points evenly by perimeter
+function resP(P, n){ const L = [0]; for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length]; L.push(L[i] + Math.hypot(b[0]-a[0], b[1]-a[1])); }
+  const T = L[P.length], out = []; let j = 0;
+  for (let k = 0; k < n; k++){ const s = k/n*T; while (j < P.length - 1 && L[j+1] < s) j++; const a = P[j], b = P[(j+1) % P.length], t = (s - L[j])/((L[j+1] - L[j]) || 1); out.push([a[0] + (b[0]-a[0])*t, a[1] + (b[1]-a[1])*t]); }
+  return out; }
+// the polygon boundary point in direction th from c (ray cast; last hit)
+function rayP(P, c, th){ const dx = Math.cos(th), dz = Math.sin(th); let best = 0;
+  for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length], ex = b[0]-a[0], ez = b[1]-a[1], den = dx*ez - dz*ex; if (Math.abs(den) < 1e-9) continue;
+    const t = ((a[0]-c[0])*ez - (a[1]-c[1])*ex)/den, u = ((a[0]-c[0])*dz - (a[1]-c[1])*dx)/den; if (t > 0 && u >= 0 && u <= 1) best = Math.max(best, t); }
+  return best; }
+// ground of the app under a landmark, relative to its base (local y); rot must be 0. Falls back to flat ground outside the app/kit.
+function mkG(lat, lon){
+  try { if (typeof hC === 'function' && typeof sgXY === 'function' && LMCTX && LMCTX.u && LMCTX.u.base){ const q = sgXY(lat, lon), b = LMCTX.u.base.value; return (x, z) => hC(q[0] + x, q[1] - z) - b; } } catch (e){}
+  return () => 0;
+}
+const gMin = (G, P) => { let m = 1e9; for (const p of P) m = Math.min(m, G(p[0], p[1])); const c = cenP(P); return Math.min(m, G(c[0], c[1])); };
+const gMax = (G, P) => { let m = -1e9; for (const p of P) m = Math.max(m, G(p[0], p[1])); const c = cenP(P); return Math.max(m, G(c[0], c[1])); };
+// custom night emissive add-on for one material (vLP = local position, uTime / uNight from the kit)
+function lmPatch(spec, glsl, tag){
+  const m = lmMat(spec); if (m.userData.hkc) return m; m.userData.hkc = 1;
+  const base = m.onBeforeCompile;
+  m.onBeforeCompile = function hkcGlow(sh){
+    base(sh);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLP = transformed;');
+    const code = '\n{ vec3 lp = vLP; vec3 ledC = vec3(0.0);\n' + glsl + '\n totalEmissiveRadiance += ledC * uNight; }\n';
+    const fs = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLP;');
+    sh.fragmentShader = fs.indexOf('totalEmissiveRadiance += em * uNight;') >= 0 ? fs.replace('totalEmissiveRadiance += em * uNight;', 'totalEmissiveRadiance += em * uNight;' + code) : fs.replace('#include <aomap_fragment>', code + '#include <aomap_fragment>');
+  };
+  const ck = 'hkc|' + (tag || '') + '|' + glsl.length + '|' + String(base).length;
+  m.customProgramCacheKey = () => ck;
+  return m;
+}
+
+
+// ---- hk50a kit (shared with hk50e) (block-scoped)
+const LL = (lat, lon, x, z) => ({lat:+(lat - z/110734.9).toFixed(7), lon:+(lon + x/103014.2).toFixed(7)});
+const cenA = P => { let a = 0, x = 0, z = 0; for (let i = 0; i < P.length; i++){ const p = P[i], q = P[(i+1) % P.length], c = p[0]*q[1] - q[0]*p[1]; a += c; x += (p[0] + q[0])*c; z += (p[1] + q[1])*c; } return Math.abs(a) < 1e-6 ? cenP(P) : [x/(3*a), z/(3*a)]; };
+// oriented frame of a plan polygon: u along the long side, v across; ob.p(u, v) -> plan [x, z]
+function obE(P, ang){
+  let best = null;
+  const tryA = an => { const c = Math.cos(an), s = Math.sin(an); let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+    for (const p of P){ const u = p[0]*c + p[1]*s, v = -p[0]*s + p[1]*c; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+    const A = (u1 - u0)*(v1 - v0); if (!best || A < best.A - 1e-6) best = {A, an, u0, u1, v0, v1}; };
+  if (ang !== undefined) tryA(ang); else for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length]; if (Math.hypot(b[0]-a[0], b[1]-a[1]) > 0.5) tryA(Math.atan2(b[1]-a[1], b[0]-a[0])); }
+  let {an, u0, u1, v0, v1} = best;
+  if (ang === undefined && v1 - v0 > u1 - u0){ an += HP; const t0 = u0, t1 = u1; u0 = v0; u1 = v1; v0 = -t1; v1 = -t0; }
+  const c = Math.cos(an), s = Math.sin(an), uc = (u0 + u1)/2, vc = (v0 + v1)/2, cx = uc*c - vc*s, cz = uc*s + vc*c;
+  const p = (u, v) => [cx + u*c - v*s, cz + u*s + v*c];
+  return {cx, cz, a:an, c, s, L:u1 - u0, W:v1 - v0, p, ry:-an,
+    loc:(x, z) => { const dx = x - cx, dz = z - cz; return [dx*c + dz*s, -dx*s + dz*c]; },
+    rect:(a0, a1, b0, b1) => [p(a0, b0), p(a1, b0), p(a1, b1), p(a0, b1)]};
+}
+// 3-D point in an oriented frame
+const o3 = (ob, u, y, v) => { const q = ob.p(u, v); return [q[0], y, q[1]]; };
+// box in an oriented frame (u0..u1, v0..v1, y0..y1)
+function boxO(o, ob, u0, u1, v0, v1, y0, y1){ const q = ob.p((u0 + u1)/2, (v0 + v1)/2); boxP(o, u1 - u0, y1 - y0, v1 - v0, q[0], y0, q[1], ob.ry); }
+// hip roof over the oriented rectangle u0..u1 x v0..v1 at eaves y, rise h (ridge along the longer side)
+function hipO(o, ob, u0, u1, v0, v1, y, h){
+  const du = u1 - u0, dv = v1 - v0, P = (u, v, yy) => o3(ob, u, yy, v);
+  if (du >= dv){ const k = dv/2, vc = (v0 + v1)/2, r1 = P(u0 + k, vc, y + h), r2 = P(u1 - k, vc, y + h), A = P(u0, v0, y), B = P(u1, v0, y), C = P(u1, v1, y), E = P(u0, v1, y);
+    triP(o, A, r1, r2); triP(o, A, r2, B); triP(o, C, r2, r1); triP(o, C, r1, E); triP(o, E, r1, A); triP(o, B, r2, C); }
+  else { const k = du/2, uc = (u0 + u1)/2, r1 = P(uc, v0 + k, y + h), r2 = P(uc, v1 - k, y + h), A = P(u0, v0, y), B = P(u1, v0, y), C = P(u1, v1, y), E = P(u0, v1, y);
+    triP(o, A, r1, B); triP(o, B, r1, r2); triP(o, B, r2, C); triP(o, C, r2, E); triP(o, E, r2, r1); triP(o, E, r1, A); }
+}
+// gable roof (ridge along u when alongU, else along v) with the two gable triangles in `og` (walls) when given
+function gableO(o, ob, u0, u1, v0, v1, y, h, alongU, og){
+  const P = (u, v, yy) => o3(ob, u, yy, v);
+  if (alongU){ const vc = (v0 + v1)/2, A = P(u0, v0, y), B = P(u1, v0, y), C = P(u1, v1, y), E = P(u0, v1, y), r1 = P(u0, vc, y + h), r2 = P(u1, vc, y + h);
+    quadP(o, A, B, r2, r1); quadP(o, C, E, r1, r2); if (og){ triP(og, A, r1, E); triP(og, B, C, r2); } }
+  else { const uc = (u0 + u1)/2, A = P(u0, v0, y), B = P(u1, v0, y), C = P(u1, v1, y), E = P(u0, v1, y), r1 = P(uc, v0, y + h), r2 = P(uc, v1, y + h);
+    quadP(o, A, r1, r2, E); quadP(o, B, C, r2, r1); if (og){ triP(og, A, B, r1); triP(og, C, E, r2); } }
+}
+// tile ribs (pan and roll tiles) down both slopes of a gable / hip whose ridge runs along u (or v)
+function ribsO(o, ob, u0, u1, v0, v1, y, h, alongU, sp){
+  sp = sp || 0.55; const P = (u, v, yy) => o3(ob, u, yy, v), e = 0.05;
+  if (alongU){ const vc = (v0 + v1)/2; for (let u = u0 + sp/2; u < u1; u += sp){ for (const vv of [v0, v1]){ const a = P(u - 0.07, vv, y + e), b = P(u + 0.07, vv, y + e), c = P(u + 0.07, vc, y + h + e), d = P(u - 0.07, vc, y + h + e); quadP(o, a, b, c, d); } } }
+  else { const uc = (u0 + u1)/2; for (let v = v0 + sp/2; v < v1; v += sp){ for (const uu of [u0, u1]){ const a = P(uu, v - 0.07, y + e), b = P(uu, v + 0.07, y + e), c = P(uc, v + 0.07, y + h + e), d = P(uc, v - 0.07, y + h + e); quadP(o, a, b, c, d); } } }
+}
+// arch head profile: height above the springing at t in [0, 1] across a clear span s (kind 'r' round, 'p' pointed, 's' segmental)
+function archF(kind, s, t){ const x = 2*t - 1;
+  if (kind === 'p'){ const R = s*0.8, ax = Math.abs(x)*s/2, c = R - s/2; return Math.sqrt(Math.max(0, R*R - (ax + c)*(ax + c))); }
+  if (kind === 's') return s*0.18*(1 - x*x);
+  return s/2*Math.sqrt(Math.max(0, 1 - x*x)); }
+// an arcade wall along plan segment a -> b (outward normal side = +n): n bays of arches between piers, from y0 to yTop,
+// openings `oh` high to the springing; spandrels and piers in oW, the dark recess behind the openings in oD (optional)
+function arcadeP(oW, oD, a, b, y0, yTop, nb, oh, pw, dep, kind){
+  const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); if (L < 1) return;
+  const ux = dx/L, uz = dz/L, nx = uz, nz = -ux, bay = L/nb, s = bay - pw, P = (t, y, w) => [a[0] + ux*t + nx*w, y, a[1] + uz*t + nz*w];
+  for (let i = 0; i <= nb; i++){ const t = i*bay, q = P(t, 0, 0); boxP(oW, pw, oh + (yTop - y0 - oh), dep, q[0], y0, q[2], -Math.atan2(uz, ux)); }
+  const ys = y0 + oh, N = 8;
+  for (let i = 0; i < nb; i++){ const t0 = i*bay + pw/2;
+    for (let k = 0; k < N; k++){ const ta = k/N, tb = (k + 1)/N, xa = t0 + s*ta, xb = t0 + s*tb, ha = Math.min(yTop - ys, archF(kind, s, ta)), hb = Math.min(yTop - ys, archF(kind, s, tb));
+      for (const w of [dep/2, -dep/2]) quadP(oW, P(xa, ys + ha, w), P(xb, ys + hb, w), P(xb, yTop, w), P(xa, yTop, w));
+      quadP(oW, P(xa, ys + ha, dep/2), P(xa, ys + ha, -dep/2), P(xb, ys + hb, -dep/2), P(xb, ys + hb, dep/2)); }
+    if (oD){ const q0 = P(t0, 0, -dep/2 - 1.6), q1 = P(t0 + s, 0, -dep/2 - 1.6); quadP(oD, [q0[0], y0, q0[2]], [q1[0], y0, q1[2]], [q1[0], yTop, q1[2]], [q0[0], yTop, q0[2]]); }
+  }
+  // top beam
+  const m = P(L/2, 0, 0); boxP(oW, L + pw, 0.35, dep + 0.1, m[0], yTop - 0.05, m[2], -Math.atan2(uz, ux));
+}
+// balustrade along a segment: rail, base, balusters every sp
+function balP(o, a, b, y, h, sp){ const L = Math.hypot(b[0]-a[0], b[1]-a[1]); if (L < 0.5) return; const n = Math.max(1, Math.round(L/sp));
+  wallP(o, a, b, 0.3, y, y + 0.15); wallP(o, a, b, 0.32, y + h - 0.12, y + h);
+  for (let k = 0; k <= n; k++){ const t = k/n; boxP(o, 0.13, h - 0.27, 0.13, a[0] + (b[0]-a[0])*t, y + 0.15, a[1] + (b[1]-a[1])*t, 0); } }
+// chimney stack
+function chimP(o, oc, x, z, y0, y1, w){ boxP(o, w, y1 - y0, w*0.8, x, y0, z, 0); boxP(oc, w + 0.25, 0.3, w*0.8 + 0.25, x, y1, z, 0); }
+// abstract shop signs (no letters): flat coloured panels hung off a facade edge, self-lit at night
+const SIGNC = ['#c83c32', '#e0b23a', '#2f7fb8', '#3c9a5c', '#d8d2c4', '#8a3c8c', '#e07a2e'];
+function signsP(B, a, b, y0, y1, n, out, rng){
+  const dx = b[0]-a[0], dz = b[1]-a[1], L = Math.hypot(dx, dz); if (L < 2) return; const ux = dx/L, uz = dz/L, nx = uz*out, nz = -ux*out;
+  for (let i = 0; i < n; i++){ const t = (i + 0.5)/n*L, w = Math.min(L/n*0.8, 2.5 + rng()*3), h = 0.9 + rng()*1.4, y = y0 + rng()*(y1 - y0 - h), col = SIGNC[(rng()*SIGNC.length) | 0];
+    const x = a[0] + ux*t + nx*0.25, z = a[1] + uz*t + nz*0.25;
+    boxP(B.p({c:col, glow:col, gk:0.55}), w, h, 0.18, x, y, z, -Math.atan2(uz, ux)); }
+}
+// per-floor window bands on every edge of P: glass band in og (lit spec), spandrel in the walls
+function floorsP(og, P, y0, y1, fh, gh, off){ off = off || 0.06;
+  for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length]; if (Math.hypot(b[0]-a[0], b[1]-a[1]) < 0.8) continue; const [nx, nz] = outN(P, i);
+    for (let y = y0; y + 0.5 < y1; y += fh){ const t = Math.min(y + gh, y1 - 0.1); quadP(og, [a[0]+nx*off, y, a[1]+nz*off], [b[0]+nx*off, y, b[1]+nz*off], [b[0]+nx*off, t, b[1]+nz*off], [a[0]+nx*off, t, a[1]+nz*off]); } } }
+// a stepped AC / balcony relief on residential facades: small boxes every bay and floor (deterministic)
+function acP(o, P, y0, y1, fh, sp, rng, p){ for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length], ex = b[0]-a[0], ez = b[1]-a[1], L = Math.hypot(ex, ez); if (L < sp) continue;
+  const [nx, nz] = outN(P, i), n = Math.floor(L/sp), ux = ex/L, uz = ez/L;
+  for (let y = y0 + 1.1; y + 0.8 < y1; y += fh) for (let k = 0; k < n; k++){ if (rng() > (p || 0.45)) continue; const t = (k + 0.5)*L/n; boxP(o, 0.9, 0.6, 0.55, a[0] + ux*t + nx*0.3, y, a[1] + uz*t + nz*0.3, -Math.atan2(uz, ux)); } } }
+
+// ---- generic pieces (from hk50a / hk50b)
+// offset a plan polygon: d > 0 outward, d < 0 inward (offP of the shared helpers takes the opposite sign)
+const offO = (P, d) => offP(P, -d);
+function hipAny(o, P, y, h, ins){ const Q = offO(P, -ins), n = P.length;
+  for (let i = 0; i < n; i++){ const j = (i+1) % n; quadP(o, [P[i][0], y, P[i][1]], [P[j][0], y, P[j][1]], [Q[j][0], y + h, Q[j][1]], [Q[i][0], y + h, Q[i][1]]); }
+  flatP(o, Q, y + h); }
+function parP(o, P, y, h, t){ for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length]; wallP(o, a, b, t || 0.25, y, y + h); } }
+const edgeTo = (P, dx, dz, minL) => { let bi = 0, bs = -1e9; for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length], L = Math.hypot(b[0]-a[0], b[1]-a[1]); if (L < (minL || 5)) continue; const [nx, nz] = outN(P, i), sc = nx*dx + nz*dz + L*0.002; if (sc > bs){ bs = sc; bi = i; } } return bi; };
+const E = (P, i) => [P[i], P[(i+1) % P.length]];
+const place = (key, lat, lon) => SG_PLACES.push({type:key, lat, lon, rot:0});
+// a secondary key built from part of a target's rings: rings shifted by -c, placed at the anchor + c
+const placeSub = (key, k, c) => SG_PLACES.push(Object.assign({type:key, rot:0}, LL(TGT[k][0], TGT[k][1], c[0], c[1])));
+const ringsC = (k, names) => cenA([].concat(...names.map(n => D[k][n])));
+const stripU = (P, ob, a, b) => { const n = [ob.c, ob.s]; let Q = clipP(P, n[0], n[1], -(a + ob.cx*n[0] + ob.cz*n[1])); Q = clipP(Q, -n[0], -n[1], b + ob.cx*n[0] + ob.cz*n[1]); return Q; };
+const stripV = (P, ob, a, b) => { const n = [-ob.s, ob.c]; let Q = clipP(P, n[0], n[1], -(a + ob.cx*n[0] + ob.cz*n[1])); Q = clipP(Q, -n[0], -n[1], b + ob.cx*n[0] + ob.cz*n[1]); return Q; };
+const TGT = {hkluisengchun:[22.324757, 114.165108], hkmeihohouse:[22.334009, 114.163688], hkscad:[22.335475, 114.162828], hkjccac:[22.33477, 114.165675], hkcitycmc:[22.340127, 114.168494], hkfestivalwalk:[22.337298, 114.174629], hkhkpc:[22.336155, 114.175752], hkmkstadium:[22.325979, 114.172874], hkgrandcentury:[22.323063, 114.171957], hkpioneer:[22.32256, 114.169051], hksinocentre:[22.316105, 114.170289], hkmkpolice:[22.324441, 114.168925], hkfayuenmsb:[22.32076, 114.170559], hkmacpherson:[22.318626, 114.172818], hkolympian:[22.316629, 114.162012], hkhermitage:[22.317622, 114.16481], hkonesilversea:[22.317511, 114.15533], hkdragoncentre:[22.331089, 114.159778], hkleichenguk:[22.33801, 114.16001], hkssppolice:[22.330117, 114.159051], hkdbs:[22.322966, 114.17405], hkbanyan:[22.334336, 114.147128], hkmanhattanhill:[22.335116, 114.142401], hkpeihomsb:[22.329281, 114.161013], hkhkbuach:[22.341163, 114.179621], hkclpclock:[22.321454, 114.177219], hkstteresa:[22.326273, 114.178009], hkgardenbakery:[22.333873, 114.162617], hkjaotsungi:[22.338617, 114.142354], hksspdispensary:[22.326694, 114.161655]};
+// page ground relative to the landmark's placed base; offline (kit: base 0) relative to the ground at the anchor, so the preview stands at y ~ 0
+const G0 = k => { const G = mkG(TGT[k][0], TGT[k][1]); try { if (LMCTX && LMCTX.u && LMCTX.u.base && LMCTX.u.base.value === 0){ const g = G(0, 0); return (x, z) => G(x, z) - g; } } catch (e){} return G; };
+// LandsD levels: the reference ring's base (mPD) sits on the page ground under that ring; every other LandsD base / top keeps its real offset
+function mkZ(k, ref, c){
+  const G1 = G0(k), G = c ? (x, z) => G1(x + c[0], z + c[1]) : G1, P = c ? shiftP(D[k][ref], -c[0], -c[1]) : D[k][ref], g0 = gMin(G, P) + 0.15, b0 = DI[k][ref][0];
+  return {G, g0, y:m => g0 + (m - b0), top:nm => g0 + DI[k][nm][1] - b0, base:nm => g0 + DI[k][nm][0] - b0,
+    foot:(Q, y) => Math.min(gMin(G, Q), y) - 4};
+}
+// foundation / plinth from below the lowest page ground to y
+const found = (B, col, P, Z, y) => prismP(B.p(col), P, Z.foot(P, y), y, true);
+// curtain-wall or punched-window tower: lit glass body (m:1), spandrel bands per floor, mullions / piers, roof slab
+function towerT(B, P, y0, y1, o){
+  prismP(B.p(o.g), P, y0, y1, true);
+  if (o.sb) bandsP(B.p(o.sb), P, y0, y1 - 0.4, o.fh || 3.8, o.bh || 1.1, 0.08);
+  if (o.mu) mullP(B.p(o.mu), P, y0, y1, o.sp || 1.6, o.mw || 0.16, 0.1, null, o.md);
+  if (o.pier) mullP(B.p(o.pier), P, y0, y1, o.psp || 4.5, o.pw || 0.8, 0.05, null, o.pd || 0.6);
+  flatP(B.p(o.roof || '#8f9295'), P, y1);
+}
+// roof furniture: parapet band, a plant room set in from the edge
+function roofT(B, P, y, o){
+  if (o.par) parP(B.p(o.par), P, y, o.ph || 1.2, 0.35);
+  if (o.plant){ const Q = offO(P, -(o.ins || 3.5)); if (Math.abs(area2(Q)) > 20) prismP(B.p(o.plant), Q, y, y + (o.plh || 4.5)); }
+}
+// podium: lit shop fronts at street level, cladding above with floor bands, a canopy on the street edges
+function podT(B, P, y0, y1, o){
+  prismP(B.p(o.w), P, y0, y1);
+  floorsP(B.p(o.shop || {c:'#4d5357', glow:'#ffe2b0', gk:0.55}), P, y0 + 0.3, Math.min(y1, y0 + 4.6), 5, 3.6, 0.07);
+  if (o.g) floorsP(B.p(o.g), P, y0 + 5.2, y1 - 0.8, o.fh || 4.2, o.gh || 2.2, 0.07);
+  if (o.can) for (let i = 0; i < P.length; i++){ const [a, b] = E(P, i), L = Math.hypot(b[0]-a[0], b[1]-a[1]); if (L < 6) continue; const [nx, nz] = outN(P, i);
+    boxP(B.p(o.can), L*0.92, 0.35, 2.2, (a[0]+b[0])/2 + nx*1.1, y0 + 4.8, (a[1]+b[1])/2 + nz*1.1, -Math.atan2(b[1]-a[1], b[0]-a[0])); }
+}
+// lancet window: rectangle + pointed head, on the outside of plan segment a -> b at position t (m), width w, sill y0, springing y1
+function lancetP(o, a, b, t, w, y0, y1, off){
+  const dx = b[0]-a[0], dz = b[1]-a[1], L = Math.hypot(dx, dz), ux = dx/L, uz = dz/L, s = outSide(a, b), nx = uz*s, nz = -ux*s, of = off || 0.07;
+  const P = (q, y) => [a[0] + ux*q + nx*of, y, a[1] + uz*q + nz*of], h = w*0.85;
+  quadP(o, P(t - w/2, y0), P(t + w/2, y0), P(t + w/2, y1), P(t - w/2, y1)); triP(o, P(t - w/2, y1), P(t + w/2, y1), P(t, y1 + h));
+}
+let OUTS = 1; const outSide = () => OUTS;
+// lancets along every edge of P longer than minL, spaced sp
+function lancetsP(o, P, y0, y1, sp, w, minL){
+  OUTS = area2(P) > 0 ? 1 : -1;
+  for (let i = 0; i < P.length; i++){ const [a, b] = E(P, i), L = Math.hypot(b[0]-a[0], b[1]-a[1]); if (L < (minL || sp)) continue; const n = Math.max(1, Math.floor(L/sp)), s0 = (L - n*sp)/2 + sp/2;
+    for (let k = 0; k < n; k++) lancetP(o, a, b, s0 + k*sp, w, y0, y1); }
+  OUTS = 1;
+}
+// buttresses along the edges of P (every sp), depth d, stepped once
+function buttP(o, P, y0, y1, sp, d, w, minL){
+  for (let i = 0; i < P.length; i++){ const [a, b] = E(P, i), L = Math.hypot(b[0]-a[0], b[1]-a[1]); if (L < (minL || sp)) continue; const [nx, nz] = outN(P, i), ux = (b[0]-a[0])/L, uz = (b[1]-a[1])/L, n = Math.max(1, Math.round(L/sp)), ry = -Math.atan2(uz, ux);
+    for (let k = 0; k <= n; k++){ const t = k/n*L, x = a[0] + ux*t, z = a[1] + uz*t;
+      boxP(o, w, (y1 - y0)*0.6, d, x + nx*d/2, y0, z + nz*d/2, ry); boxP(o, w*0.9, (y1 - y0)*0.4, d*0.6, x + nx*d*0.3, y0 + (y1 - y0)*0.6, z + nz*d*0.3, ry); } }
+}
+// colonnade / verandah on the outside of segment a -> b: columns every sp, an entablature, a floor slab, optional balustrade
+function colonP(oC, oS, a, b, y0, y1, sp, depth, r, bal){
+  const dx = b[0]-a[0], dz = b[1]-a[1], L = Math.hypot(dx, dz); if (L < 2) return; const ux = dx/L, uz = dz/L, nx = uz*OUTS, nz = -ux*OUTS, n = Math.max(1, Math.round(L/sp)), ry = -Math.atan2(uz, ux);
+  for (let k = 0; k <= n; k++){ const t = k/n*L, x = a[0] + ux*t + nx*depth, z = a[1] + uz*t + nz*depth; segP(oC, [x, y0, z], [x, y1 - 0.6, z], r, 8); boxP(oC, r*2.6, 0.3, r*2.6, x, y0, z, ry); boxP(oC, r*2.6, 0.3, r*2.6, x, y1 - 0.9, z, ry); }
+  const m = [(a[0]+b[0])/2 + nx*depth/2, (a[1]+b[1])/2 + nz*depth/2]; boxP(oS, L, 0.6, depth + r*2.2, m[0], y1 - 0.6, m[1], ry);
+  if (bal){ const p = [a[0] + nx*depth, a[1] + nz*depth], q = [b[0] + nx*depth, b[1] + nz*depth]; balP(oS, p, q, y0, 1.0, 0.45); }
+}
+
+// =====================================================================================================================
+// ★ Lui Seng Chun, 119 Lai Chi Kok Road at Tong Mi Road (built 1929-1931 to W. H. Bourne's design for Lui Leung's family; declared monument
+// 2023; revitalised 2012 as the HKBU Chinese medicine clinic). Wikipedia: a "four-storey tong lau" whose "front is curved to fit the narrow strip of
+// land" at the junction; "each floor has a wide, deep verandah"; neoclassical, "a square-shaped frame and a row of decorative balustrades at the
+// front"; "a broken pediment"; "a stone plaque bearing the medicine shop's name sits at the top of the building"; plastered red-brick walls on
+// granite columns and a reinforced-concrete frame.
+// Plan: the OSM ring w746293594 (a V of two narrow wings: the front wing along Lai Chi Kok Road with the corner at its north-west end facing the
+// junction, the rear wing along the party wall of Lai Po Building) - the LandsD record "HKBU School of Chinese Medicine - Lui Seng Chun" has the
+// same V shape about 8 m to the north-west (frame difference; the page draws the OSM frame). Height: LandsD base 4.3, top 20.3 mPD (16.0 m).
+// Both rings trace wings only ~4 m deep, so the verandahs are modelled outside them on columns, along Lai Chi Kok Road and round the curved corner
+// (assumption; their depth 2.6 m and the column spacing are estimates). Storey heights, colours and the corner pediment's size are approximations;
+// the plaque is a plain panel (no letters).
+// =====================================================================================================================
+LANDMARKS.hkluisengchun = {zh:'雷生春', en:'Lui Seng Chun', cat:'old', r:16, h:17, lt:{m:0, c:'#ffe4bc', k:0.8, anim:'breathe'},
+  build(){
+    const g = new THREE.Group(), B = mkB(), P = D.hkluisengchun.o, G = G0('hkluisengchun');
+    const y0 = gMin(G, P) + 0.15, H = DI.hkluisengchun.lv[1] - DI.hkluisengchun.lv[0], yT = y0 + H - 1.0, F = [y0, y0 + 4.6, y0 + 8.1, y0 + 11.6, yT];
+    const WL = '#e6dcc4', WL2 = '#d6c9ab', TR = '#f1ebdc', GRN = '#a9a59b', GLs = {c:'#3c4448', glow:'#ffd9a0', gk:0.55}, SH = {c:'#40372f', glow:'#ffcf8c', gk:0.6};
+    // front wing frame: u along Lai Chi Kok Road from the corner (D) to the party wall (E), v outward (north-east)
+    const Dp = P[3], Ep = P[4], L = Math.hypot(Ep[0]-Dp[0], Ep[1]-Dp[1]), ux = (Ep[0]-Dp[0])/L, uz = (Ep[1]-Dp[1])/L, nx = uz, nz = -ux;
+    const Q = (u, v) => [Dp[0] + ux*u + nx*v, Dp[1] + uz*u + nz*v];
+    prismP(B.p('#8e8a84'), P, Math.min(gMin(G, P), y0) - 4, y0, true);
+    // enclosed rooms: plastered walls, shop front at street level, windows / French doors to the verandahs above, string courses
+    prismP(B.p(WL), P, y0, yT, true);
+    floorsP(B.p(SH), P, y0 + 0.4, y0 + 3.9, 5, 3.2, 0.06);
+    winsP(B.p(GLs), P, F[1] + 0.7, yT - 0.9, 3.5, 2.2, 1.1, 2.3, 0.06);
+    bandsP(B.p(TR), P, y0, yT, 3.5, 0.3, 0.07);
+    flatP(B.p('#a29d93'), P, yT + 0.02); parP(B.p(WL2), P, yT, 1.0, 0.25);
+    // the verandah front: along the road face from the party wall to the corner, then round the corner on a curve to the west face (B -> C)
+    const dV = 2.6, Bp = P[1], Cp = P[2];
+    const front = [];
+    for (let u = L - 0.3; u > 2.2; u -= 0.6) front.push(Q(u, dV));
+    // the curve: centre inside the corner, sweeping from the road face (normal n) to the west face's normal
+    const wx = Cp[0] - Bp[0], wz = Cp[1] - Bp[1], wl = Math.hypot(wx, wz), wnx = wz/wl*(area2(P) > 0 ? 1 : -1), wnz = -wx/wl*(area2(P) > 0 ? 1 : -1);
+    const cc = Q(2.2, -1.6), a0 = Math.atan2(nz, nx), a1 = Math.atan2(wnz, wnx), R0 = dV + 1.6;
+    let da = a1 - a0; while (da > PI) da -= TAU; while (da < -PI) da += TAU;
+    for (let k = 0; k <= 10; k++){ const a = a0 + da*k/10; front.push([cc[0] + Math.cos(a)*R0, cc[1] + Math.sin(a)*R0]); }
+    { const last = front[front.length - 1], t = [last[0] - wx/wl*3.2, last[1] - wz/wl*3.2]; front.push(t); }
+    // columns (granite at street level, plastered above) at the outer line, slabs and balustrades every floor, the cornice
+    const col = []; { let acc = 0; col.push(front[0]); for (let i = 1; i < front.length; i++){ acc += Math.hypot(front[i][0]-front[i-1][0], front[i][1]-front[i-1][1]); if (acc > 2.75 || i === front.length - 1){ col.push(front[i]); acc = 0; } } }
+    for (const c of col){ boxP(B.p(GRN), 0.55, F[1] - y0, 0.55, c[0], y0, c[1], 0); boxP(B.p(WL), 0.48, yT - F[1], 0.48, c[0], F[1], c[1], 0);
+      for (const yy of [F[1], F[2], F[3]]) boxP(B.p(TR), 0.66, 0.3, 0.66, c[0], yy - 0.3, c[1], 0); }
+    // the verandah floors / roof: strips between the facade line of the rooms and the column line
+    const inner = front.map(p => { let best = null, bd = 1e9; for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length], ex = b[0]-a[0], ez = b[1]-a[1], l2 = ex*ex + ez*ez, t = cl01(((p[0]-a[0])*ex + (p[1]-a[1])*ez)/l2), q = [a[0] + ex*t, a[1] + ez*t], d = Math.hypot(p[0]-q[0], p[1]-q[1]); if (d < bd){ bd = d; best = q; } } return best; });
+    const strip = (o, y, th) => { for (let i = 0; i < front.length - 1; i++){ const a = front[i], b = front[i+1], c = inner[i+1], d = inner[i];
+      quadP(o, [d[0], y + th, d[1]], [c[0], y + th, c[1]], [b[0], y + th, b[1]], [a[0], y + th, a[1]]); quadP(o, [a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], [d[0], y, d[1]]);
+      quadP(o, [a[0], y, a[1]], [a[0], y + th, a[1]], [b[0], y + th, b[1]], [b[0], y, b[1]]); } };
+    for (const yy of [F[1], F[2], F[3]]) strip(B.p(TR), yy - 0.35, 0.35);
+    strip(B.p(WL2), yT - 0.1, 0.45);
+    for (const yy of [F[1], F[2], F[3]]) for (let i = 0; i < front.length - 1; i++){ const a = front[i], b = front[i+1];
+      wallP(B.p(TR), a, b, 0.3, yy, yy + 0.16); wallP(B.p(TR), a, b, 0.34, yy + 0.95, yy + 1.08);
+      const l = Math.hypot(b[0]-a[0], b[1]-a[1]), n = Math.max(1, Math.round(l/0.32)); for (let k = 0; k < n; k++){ const t = (k + 0.5)/n; boxP(B.p(TR), 0.12, 0.8, 0.12, lerp(a[0], b[0], t), yy + 0.16, lerp(a[1], b[1], t), 0); } }
+    // the parapet with its balustrade along the front and the broken pediment with the (blank) plaque at the corner
+    for (let i = 0; i < front.length - 1; i++){ const a = front[i], b = front[i+1]; balP(B.p(TR), a, b, yT + 0.35, 0.9, 0.34); }
+    { const k = front.length - 8, c = front[k], d = front[k - 1], ry = -Math.atan2(d[1]-c[1], d[0]-c[0]), m = [(c[0] + d[0])/2, (c[1] + d[1])/2];
+      boxP(B.p(WL), 4.2, 1.9, 0.5, m[0], yT + 0.35, m[1], ry); boxP(B.p('#cfc6b4'), 2.6, 1.0, 0.56, m[0], yT + 0.7, m[1], ry);
+      for (const s of [-1, 1]){ const p = [m[0] + Math.cos(-ry)*s*1.55, m[1] + Math.sin(-ry)*s*1.55]; boxP(B.p(TR), 1.1, 0.35, 0.6, p[0], yT + 2.25 - 0.35, p[1], ry + s*0.45); } }
+    B.flush(g); return g; }};
+place('hkluisengchun', ...TGT.hkluisengchun);
+
+// =====================================================================================================================
+// ★ Mei Ho House (Block 41, formerly Block H, Shek Kip Mei Estate; 1954; Mark I resettlement block; Grade II; YHA hostel since 24 October 2013).
+// Wikipedia: an "H" configuration "with two residential wings joined by communal sanitary facilities", the last Mark I block. docomomo HK: six
+// storeys; units "arranged back to back and accessed via a communal balcony"; "undecorated, horizontal bands of communal balcony space wrap around
+// the block"; water and bathroom facilities at the centre of each floor; a flat roof. Plan and height: LandsD "YHA Mei Ho House Youth Hostel" ring
+// = OSM w151356145 (base 15.6, top 31.5 mPD: 15.9 m), six storeys at 2.65 m. The communal balconies are the outer 1.6 m of the ring on every
+// floor (depth an estimate) with solid parapets and the column rhythm of the unit bays (about 3.2 m, estimate); the cross-wing in the middle is
+// closed. Colours (off-white walls, pale grey parapets, dark-green unit doors) are approximations.
+// =====================================================================================================================
+LANDMARKS.hkmeihohouse = {zh:'美荷楼', en:'Mei Ho House', cat:'old', r:40, h:16, lt:{m:0, c:'#fff0d4', k:0.6, anim:'breathe'},
+  build(){
+    const g = new THREE.Group(), B = mkB(), Z = mkZ('hkmeihohouse', 'h'), P = D.hkmeihohouse.h, y0 = Z.g0, yT = Z.top('h') - 0.9, fh = (yT - y0)/6;
+    const WL = '#ece9e0', PA = '#dcdad2', CO = '#e4e1d8', DR = {c:'#3f5a4a', glow:'#ffe2b0', gk:0.45}, WN = {c:'#4a5256', glow:'#ffe8c0', gk:0.5};
+    found(B, '#8e8a84', P, Z, y0);
+    // the closed core behind the balconies (rooms back to back, sanitary core in the cross-wing): inset ring
+    const Pi = offO(P, -1.6);
+    prismP(B.p(WL), Pi, y0, yT, true);
+    // unit doors and windows on the balconies, one per 3.2 m bay, every floor
+    winsP(B.p(DR), Pi, y0 + 0.25, yT - 0.5, fh, 3.2, 0.9, 2.0, 0.05);
+    winsP(B.p(WN), Pi, y0 + 1.1, yT - 0.5, fh, 3.2, 0.8, 0.9, 0.06);
+    // balcony slabs, solid parapets and columns at the outer line
+    for (let k = 1; k <= 6; k++){ const y = y0 + k*fh; prismP(B.p(CO), P, y - 0.2, y, k < 6 ? false : true); }
+    for (let k = 0; k < 6; k++){ const y = y0 + k*fh + (k ? 0 : 0.15); for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length]; if (Math.hypot(b[0]-a[0], b[1]-a[1]) < 0.6) continue;
+      if (k === 0) continue; wallP(B.p(PA), a, b, 0.14, y, y + 1.05); } }
+    mullP(B.p(CO), P, y0, yT, 3.2, 0.35, -0.12, null, 0.35);
+    // roof: parapet, the flat roof deck
+    flatP(B.p('#b2aea4'), P, yT + 0.01); parP(B.p(PA), P, yT, 1.0, 0.18);
+    // ground-floor openings at the wing ends
+    floorsP(B.p({c:'#3e4447', glow:'#ffe2b0', gk:0.5}), Pi, y0 + 0.3, y0 + 2.4, 5, 2.1, 0.07);
+    B.flush(g); return g; }};
+place('hkmeihohouse', ...TGT.hkmeihohouse);
+
+// =====================================================================================================================
+// ★ Former North Kowloon Magistracy, 292 Tai Po Road (1960, Palmer & Turner; Grade II; SCAD Hong Kong 2010-2020; awarded in 2022 for revitalisation).
+// Wikipedia: a 7-storey court building, neo-classical "Stripped Classicism"; reinforced concrete, granite ashlar walls and a granite front facade
+// with dark blue glazed ceramic tiles; a "central projecting bay with symmetrical, tall, narrow windows", "tiled apron panels", mostly grey walls
+// with blue canopies; a double half-turn grand staircase outside the main door forms a hexagon. DEVB: the main elevation faces Tai Po Road.
+// Plan and height: LandsD "SCAD HONG KONG" ring (base 22.9, top 45.4 mPD: 22.5 m) inside the OSM outline w189786271; the stair projections at
+// both ends come from that ring. The front (west-north-west, towards Tai Po Road) stands on the low side of the slope; the rear is set into the
+// rising ground. Central bay width (20 m), its projection, pier rhythm, storey heights and the staircase size are approximations.
+// =====================================================================================================================
+LANDMARKS.hkscad = {zh:'前北九龙裁判法院', en:'Former North Kowloon Magistracy', cat:'old', r:36, h:23, lt:{m:0, c:'#fff0d8', k:0.75, anim:'breathe'},
+  build(){
+    const g = new THREE.Group(), B = mkB(), G = G0('hkscad'), P = D.hkscad.l, an = Math.atan2(59.4, 20.4), ob = obE(P, an);
+    const GR = '#b9b7b0', GR2 = '#a7a59e', GR3 = '#cfccc4', BL = '#24406a', GLs = {c:'#3a454c', glow:'#ffe6c0', gk:0.5};
+    // the front is the +v side in this frame; street level = page ground at the middle of the front
+    const fr = ob.p(0, 14), y0 = G(fr[0], fr[1]) + 0.15, H = DI.hkscad.l[1] - DI.hkscad.l[0], yT = y0 + H - 1.0, fh = (yT - y0)/7;
+    found(B, '#8e8a84', P, {foot:(Q, y) => Math.min(gMin(G, Q), y) - 4}, y0);
+    prismP(B.p(GR), P, y0, yT, true);
+    // granite ashlar coursing, windows in vertical strips on the side and rear elevations
+    bandsP(B.p(GR2), P, y0, yT, fh, 0.12, 0.06);
+    winsP(B.p(GLs), P, y0 + fh + 0.6, yT - 0.6, fh, 2.4, 1.1, 1.8, 0.07);
+    floorsP(B.p({c:'#3d474d', glow:'#ffe2b8', gk:0.5}), P, y0 + 0.5, y0 + fh - 0.4, 50, 2.0, 0.07);
+    flatP(B.p('#8f8d88'), P, yT + 0.02); parP(B.p(GR3), P, yT, 1.0, 0.35);
+    // blue canopies over the side windows of the front
+    for (const s of [-1, 1]) for (let k = 1; k < 7; k++) boxO(B.p(BL), ob, s > 0 ? 11 : -24.5, s > 0 ? 24.5 : -11, 12.2, 13.4, y0 + k*fh - 0.25, y0 + k*fh - 0.05);
+    // central projecting bay: tall square granite piers (the columns) from the first floor to the cornice, narrow windows, dark blue tile aprons
+    const u0 = -10, u1 = 10, vb = 12.4, vf = 14.6, yb = y0 + fh;
+    boxO(B.p(GR3), ob, u0, u1, vb, vf, y0, yT + 0.6);
+    const NP = 9;
+    for (let i = 0; i < NP; i++){ const u = lerp(u0 + 0.7, u1 - 0.7, i/(NP - 1)); boxO(B.p('#d8d5cc'), ob, u - 0.45, u + 0.45, vf, vf + 0.7, yb, yT - 0.2); }
+    for (let i = 0; i < NP - 1; i++){ const ua = lerp(u0 + 0.7, u1 - 0.7, i/(NP - 1)) + 0.45, ubb = lerp(u0 + 0.7, u1 - 0.7, (i + 1)/(NP - 1)) - 0.45;
+      boxO(B.p(GLs), ob, ua + 0.1, ubb - 0.1, vf, vf + 0.15, yb + 0.2, yT - 0.8);
+      for (let k = 1; k < 6; k++) boxO(B.p(BL), ob, ua + 0.05, ubb - 0.05, vf + 0.05, vf + 0.22, yb + k*fh - 0.9, yb + k*fh + 0.1); }
+    boxO(B.p(GR3), ob, u0 - 0.4, u1 + 0.4, vf, vf + 1.0, yT - 0.2, yT + 0.9);
+    // the main door (bronze) and the hexagonal double half-turn staircase in front of it
+    boxO(B.p({c:'#6b5636', glow:'#ffcf8a', gk:0.5}), ob, -1.6, 1.6, vf, vf + 0.2, y0 + fh*0.25, yb - 0.3);
+    { const sy = (yb - 0.5 - y0), N = 8, ST = B.p(GR3);
+      for (const s of [-1, 1]) for (let k = 0; k < N; k++){ const t = (k + 1)/N; boxO(ST, ob, s > 0 ? 2.2 + k*0.55 : -2.2 - (k + 1)*0.55, s > 0 ? 2.2 + (k + 1)*0.55 : -2.2 - k*0.55, vf + 2.6, vf + 4.4, y0, y0 + sy*t*0.5); }
+      boxO(ST, ob, -6.6, 6.6, vf + 2.6, vf + 4.4, y0, y0 + sy*0.5);
+      boxO(ST, ob, -2.2, 2.2, vf, vf + 4.4, y0, y0 + sy*0.5);
+      for (let k = 0; k < N; k++){ const t = (k + 1)/N; boxO(ST, ob, -2.2, 2.2, vf, vf + 2.6 - k*0.32, y0, y0 + sy*(0.5 + 0.5*t)); }
+      const RL = B.p('#3b3d3f'); for (const s of [-1, 1]) { balP(RL, ob.p(s*2.2, vf + 4.4), ob.p(s*6.6, vf + 4.4), y0 + sy*0.5, 0.9, 0.25); balP(RL, ob.p(s*6.6, vf + 4.4), ob.p(s*6.6, vf + 2.6), y0 + sy*0.5, 0.9, 0.25); } }
+    B.flush(g); return g; }};
+place('hkscad', ...TGT.hkscad);
+
+// =====================================================================================================================
+// ★ Run Run Shaw Creative Media Centre, City University of Hong Kong, 18 Tat Hong Avenue (Daniel Libeskind with Leigh & Orange; opened 2011).
+// Libeskind: nine storeys, "crystalline"; asymmetrical windows cut into the walls; a central stair spiralling through the building. Dezeen: "a
+// faceted volume that rises upward to a sharp point", "glazed segments wrap around the exterior", steel-reinforced concrete; World Construction
+// Network: steel and concrete structure with ceramic tile cladding. Plan: OSM w209941429 (the faceted outline the page draws; the LandsD ring is
+// the same shape ~6 m to the south-east). Height: LandsD base 81.7, top 120.9 mPD (39.2 m to the highest roof). White cladding (assumed: the cladding colour was not stated in the sources), the
+// tilt of each facet, the roof planes, the position of the high point (east end) and the pattern of the glazed bands are approximations
+// (no drawings reached).
+// =====================================================================================================================
+LANDMARKS.hkcitycmc = {zh:'邵逸夫创意媒体中心', en:'Run Run Shaw Creative Media Centre (CityU)', cat:'new', r:61, h:40, lt:{m:0, c:'#e8f0ff', k:0.6, anim:'breathe'},
+  build(){
+    const g = new THREE.Group(), B = mkB(), G = G0('hkcitycmc'), P = D.hkcitycmc.o, n = P.length, c = cenA(P);
+    const H = DI.hkcitycmc.l[1] - DI.hkcitycmc.l[0], WH = '#eceeee', WH2 = '#dfe2e3', GLs = {c:'#5d7684', glow:'#d8ecff', gk:0.6};
+    const y0 = G(c[0], c[1]) + 0.15;
+    // per-vertex roof heights: the high point at the east end, a low saddle in the middle, a second rise to the west (estimates)
+    const hz = p => { const e = sm((p[0] + 10)/64), w = sm((-p[0] - 20)/34); return y0 + H*(0.8 + 0.17*Math.pow(e, 1.4)) - (1 - e)*(1 - w)*1.2 + w*H*0.05; };
+    // facets lean: the top ring is the plan moved a little in and out per vertex (deterministic)
+    const Tp = P.map((p, i) => { const s = Math.sin(i*2.3 + 0.7), d = Math.hypot(p[0]-c[0], p[1]-c[1]) || 1; return [p[0] + (p[0]-c[0])/d*s*3.0, p[1] + (p[1]-c[1])/d*s*3.0]; });
+    const yt = Tp.map((p, i) => hz(P[i]));
+    prismP(B.p('#9a9894'), P, Math.min(gMin(G, P), y0) - 5, y0, true);
+    const W = B.p(WH), W2 = B.p(WH2), GL = B.p(GLs), base = y0 + 4.2;
+    // street level: a recessed glazed base under the white volume
+    prismP(GL, offO(P, -0.8), y0, base, true);
+    for (let i = 0; i < n; i++){ const j = (i + 1) % n, a = P[i], b = P[j];
+      const A0 = [a[0], base, a[1]], B0 = [b[0], base, b[1]], A1 = [Tp[i][0], yt[i], Tp[i][1]], B1 = [Tp[j][0], yt[j], Tp[j][1]];
+      quadP(i % 3 === 1 ? W2 : W, A0, B0, B1, A1);
+      // glazed bands: slanted ribbons across the facet, slightly proud of it, and a few asymmetric slot windows
+      const L = Math.hypot(b[0]-a[0], b[1]-a[1]); if (L < 4) continue;
+      const [nx, nz] = outN(P, i), off = 0.12, Pt = (s, t) => { const x0 = lerp(a[0], b[0], s), z0 = lerp(a[1], b[1], s), x1 = lerp(Tp[i][0], Tp[j][0], s), z1 = lerp(Tp[i][1], Tp[j][1], s), y1 = lerp(yt[i], yt[j], s);
+        return [lerp(x0, x1, t) + nx*off, lerp(base, y1, t), lerp(z0, z1, t) + nz*off]; };
+      const nb = L > 25 ? 3 : 2, slope = ((i*37) % 7 - 3)*0.06;
+      for (let k = 0; k < nb; k++){ const tc = (k + 0.8)/(nb + 0.6), w = 0.07 + 0.02*((i + k) % 3), N = 6;
+        for (let q = 0; q < N; q++){ const s0 = q/N, s1 = (q + 1)/N, ta = tc + slope*(s0 - 0.5), tb = tc + slope*(s1 - 0.5);
+          if (ta - w < 0.02 || tb + w > 0.98) continue; quadP(GL, Pt(s0, ta - w), Pt(s1, tb - w), Pt(s1, tb + w), Pt(s0, ta + w)); } }
+      for (let k = 0; k < Math.floor(L/9); k++){ const s = (k + 0.5)/Math.floor(L/9) + 0.03*Math.sin(i + k), t0 = 0.12 + 0.05*((i*3 + k) % 4);
+        if (s < 0.08 || s > 0.92) continue; quadP(GL, Pt(s - 0.025, t0), Pt(s + 0.025, t0), Pt(s + 0.025, t0 + 0.2), Pt(s - 0.025, t0 + 0.2)); }
+    }
+    // the roof: faceted planes from the top ring to a ridge point near the east end (triangle fan from an inner point)
+    { const rp = [c[0] + 18, c[1] - 2], ry = y0 + H; const R = B.p('#d4d7d8');
+      for (let i = 0; i < n; i++){ const j = (i + 1) % n; triP(R, [Tp[i][0], yt[i], Tp[i][1]], [Tp[j][0], yt[j], Tp[j][1]], [rp[0], ry, rp[1]]); triP(R, [Tp[j][0], yt[j], Tp[j][1]], [Tp[i][0], yt[i], Tp[i][1]], [rp[0], ry, rp[1]]); }
+      // a thin metal edge along the top of every facet
+      for (let i = 0; i < n; i++){ const j = (i + 1) % n; segP(B.p('#c3c7c9'), [Tp[i][0], yt[i] + 0.05, Tp[i][1]], [Tp[j][0], yt[j] + 0.05, Tp[j][1]], 0.18, 3); } }
+    B.flush(g); return g; }};
+place('hkcitycmc', ...TGT.hkcitycmc);
+
+// =====================================================================================================================
+// Generic key builders (from hk50a): office / civic towers on LandsD rings with LandsD base and top levels (rev. 2026-10-20), residential
+// towers. Facade colours, mullion / pier rhythm and roof furniture are approximations unless a source is named.
+// =====================================================================================================================
+function officeKey(k, o){
+  const dk = o.dk || k, c = o.c || null;
+  LANDMARKS[k] = Object.assign({zh:o.zh, en:o.en, cat:'new', r:o.r, h:o.h, lt:{m:1, c:o.lc || '#e2ecff', k:0.6}}, o.nolabel ? {label:false} : {}, {
+    build(){
+      const g = new THREE.Group(), B = mkB(), Z = mkZ(dk, o.ref, c), T = {}; for (const n in D[dk]) T[n] = c ? shiftP(D[dk][n], -c[0], -c[1]) : D[dk][n];
+      for (const cl of (o.clip ? (Array.isArray(o.clip[0]) ? o.clip : [o.clip]) : [])) for (const n in T) T[n] = clipP(T[n], cl[0], cl[1], cl[2] + (c ? cl[0]*c[0] + cl[1]*c[1] : 0));
+      // half-planes [a, b, c] (anchor-local, a x + b z + c >= 0) applied only below 24.8 m (the app's hull is taken from the lower 25 m): they keep the
+      // hull off a neighbour that shares a party wall, while the tower above keeps its full ring
+      const sc = cl => [cl[0], cl[1], cl[2] + (c ? cl[0]*c[0] + cl[1]*c[1] : 0)], low = (P, L) => { for (const cl of L || []) P = clipP(P, ...sc(cl)); return P; }, yc = Math.max(Z.g0 + 1, 25.6);
+      for (const nm of o.pods || []){ const P = low(o.podClip ? clipP(T[nm], ...o.podClip) : T[nm], (o.low || []).concat(o.podLow || [])), y0 = Z.base(nm), y1 = Z.top(nm); if (P.length < 3 || Math.abs(area2(P)) < 5) continue; found(B, '#8e8a84', P, Z, y0); podT(B, P, y0, y1, {w:o.pw || '#b8b2a8', g:o.pg || {c:'#4f5a60', m:1}}); roofT(B, P, y1, {par:o.pw || '#b8b2a8', ph:0.9}); }
+      for (const tw of o.tws){ if (T[tw.nm].length < 3 || Math.abs(area2(T[tw.nm])) < 5) continue; const P = T[tw.nm], yb = tw.yb !== undefined ? Z.y(tw.yb) : Z.base(tw.nm), y1 = Z.top(tw.top || tw.nm), Q = tw.off ? offO(P, tw.off) : P;
+        if (o.low && yc > yb){ found(B, '#8e8a84', low(P, o.low), Z, yb); towerT(B, low(Q, o.low), yb, Math.min(yc, y1), tw.t); if (y1 > yc) towerT(B, Q, yc, y1, tw.t); }
+        else { found(B, '#8e8a84', P, Z, yb); towerT(B, Q, yb, y1, tw.t); }
+        if (tw.crown) tw.crown(B, g, Q, y1, Z); else roofT(B, Q, y1, {par:tw.t.par || tw.t.sb || '#9a9a96', ph:1.4, plant:tw.t.plant || '#8f918f', ins:3.5, plh:4.5}); }
+      B.flush(g); return g; }});
+  if (c) placeSub(k, dk, c); else place(k, ...TGT[k]);
+}
+
+function resiT(B, P, y0, y1, o, rng){
+  prismP(B.p(o.w), P, y0, y1, true);
+  floorsP(B.p(o.g), P, y0 + 0.9, y1 - 0.6, o.fh || 3.15, o.gh || 1.7, 0.07);
+  if (o.ac) acP(B.p(o.ac), P, y0, y1, o.fh || 3.15, 3.2, rng, 0.35);
+  if (o.st) mullP(B.p(o.st), P, y0, y1, o.sp || 5.5, 0.5, 0.12, null, 0.35);
+  flatP(B.p('#8f8f8c'), P, y1);
+}
+function resiKey(k, o){
+  const dk = o.dk || k, c = o.c || null;
+  LANDMARKS[k] = Object.assign({zh:o.zh, en:o.en, cat:'new', r:o.r, h:o.h, lt:{m:1, c:'#ffe6c4', k:0.6}}, o.nolabel ? {label:false} : {}, {
+    build(){
+      const g = new THREE.Group(), B = mkB(), Z = mkZ(dk, o.ref, c), T = {}, rng = LMCTX.rng; for (const n in D[dk]) T[n] = c ? shiftP(D[dk][n], -c[0], -c[1]) : D[dk][n];
+      // half-planes [a, b, c] (anchor-local, a x + b z + c >= 0) applied only below 24.8 m (the app's hull is taken from the lower 25 m): they keep the
+      // hull off a neighbour that shares a party wall, while the tower above keeps its full ring
+      const sc = cl => [cl[0], cl[1], cl[2] + (c ? cl[0]*c[0] + cl[1]*c[1] : 0)], low = (P, L) => { for (const cl of L || []) P = clipP(P, ...sc(cl)); return P; }, yc = Math.max(Z.g0 + 1, 25.6);
+      for (const nm of o.pods || []){ const P = low(o.podClip ? clipP(T[nm], ...o.podClip) : T[nm], (o.low || []).concat(o.podLow || [])), y0 = Z.base(nm), y1 = Z.top(nm); found(B, '#8e8a84', P, Z, y0); if (o.podPlain){ prismP(B.p(o.pw), P, y0, y1); floorsP(B.p('#4a4d4f'), P, y0 + 1.2, y1 - 0.8, 3.2, 1.0, 0.07); } else podT(B, P, y0, y1, {w:o.pw, g:{c:'#4d585e', m:1}}); flatP(B.p('#7f8f78'), offO(P, -1), y1 + 0.05); parP(B.p(o.pw), P, y1, 1.1, 0.25); }
+      for (const tw of o.tws){ const P = T[tw.nm], yb = tw.yb !== undefined ? Z.y(tw.yb) : Z.base(tw.nm), y1 = Z.top(tw.nm);
+        found(B, '#8e8a84', P, Z, yb);
+        resiT(B, P, yb, y1, o.t, rng);
+        if (o.crown) o.crown(B, g, P, y1, Z); else { parP(B.p(o.t.st || o.t.w), P, y1, 1.4, 0.3); const Q = offO(P, -2.5); if (Math.abs(area2(Q)) > 30) prismP(B.p(o.t.w), Q, y1, y1 + 5.5); } }
+      B.flush(g); return g; }});
+  if (c) placeSub(k, dk, c); else place(k, ...TGT[k]);
+}
+
+// =====================================================================================================================
+// Offices, malls and municipal buildings of Mong Kok, Kowloon Tong and Sham Shui Po on their LandsD rings (Building dataset rev. 2026-10-20: base /
+// top mPD, roof level, no masts; rings moved onto the page's OSM frame, see mkD.py). Every level is a LandsD level unless marked "estimate".
+// Glass and cladding colours, mullion / pier rhythm and roof plant are approximations (no published specification found). No signs or names.
+// =====================================================================================================================
+const OFF = (g, sb, mu, o) => Object.assign({g:{c:g, m:1}, sb, fh:3.8, bh:1.0, mu, sp:1.6, roof:'#8f8e8a'}, o || {});
+
+// HKPC Building, 78 Tat Chee Avenue. LandsD "Hong Kong Productivity Council": one ring, base 18.1 top 50.9 mPD (32.8 m).
+officeKey('hkhkpc', {zh:'香港生产力促进局大楼', en:'HKPC Building', r:57, h:33, ref:'tw', lc:'#e6eeff',
+  tws:[{nm:'tw', t:OFF('#3f5a66', '#d9d7d0', '#c9c7c0', {fh:4.0, bh:1.3, sp:2.0})}]});
+
+// Pioneer Centre, 750 Nathan Road. LandsD: podium base 5.4 top 20.7, tower base 20.7 top 92.0 mPD (86.6 m).
+officeKey('hkpioneer', {zh:'始创中心', en:'Pioneer Centre', r:58, h:87, ref:'pod', lc:'#e4ecff', pods:['pod'], pw:'#c8c6c0', pg:{c:'#4a5860', m:1},
+  tws:[{nm:'tw', t:OFF('#405a68', '#a9b3b6', '#d0d5d6', {fh:3.8, bh:0.7})}]});
+
+// Sino Centre, 582-592 Nathan Road. LandsD: podium base 4.9 top 19.8, tower base 19.8 top 81.9 mPD (77.0 m). Shares its side walls with its
+// neighbours on Nathan Road: below 25 m the plan keeps clear of them (the low clip).
+officeKey('hksinocentre', {zh:'信和中心', en:'Sino Centre', r:22, h:78, ref:'pod', lc:'#ffe8c8', pods:['pod'], pw:'#cfc8bb', pg:{c:'#4d5357', m:1},
+  tws:[{nm:'tw', t:OFF('#3f474b', '#cfc8bb', '#bfb8ab', {fh:3.5, bh:1.2, sp:2.0})}]});
+
+// Fa Yuen Street Municipal Services Building, 123A Fa Yuen Street (market in the podium, sports centre and offices above). LandsD: market podium base
+// 5.7 top 21.3, tower base 19.6 top 74.7 mPD (69.0 m).
+officeKey('hkfayuenmsb', {zh:'花园街市政大厦', en:'Fa Yuen Street Municipal Services Building', r:30, h:69, ref:'pod', lc:'#fff0dc', pods:['pod'], pw:'#d6d1c4', pg:{c:'#4b5357', glow:'#ffe2b8', gk:0.4},
+  tws:[{nm:'tw', t:{g:{c:'#4a565c', m:1}, sb:'#e3dfd3', fh:4.2, bh:1.6, pier:'#d6d1c4', psp:4.2, pw:0.6, pd:0.35, roof:'#9a9994'}}]});
+
+// MacPherson Place, 38 Nelson Street (youth hostel tower over the indoor stadium and playground podium). LandsD: podium (unnamed ring) base 6.5
+// top 31.8, tower base 31.8 top 99.1 mPD (93.1 m).
+officeKey('hkmacpherson', {zh:'麦花臣汇', en:'MacPherson Place', r:40, h:93, ref:'pod', lc:'#fff0dc', pods:['pod'], pw:'#d3d0c8', pg:{c:'#4b585f', m:1},
+  tws:[{nm:'tw', t:{g:{c:'#46565e', m:1}, sb:'#e6e3dc', fh:3.2, bh:1.2, pier:'#d8d5ce', psp:3.6, pw:0.45, pd:0.3, roof:'#9b9a95'}}]});
+
+// Dragon Centre, 37K Yen Chow Street (mall). LandsD: podium base 4.4 top 19.7, upper mall levels base 19.7 top 49.5 mPD (45.1 m).
+officeKey('hkdragoncentre', {zh:'西九龙中心', en:'Dragon Centre', r:64, h:45, ref:'pod', lc:'#ffe8c8', pods:['pod'], pw:'#cdc8bd', pg:{c:'#4d5357', m:1},
+  tws:[{nm:'tw', t:{g:{c:'#4f5b60', m:1}, sb:'#d8d3c6', fh:5.0, bh:2.6, pier:'#c9c3b5', psp:6.0, pw:0.8, pd:0.4, roof:'#8f8e8a'},
+    crown:(B, g, P, y1) => { parP(B.p('#d8d3c6'), P, y1, 1.4, 0.35); const Q = offO(P, -8); if (Math.abs(area2(Q)) > 50) prismP(B.p('#a9a59d'), Q, y1, y1 + 4); }}]});
+
+// Festival Walk, 80 Tat Chee Avenue (mall over Kowloon Tong station, opened 1998). LandsD: podium base 19.2 top 36.4, upper levels base 36.4 top
+// 56.4 mPD (37.2 m above the lowest base); the two rings are the OSM outline w26448717. Glass bands on light cladding; a long glazed roof light
+// along the mall (estimate).
+officeKey('hkfestivalwalk', {zh:'又一城', en:'Festival Walk', r:140, h:38, ref:'pod', lc:'#fff0dc', pods:['pod'], pw:'#d9d6cf', pg:{c:'#4f6a74', m:1},
+  tws:[{nm:'tw', t:{g:{c:'#5a7682', m:1}, sb:'#dcdad3', fh:5.0, bh:2.2, mu:'#c7c9c6', sp:3.0, roof:'#9a9994'},
+    crown:(B, g, P, y1) => { parP(B.p('#dcdad3'), P, y1, 1.2, 0.35); const ob = obE(P); prismP(B.p({c:'#7d9aa6', glow:'#fff2d8', gk:0.4}), ob.rect(-ob.L*0.38, ob.L*0.38, -3, 3), y1, y1 + 2.2); }}]});
+
+// Grand Century Place, 193 Prince Edward Road West (MOKO mall over Mong Kok East station, two office towers on the deck). LandsD: Tower I and
+// Tower II base 52.7 top 92.1 mPD, the station / mall podium top 53.0 mPD (its ring takes in the station; the podium drawn here is the OSM mall
+// outline w37517528 "MOKO", unlabelled key hkgrandcentury_c, from the street at 6.8 mPD to the deck). Tower II is the unlabelled key _b.
+const GCP = {r:40, h:86, ref:'stn', lc:'#e4ecff', tws:[]};
+const GCPt = {g:{c:'#415e6c', m:1}, sb:'#b5bec2', fh:3.9, bh:0.8, mu:'#d2d8da', sp:1.6, roof:'#8d9092'};
+officeKey('hkgrandcentury', Object.assign({}, GCP, {zh:'新世纪广场', en:'Grand Century Place', tws:[{nm:'t1', t:GCPt}]}));
+officeKey('hkgrandcentury_b', Object.assign({}, GCP, {dk:'hkgrandcentury', nolabel:true, zh:'新世纪广场二座', en:'Grand Century Place Tower II', c:cenA(D.hkgrandcentury.t2), tws:[{nm:'t2', t:GCPt}]}));
+DI.hkgrandcentury.pod = [6.8, 53.0];
+officeKey('hkgrandcentury_c', {dk:'hkgrandcentury', nolabel:true, zh:'新世纪广场商场', en:'Grand Century Place mall (MOKO)', r:170, h:47, ref:'stn', c:cenA(D.hkgrandcentury.pod),
+  pods:['pod'], pw:'#cfcbc2', pg:{c:'#4d5a60', m:1}, tws:[]});
+// Royal Plaza Hotel, 193 Prince Edward Road West: the hotel block on the same deck, inside the mall podium's hull, so it is modelled too (unlabelled;
+// LandsD "Royal Plaza Hotel" base 52.7 top 79.9 mPD).
+officeKey('hkgrandcentury_d', {dk:'hkgrandcentury', nolabel:true, zh:'帝京酒店', en:'Royal Plaza Hotel', r:80, h:73, ref:'stn', c:cenA(D.hkgrandcentury.rp), lc:'#fff0dc',
+  tws:[{nm:'rp', t:{g:{c:'#4b5a62', m:1}, sb:'#e2ded3', fh:3.3, bh:1.2, pier:'#d4cfc2', psp:3.6, pw:0.45, pd:0.3, roof:'#9b9a95'}}]});
+
+// HKBU Academic Community Hall, 224 Waterloo Road (Ho Sin Hang Campus). Anchor corrected: the phase-1 footprint w429459713 is the Hong Kong Baptist
+// Hospital; the hall is OSM w493843924 "Academic Community Hall" (building=university), ~165 m to the north-north-west. LandsD records on that
+// footprint: "Au Shue Hung Terrace Garden" podium base 43.5 top 56.8 and "Dr. Lam Chi Fung Memorial Building" base 56.8 top 72.5 mPD (29.0 m in
+// all): the hall block with the terrace garden on its roof and the memorial building above. Cladding colours are approximations.
+officeKey('hkhkbuach', {zh:'香港浸会大学大学会堂', en:'HKBU Academic Community Hall', r:50, h:29, ref:'pod', lc:'#fff0dc', pods:['pod'], pw:'#d8d2c4', pg:{c:'#4b5357', glow:'#ffe2b8', gk:0.45},
+  tws:[{nm:'tw', t:{g:{c:'#46545b', m:1}, sb:'#e4dfd2', fh:3.9, bh:1.5, pier:'#d6cfc0', psp:4.0, pw:0.5, pd:0.3, roof:'#9b9a95'}}]});
+
+// =====================================================================================================================
+// Residential towers on mall podiums (LandsD tower and podium levels). Each tower and each podium piece is its own key (towers other than the
+// target and the podium pieces unlabelled), placed on its own ring, so that no hull covers the streets, parks and neighbours between them.
+// =====================================================================================================================
+const RESW = {w:'#ebe7de', g:{c:'#4b5d66', m:1}, ac:'#d4cfc4', st:'#cbc4b4', fh:3.0, gh:1.7};
+function towerSet(dk, ref, list, o){
+  for (const [k, nm, en, zh] of list){
+    const sub = k !== dk;
+    resiKey(k, {dk, c:sub ? cenA(D[dk][nm]) : null, nolabel:sub, zh, en, r:o.r || 24, h:o.h, ref, t:Object.assign({}, RESW, o.t || {}), tws:[{nm}]});
+  }
+}
+function podSet(dk, ref, pieces, o){
+  for (const [k, nm, en, zh, clip] of pieces){
+    const P0 = clip ? clip.reduce((P, cl) => clipP(P, ...cl), D[dk][nm]) : D[dk][nm], c = k === dk ? null : cenA(P0);
+    let r = 0; for (const p of P0) r = Math.max(r, Math.hypot(p[0] - (c ? c[0] : 0), p[1] - (c ? c[1] : 0)));
+    officeKey(k, {dk, c, nolabel:k !== dk, zh, en, r:Math.ceil(r + 2), h:o.h, ref, clip:clip || null, pods:[nm], pw:o.pw || '#d2cdc2', pg:o.pg || {c:'#4d5a60', m:1}, tws:[]});
+  }
+}
+
+// The Hermitage, 1 Hoi Ting Road (2011; six towers on the Olympian City 3 podium). Wikipedia list: 234 m / 62 fl and 214 m / 56 fl. LandsD (used): podium
+// base 6.4 top 40.4, Towers 1 / 2 / 3 / 6 / 7 / 8 base 40.4, tops 231.6 / 224.7 / 217.8 / 210.9 / 204.0 / 196.8 mPD (roof level).
+towerSet('hkhermitage', 'pod', [['hkhermitage', 't3', 'The Hermitage', '帝峰·皇殿'], ['hkhermitage_t1', 't1', 'The Hermitage Tower 1', '帝峰·皇殿第1座'],
+  ['hkhermitage_t2', 't2', 'The Hermitage Tower 2', '帝峰·皇殿第2座'], ['hkhermitage_t6', 't6', 'The Hermitage Tower 6', '帝峰·皇殿第6座'],
+  ['hkhermitage_t7', 't7', 'The Hermitage Tower 7', '帝峰·皇殿第7座'], ['hkhermitage_t8', 't8', 'The Hermitage Tower 8', '帝峰·皇殿第8座']], {r:22, h:191, t:{w:'#e9e6df', st:'#c6c2b8'}});
+podSet('hkhermitage', 'pod', [['hkhermitage_p', 'pod', 'Olympian City 3 (The Hermitage podium)', '奥海城三期']], {h:34});
+
+// One SilverSea, 18 Hoi Fai Road (2006; seven towers on The Olympian Hong Kong podium). Wikipedia list: 182 m, 45 fl. LandsD (used): podium base 5.2
+// top 51.8, Towers 1-3, 5-8 base 51.8 top 177.3 mPD.
+towerSet('hkonesilversea', 'pod', [['hkonesilversea', 't1', 'One SilverSea', '一号银海'], ['hkonesilversea_t2', 't2', 'One SilverSea Tower 2', '一号银海第二座'],
+  ['hkonesilversea_t3', 't3', 'One SilverSea Tower 3', '一号银海第三座'], ['hkonesilversea_t5', 't5', 'One SilverSea Tower 5', '一号银海第五座'],
+  ['hkonesilversea_t6', 't6', 'One SilverSea Tower 6', '一号银海第六座'], ['hkonesilversea_t7', 't7', 'One SilverSea Tower 7', '一号银海第七座'],
+  ['hkonesilversea_t8', 't8', 'One SilverSea Tower 8', '一号银海第八座']], {r:20, h:172, t:{w:'#e2e6e8', g:{c:'#48616e', m:1}, st:'#bfc6ca'}});
+podSet('hkonesilversea', 'pod', [['hkonesilversea_p', 'pod', 'One SilverSea podium', '一号银海平台']], {h:47});
+
+// Banyan Garden, 863 Lai Chi Kok Road (2003; towers on the Banyan Mall podium). Wikipedia list: Towers 2, 6, 7 191 m. LandsD (used): podium base 3.8
+// top 23.5, towers base 23.5, tops 153.7 (1, 8) / 182.7 (2, 6, 7) / 171.1 (3) / 174.0 (5) mPD.
+towerSet('hkbanyan', 'pod', [['hkbanyan', 't2', 'Banyan Garden', '泓景台'], ['hkbanyan_t1', 't1', 'Banyan Garden Tower 1', '泓景台第一座'],
+  ['hkbanyan_t3', 't3', 'Banyan Garden Tower 3', '泓景台第三座'], ['hkbanyan_t5', 't5', 'Banyan Garden Tower 5', '泓景台第五座'],
+  ['hkbanyan_t6', 't6', 'Banyan Garden Tower 6', '泓景台第六座'], ['hkbanyan_t7', 't7', 'Banyan Garden Tower 7', '泓景台第七座'],
+  ['hkbanyan_t8', 't8', 'Banyan Garden Tower 8', '泓景台第八座']], {r:27, h:179, t:{w:'#ece6da', st:'#cdbfa8'}});
+podSet('hkbanyan', 'pod', [['hkbanyan_p', 'pod', 'Banyan Mall (Banyan Garden podium)', '泓景汇']], {h:20});
+
+// Manhattan Hill, 1 Po Lun Street (2007). Wikipedia: roof 193 m (Towers 1-2), 186 m (Towers 3, 5, 6). LandsD (used): podium "Manhattan Mid-Town" base
+// 3.7 top 32.7, towers base 32.7, tops 187.3 (1, 2) / 175.6 (3, 5, 6) mPD. The podium is the OSM outline w235951658 (a long strip by the railway)
+// in two unlabelled pieces north and south of the anchor.
+DI.hkmanhattanhill.o = DI.hkmanhattanhill.pod;
+towerSet('hkmanhattanhill', 'pod', [['hkmanhattanhill', 't5', 'Manhattan Hill', '曼克顿山'], ['hkmanhattanhill_t1', 't1', 'Manhattan Hill Tower 1', '曼克顿山1座'],
+  ['hkmanhattanhill_t2', 't2', 'Manhattan Hill Tower 2', '曼克顿山2座'], ['hkmanhattanhill_t3', 't3', 'Manhattan Hill Tower 3', '曼克顿山3座'],
+  ['hkmanhattanhill_t6', 't6', 'Manhattan Hill Tower 6', '曼克顿山6座']], {r:28, h:155, t:{w:'#e6e3dc', g:{c:'#475e6a', m:1}, st:'#c4c0b6'}});
+podSet('hkmanhattanhill', 'pod', [['hkmanhattanhill_p', 'o', 'Manhattan Mid-Town (north)', '曼克顿山平台', [[0, -1, 0]]],
+  ['hkmanhattanhill_q', 'o', 'Manhattan Mid-Town (south)', '曼克顿山平台', [[0, 1, 0]]]], {h:29});
+
+// Olympian City Two, 18 Hoi Ting Road (mall; Central Park towers above). OSM w26379409 (the outline the page draws, at 146 m today); LandsD podium
+// "Olympian City Two" base 5.3 top 30.9 mPD (25.6 m). The key is the podium's north arm; the west arm along the railway is unlabelled
+// (hkolympian_b). Central Park Towers 1, 2, 3, 5 stand on the north arm's inner edge, inside its hull, so they are modelled too (unlabelled; LandsD
+// base 23.2 top 154.8 mPD).
+DI.hkolympian.o = DI.hkolympian.lv;
+podSet('hkolympian', 'lv', [['hkolympian', 'o', 'Olympian City', '奥海城', [[0.464, -0.886, 5.23]]], ['hkolympian_b', 'o', 'Olympian City Two (west wing)', '奥海城二期', [[-0.464, 0.886, -5.23]]]],
+  {h:26, pw:'#d6d2c9', pg:{c:'#55707a', m:1}});
+towerSet('hkolympian', 'lv', [['hkolympian_t1', 't1', 'Central Park Tower 1', '帝柏海湾第一座'], ['hkolympian_t2', 't2', 'Central Park Tower 2', '帝柏海湾第二座'],
+  ['hkolympian_t3', 't3', 'Central Park Tower 3', '帝柏海湾第三座'], ['hkolympian_t5', 't5', 'Central Park Tower 5', '帝柏海湾第五座']], {r:24, h:150, t:{w:'#e8e2d6', st:'#c9bea9'}});
+
+// =====================================================================================================================
+// Heritage, civic, school, church and sports keys of hk50f. Levels from LandsD (Building dataset rev. 2026-10-20) unless marked "estimate"; colours,
+// window rhythm and roof furniture are approximations unless a source is named.
+// =====================================================================================================================
+const GLW = {c:'#3f474b', glow:'#ffe2b4', gk:0.5};
+// a plain block on a ring: walls, window rows, string courses, flat roof with parapet (o: w wall, s string, fh storey, ww / wh window, sp bay)
+function blockP(B, P, y0, y1, o){
+  prismP(B.p(o.w), P, y0, y1, true);
+  if (o.s) bandsP(B.p(o.s), P, y0, y1, o.fh, 0.25, 0.07);
+  winsP(B.p(o.gl || GLW), P, y0 + (o.wy || 1.0), y1 - 0.6, o.fh, o.sp || 3.0, o.ww || 1.2, o.wh || 1.7, 0.07);
+  flatP(B.p(o.roof || '#9c988f'), P, y1 + 0.02); if (o.par !== false) parP(B.p(o.s || o.w), P, y1, o.ph || 0.9, 0.25);
+}
+// hip roof over an oriented rectangle that holds P (eaves overhang ov), ridge to ytop
+function hipOn(B, col, P, ye, ytop, ov){ const ob = obE(P); hipO(B.p(col), ob, -ob.L/2 - ov, ob.L/2 + ov, -ob.W/2 - ov, ob.W/2 + ov, ye, Math.max(0.5, ytop - ye)); return ob; }
+
+// Jockey Club Creative Arts Centre, 30 Pak Tin Street (the 1977 Shek Kip Mei factory estate block, converted 2008). Plan: OSM w184922636 (the LandsD
+// ring is a simpler outline ~4 m to the south-east); LandsD base 14.3 top 42.6 mPD (28.3 m). Seven factory storeys of 4.0 m (estimate), long window
+// bands between pale grey spandrels, a roof parapet.
+LANDMARKS.hkjccac = {zh:'赛马会创意艺术中心', en:'Jockey Club Creative Arts Centre', cat:'old', r:44, h:29, lt:{m:1, c:'#fff0dc', k:0.6},
+  build(){
+    const g = new THREE.Group(), B = mkB(), G = G0('hkjccac'), P = D.hkjccac.o, y0 = gMin(G, P) + 0.15, y1 = y0 + DI.hkjccac.l[1] - DI.hkjccac.l[0];
+    prismP(B.p('#8e8a84'), P, gMin(G, P) - 4, y0, true);
+    prismP(B.p('#d9dad6'), P, y0, y1, true);
+    floorsP(B.p({c:'#3f4a50', glow:'#ffe6c0', gk:0.5}), P, y0 + 1.2, y1 - 1.2, 4.0, 1.9, 0.07);
+    mullP(B.p('#c9cbc7'), P, y0, y1 - 0.5, 4.5, 0.45, 0.08, null, 0.3);
+    flatP(B.p('#9a9994'), P, y1 + 0.02); parP(B.p('#cfd0cc'), P, y1, 1.1, 0.3);
+    { const Q = offO(P, -9); if (Math.abs(area2(Q)) > 60) prismP(B.p('#b8b9b5'), Q, y1, y1 + 3.5); }
+    B.flush(g); return g; }};
+place('hkjccac', ...TGT.hkjccac);
+
+// Mong Kok Police Station, 142 Prince Edward Road West. The key holds both blocks: the main station block (LandsD "Mong Kok Police Station", base 5.3
+// top 40.8 mPD, 35.5 m) on the phase-1 anchor, and the 1925 block (former Police Training School; LandsD ring unnamed, base 5.1 top 18.4 mPD)
+// west of it. Gwulo (AAB grade III 1988): the 1925 block is three storeys with a pitched roof and chimney stacks, rectangular, divided into five
+// sections by cross walls, three projecting annexes at the rear; the front has an arched ground-floor colonnade and open verandahs on the first
+// and second floors, three Art Deco pediments at the parapet (the central one dated - shown blank here). The front is taken as the east side,
+// the annexes being on the west of the ring. Colours, the modern block's cladding and window rhythm are approximations.
+LANDMARKS.hkmkpolice = {zh:'旺角警署', en:'Mong Kok Police Station', cat:'old', r:61, h:36, lt:{m:1, c:'#fff0dc', k:0.6},
+  build(){
+    const g = new THREE.Group(), B = mkB(), Z = mkZ('hkmkpolice', 'm'), Pm = D.hkmkpolice.m, Po = D.hkmkpolice.old;
+    found(B, '#8e8a84', Pm, Z, Z.g0);
+    towerT(B, Pm, Z.g0, Z.top('m'), {g:{c:'#46535a', m:1}, sb:'#e9e8e2', fh:3.6, bh:1.4, pier:'#dddcd5', psp:3.8, pw:0.4, pd:0.25, roof:'#9b9a95'});
+    roofT(B, Pm, Z.top('m'), {par:'#e9e8e2', ph:1.2});
+    // the 1925 block: main body = the ring's eastern part (x >= -24 at its north end ... the five sections), annexes west
+    const y0 = Z.base('old'), yT = Z.top('old'), ye = yT - 2.6, fh = (ye - y0)/3, WL = '#e8e1cf', TR = '#f3eee2';
+    found(B, '#8e8a84', Po, Z, y0);
+    prismP(B.p(WL), Po, y0, ye, true); bandsP(B.p(TR), Po, y0, ye, fh, 0.3, 0.07);
+    winsP(B.p(GLW), Po, y0 + 1.0, ye - 0.6, fh, 3.0, 1.1, 1.9, 0.07);
+    // front (east) range: the line from (-14.7, -54.4) to (-6.8, -13.1); colonnade and verandahs proud of it
+    const [a, b] = E(Po, 22), L = Math.hypot(b[0]-a[0], b[1]-a[1]); OUTS = area2(Po) > 0 ? 1 : -1;
+    { const ux = (b[0]-a[0])/L, uz = (b[1]-a[1])/L, [nx, nz] = outN(Po, 22), s = OUTS, n = Math.round(L/3.4), ry = -Math.atan2(uz, ux);
+      const A2 = [a[0] + nx*2.4, a[1] + nz*2.4], B2 = [b[0] + nx*2.4, b[1] + nz*2.4];
+      arcadeP(B.p(TR), B.p({c:'#3a3530', glow:'#ffd9a0', gk:0.5}), s > 0 ? A2 : B2, s > 0 ? B2 : A2, y0, y0 + fh, n, fh - 1.6, 0.6, 0.5, 'r');
+      for (let f = 1; f < 3; f++){ const yy = y0 + f*fh; boxP(B.p(TR), L, 0.3, 2.6, (a[0]+b[0])/2 + nx*1.2, yy - 0.3, (a[1]+b[1])/2 + nz*1.2, ry);
+        for (let k = 0; k <= n; k++){ const t = k/n; boxP(B.p(TR), 0.5, fh - 0.3, 0.5, lerp(A2[0], B2[0], t), yy, lerp(A2[1], B2[1], t), ry); }
+        balP(B.p(TR), A2, B2, yy, 1.0, 0.35); }
+      boxP(B.p(TR), L + 0.5, 0.45, 2.9, (a[0]+b[0])/2 + nx*1.2, ye - 0.45, (a[1]+b[1])/2 + nz*1.2, ry);
+      // three parapet pediments (stepped Art Deco gables)
+      for (const t of [0.17, 0.5, 0.83]){ const m = [lerp(A2[0], B2[0], t), lerp(A2[1], B2[1], t)]; boxP(B.p(TR), t === 0.5 ? 5 : 3.5, 1.6, 0.4, m[0], ye, m[1], ry); boxP(B.p(TR), t === 0.5 ? 2.8 : 1.8, 0.8, 0.4, m[0], ye + 1.6, m[1], ry); } }
+    OUTS = 1;
+    // pitched roof over the main range (ridge along it), annexes under lower hips; chimneys
+    { const ob = obE([[-14.7, -54.4], [-6.8, -13.1], [-21.6, -11.3], [-28.4, -51.7]]);
+      hipO(B.p('#8d8f8c'), ob, -ob.L/2 - 0.4, ob.L/2 + 0.4, -ob.W/2 - 0.4, ob.W/2 + 0.4, ye, yT - ye);
+      for (const u of [-0.3, 0, 0.3]){ const q = ob.p(u*ob.L, 0); chimP(B.p(WL), B.p(TR), q[0], q[1], yT - 1.2, yT + 1.4, 0.9); } }
+    B.flush(g); return g; }};
+place('hkmkpolice', ...TGT.hkmkpolice);
+
+// Sham Shui Po Police Station, 37A Yen Chow Street (1924-25; P&T; Grade III per the HKU heritage pages). Three storeys, neo-classical, arches running
+// round the first floor, light bluish-grey (HKU CCCH9051). Plan and height: LandsD ring = OSM w158899319 (base 4.0 top 20.1 mPD, 16.1 m). Storey
+// heights, the roof parapet and the arch rhythm are approximations.
+LANDMARKS.hkssppolice = {zh:'深水埗警署', en:'Sham Shui Po Police Station', cat:'old', r:42, h:17, lt:{m:0, c:'#fff0dc', k:0.7, anim:'breathe'},
+  build(){
+    const g = new THREE.Group(), B = mkB(), Z = mkZ('hkssppolice', 'm'), P = D.hkssppolice.m, y0 = Z.g0, yT = Z.top('m') - 1.0, fh = (yT - y0)/3;
+    const BG = '#c9d3d8', TR = '#e8ecee';
+    found(B, '#8e8a84', P, Z, y0);
+    prismP(B.p(BG), P, y0, yT, true); bandsP(B.p(TR), P, y0, yT, fh, 0.35, 0.08);
+    winsP(B.p(GLW), P, y0 + 1.0, y0 + fh - 0.5, fh, 3.0, 1.1, 2.0, 0.07);
+    winsP(B.p(GLW), P, y0 + 2*fh + 0.9, yT - 0.5, fh, 3.0, 1.1, 2.0, 0.07);
+    // first-floor arches on every face longer than 6 m
+    OUTS = area2(P) > 0 ? 1 : -1;
+    for (let i = 0; i < P.length; i++){ const [a, b] = E(P, i), L = Math.hypot(b[0]-a[0], b[1]-a[1]); if (L < 6) continue; const [nx, nz] = outN(P, i);
+      const a2 = [a[0] + nx*0.25, a[1] + nz*0.25], b2 = [b[0] + nx*0.25, b[1] + nz*0.25];
+      arcadeP(B.p(TR), B.p({c:'#363b3e', glow:'#ffd9a0', gk:0.5}), OUTS > 0 ? a2 : b2, OUTS > 0 ? b2 : a2, y0 + fh, y0 + 2*fh, Math.max(1, Math.round(L/3.2)), fh - 1.5, 0.5, 0.3, 'r'); }
+    OUTS = 1;
+    flatP(B.p('#9a9994'), P, yT + 0.02); parP(B.p(TR), P, yT, 1.0, 0.3);
+    // the small block west of the station (OSM w783287207, inside the hull; no LandsD record): height as the page draws it (12.0 m, estimate)
+    { const Q = D.hkssppolice.ax; found(B, '#8e8a84', Q, Z, y0); blockP(B, Q, y0, y0 + 11.1, {w:BG, s:TR, fh:3.6, sp:2.8, ww:1.0, wh:1.6}); }
+    B.flush(g); return g; }};
+place('hkssppolice', ...TGT.hkssppolice);
+
+// Garden Bakery Building (Garden Centre), 58 Castle Peak Road (Garden Company headquarters since 1932; the factory rebuilt in the 1950s-60s by Chu Pin of
+// Kwan, Chu & Yang; Grade II). docomomo HK: a five-storey modernist front factory; red brise-soleil on the lower front, unshielded upper windows; a
+// clock tower, the tallest part, once visible from the Sham Shui Po pier. (Redevelopment into a 25-storey building was approved in 2018; LandsD rev.
+// 2026-10-20 and OSM still show the building.) Plan: LandsD ring = OSM w355036737 (base 8.8 top 40.5 mPD, 31.7 m to the highest part). The clock
+// tower is placed on the Castle Peak Road (south-west) front; its plan size and the 5 x 4.3 m storeys are estimates. No logos or letters.
+LANDMARKS.hkgardenbakery = {zh:'嘉顿面包大楼', en:'Garden Bakery Building', cat:'old', r:31, h:32, lt:{m:1, c:'#fff0dc', k:0.6},
+  build(){
+    const g = new THREE.Group(), B = mkB(), Z = mkZ('hkgardenbakery', 'm'), P = D.hkgardenbakery.m, y0 = Z.g0, yT = Z.top('m'), y5 = y0 + 5*4.3;
+    found(B, '#8e8a84', P, Z, y0);
+    prismP(B.p('#e6e3dc'), P, y0, y5, true);
+    floorsP(B.p({c:'#3e4a50', glow:'#ffe6c0', gk:0.5}), P, y0 + 0.4, y5 - 0.6, 4.3, 2.4, 0.07);
+    bandsP(B.p('#d3cfc6'), P, y0, y5, 4.3, 0.5, 0.08);
+    flatP(B.p('#9a9994'), P, y5 + 0.02); parP(B.p('#e6e3dc'), P, y5, 1.0, 0.3);
+    // red brise-soleil fins on the lower floors of the south-west front (edge C -> D)
+    const a = P[2], b = P[3], L = Math.hypot(b[0]-a[0], b[1]-a[1]), [nx, nz] = outN(P, 2), ux = (b[0]-a[0])/L, uz = (b[1]-a[1])/L, ry = -Math.atan2(uz, ux);
+    for (let s = 0.8; s < L - 0.5; s += 1.1){ const x = a[0] + ux*s + nx*0.45, z = a[1] + uz*s + nz*0.45; boxP(B.p('#b8392e'), 0.18, 3*4.3 - 1.0, 0.8, x, y0 + 4.3 + 0.3, z, ry); }
+    // the clock tower on that front (blank clock faces, no letters)
+    const m = [a[0] + ux*L*0.5, a[1] + uz*L*0.5], q = [m[0] - nx*2.6, m[1] - nz*2.6];
+    boxP(B.p('#ece9e2'), 5.0, yT - y0, 5.0, q[0], y0, q[1], ry);
+    boxP(B.p('#b8392e'), 5.3, 1.0, 5.3, q[0], yT - 4.6, q[1], ry);
+    for (const [dx, dz] of [[nx, nz], [-nx, -nz], [ux, uz], [-ux, -uz]]){ const c = [q[0] + dx*2.55, q[1] + dz*2.55]; segP(B.p({c:'#f4f1e8', glow:'#fff6dc', gk:0.6}), [c[0] - dx*0.05, yT - 2.4, c[1] - dz*0.05], [c[0] + dx*0.1, yT - 2.4, c[1] + dz*0.1], 1.25, 14); }
+    flatP(B.p('#9a9994'), [[q[0]-2.5, q[1]-2.5], [q[0]+2.5, q[1]-2.5], [q[0]+2.5, q[1]+2.5], [q[0]-2.5, q[1]+2.5]], yT);
+    B.flush(g); return g; }};
+place('hkgardenbakery', ...TGT.hkgardenbakery);
+
+// CLP Clock Tower Building (CLPulse), 147 Argyle Street at Waterloo Road (1940; Davies, Brooke & Gran). docomomo HK: a three-storey longitudinal
+// block on a granite platform, originally a central section with the clock tower between two residential blocks (linked in the 1950s); the
+// tower is "capped with four stepped tiers separated by glass"; horizontal window bands across the wings; shallow overhangs; Art Deco / Modern.
+// Plan: LandsD "CLPulse" ring (base 13.2 top 26.5 mPD, 13.3 m to the roof) laid on OSM w813663012. The tower's height above the roof (7.5 m), its
+// plan size and position at the middle of the long street front, and the colours are estimates.
+LANDMARKS.hkclpclock = {zh:'中华电力总部（中电钟楼）', en:'CLP Head Office (Clock Tower)', cat:'old', r:24, h:22, lt:{m:0, c:'#fff0d8', k:0.75, anim:'breathe'},
+  build(){
+    const g = new THREE.Group(), B = mkB(), Z = mkZ('hkclpclock', 'm'), P = D.hkclpclock.m, y0 = Z.g0, yT = Z.top('m') - 0.8, fh = (yT - y0 - 1.2)/3;
+    const WL = '#efe9da', TR = '#d9cfb8', GRN = '#a4a197';
+    found(B, '#8e8a84', P, Z, y0);
+    prismP(B.p(GRN), offO(P, 0.6), y0, y0 + 1.2, true); flatP(B.p(GRN), offO(P, 0.6), y0 + 1.2);
+    prismP(B.p(WL), P, y0 + 1.2, yT, true);
+    floorsP(B.p({c:'#3f494e', glow:'#ffe6c0', gk:0.5}), P, y0 + 2.0, yT - 0.5, fh, 1.6, 0.07);
+    for (let k = 1; k <= 3; k++) prismP(B.p(TR), offO(P, 0.5), y0 + 1.2 + k*fh - 0.25, y0 + 1.2 + k*fh, false);
+    flatP(B.p('#9a9994'), P, yT + 0.02); parP(B.p(WL), P, yT, 0.8, 0.25);
+    // the clock tower: at the middle of the longest edge, set back 3 m; four stepped tiers separated by glass bands
+    let bi = 0, bl = 0; for (let i = 0; i < P.length; i++){ const [a, b] = E(P, i), L = Math.hypot(b[0]-a[0], b[1]-a[1]); if (L > bl){ bl = L; bi = i; } }
+    const [a, b] = E(P, bi), [nx, nz] = outN(P, bi), ry = -Math.atan2(b[1]-a[1], b[0]-a[0]), m = [(a[0]+b[0])/2 - nx*3.0, (a[1]+b[1])/2 - nz*3.0];
+    let w = 5.0, y = yT; boxP(B.p(WL), w, 3.0, w, m[0], y, m[1], ry); y += 3.0;
+    for (const [nx2, nz2] of [[nx, nz], [-nx, -nz], [nz, -nx], [-nz, nx]]){ const c = [m[0] + nx2*2.55, m[1] + nz2*2.55]; segP(B.p({c:'#f6f3ea', glow:'#fff6dc', gk:0.6}), [c[0] - nx2*0.05, y - 1.5, c[1] - nz2*0.05], [c[0] + nx2*0.1, y - 1.5, c[1] + nz2*0.1], 1.1, 14); }
+    for (let k = 0; k < 4; k++){ boxP(B.p({c:'#4c5a60', glow:'#ffeccc', gk:0.55}), w - 0.4, 0.45, w - 0.4, m[0], y, m[1], ry); y += 0.45; w -= 0.9; boxP(B.p(WL), w, 0.75, w, m[0], y, m[1], ry); y += 0.75; }
+    B.flush(g); return g; }};
+place('hkclpclock', ...TGT.hkclpclock);
+
+// Sham Shui Po Public Dispensary, 137 Yee Kuk Street (1936). Plan: OSM w736310215 (the page's outline; the LandsD ring is its T-shaped core), LandsD
+// base 4.1 top 12.5 mPD (8.4 m): two storeys under a flat
+// roof with a parapet; cream walls with string courses (colours and window rhythm approximations).
+LANDMARKS.hksspdispensary = {zh:'深水埗公立医局', en:'Sham Shui Po Public Dispensary', cat:'old', r:19, h:9, lt:{m:0, c:'#fff0d8', k:0.7, anim:'breathe'},
+  build(){
+    const g = new THREE.Group(), B = mkB(), Z = mkZ('hksspdispensary', 'm'), P = D.hksspdispensary.o, y0 = Z.g0, yT = Z.top('m') - 0.9;
+    found(B, '#8e8a84', P, Z, y0);
+    blockP(B, P, y0, yT, {w:'#e9e0c9', s:'#f3eee0', fh:(yT - y0)/2, sp:2.6, ww:1.0, wh:1.8});
+    B.flush(g); return g; }};
+place('hksspdispensary', ...TGT.hksspdispensary);
+
+// Lei Cheng Uk Han Tomb Museum, 41 Tonkin Street: the exhibition hall only (LandsD "Lei Cheng Uk Han Tomb Museum" ring, base 7.2 top 10.8 mPD, on OSM
+// w186494552, one storey). The tomb (declared monument) and its 2005 protective canopy are not modelled: their position is not in the data reached.
+LANDMARKS.hkleichenguk = {zh:'李郑屋汉墓博物馆', en:'Lei Cheng Uk Han Tomb Museum', cat:'old', r:18, h:4, lt:{m:0, c:'#fff0d8', k:0.6, anim:'breathe'},
+  build(){
+    const g = new THREE.Group(), B = mkB(), Z = mkZ('hkleichenguk', 'm'), P = D.hkleichenguk.m, y0 = Z.g0, yT = Z.top('m');
+    found(B, '#8e8a84', P, Z, y0);
+    blockP(B, P, y0, yT - 0.6, {w:'#e3ddcf', s:'#cfc6b2', fh:3.0, sp:3.4, ww:1.6, wh:1.6, wy:0.8, ph:0.6});
+    B.flush(g); return g; }};
+place('hkleichenguk', ...TGT.hkleichenguk);
+
+// Pei Ho Street Municipal Services Building, 333 Ki Lung Street (market and cooked food centre). LandsD ring (= OSM w290041020) base 4.2 top 8.9 mPD:
+// 4.7 m to the roof, used as given (the page draws 10.3 m; the low LandsD figure could not be cross-checked). The substation in its notch is part of the key.
+LANDMARKS.hkpeihomsb = {zh:'北河街市政大厦', en:'Pei Ho Street Municipal Services Building', cat:'new', r:58, h:5, lt:{m:1, c:'#fff0dc', k:0.55},
+  build(){
+    const g = new THREE.Group(), B = mkB(), Z = mkZ('hkpeihomsb', 'm'), P = D.hkpeihomsb.m, y0 = Z.g0, yT = Z.top('m');
+    found(B, '#8e8a84', P, Z, y0);
+    prismP(B.p('#d8d4ca'), P, y0, yT, true);
+    floorsP(B.p({c:'#4a5154', glow:'#ffe2b8', gk:0.5}), P, y0 + 0.3, yT - 0.6, 5, 3.0, 0.07);
+    mullP(B.p('#c7c2b6'), P, y0, yT, 4.0, 0.4, 0.08, null, 0.25);
+    flatP(B.p('#8f9a86'), P, yT + 0.02); parP(B.p('#d8d4ca'), P, yT, 0.9, 0.25);
+    // Tai Nan Street Substation in the notch of the building (inside the hull): LandsD base 4.2 top 24.6 mPD
+    { const Q = D.hkpeihomsb.ss, yb = Z.base('ss'), y1 = Z.top('ss') - 0.8; found(B, '#8e8a84', Q, Z, yb); blockP(B, Q, yb, y1, {w:'#cfcac0', s:'#bdb8ad', fh:4.0, sp:3.0, ww:0.9, wh:1.2}); }
+    B.flush(g); return g; }};
+place('hkpeihomsb', ...TGT.hkpeihomsb);
+
+// St Teresa's Church, 258 Prince Edward Road West (consecrated 23 April 1932; designed by Dom Adalbert Gresnigt with the Credit Foncier d'Extreme-Orient;
+// Grade I; Romanesque). CACHe: a Latin-cross plan, a central dome over the crossing with an octagonal Byzantine-style roof, Chinese-style tiled roofs,
+// a clock tower beside the church; yellow and green glass. Plan: LandsD "St. Teresa's Church" ring (base 11.9 top 30.4 mPD, 18.5 m), laid on OSM
+// w1482812384; the nave runs along the ring's long axis to the rounded apse, the crossing where the ring is widest. The neighbouring "Parish Building"
+// (LandsD base 11.2 top 38.2, a slender 27 m block) is not modelled: whether it is the clock tower could not be confirmed. Wall height, roof pitch,
+// tile and wall colours and the drum size are approximations. A place of worship: architecture only.
+LANDMARKS.hkstteresa = {zh:'圣德肋撒堂', en:"St Teresa's Church", cat:'old', r:43, h:19, lt:{m:0, c:'#ffe8c4', k:0.8, anim:'breathe'},
+  build(){
+    const g = new THREE.Group(), B = mkB(), Z = mkZ('hkstteresa', 'ch'), P = D.hkstteresa.ch, ob = obE(P), y0 = Z.g0, yT = Z.top('ch'), ye = y0 + 9.0;
+    const WL = '#e9dfc8', TR = '#f4efe2', TL = '#7e6a58', TL2 = '#6a594a';
+    found(B, '#8e8a84', P, Z, y0);
+    prismP(B.p(WL), P, y0, ye, true); prismP(B.p('#c9bfa8'), offO(P, 0.06), y0, y0 + 1.0, true);
+    bandsP(B.p(TR), P, y0, ye, ye - y0 - 0.7, 0.6, 0.07);
+    winsP(B.p({c:'#5f6b3e', glow:'#ffe39a', gk:0.6}), P, y0 + 3.2, ye - 1.6, 20, 3.4, 1.2, 4.2, 0.08);
+    // width profile along the axis: the crossing is where the ring is widest; the nave half-width is the median over the other half of the axis
+    const prof = []; for (let u = -ob.L/2 + 1; u < ob.L/2 - 1; u += 1){ let v0 = 1e9, v1 = -1e9; for (const p of stripU(P, ob, u - 0.5, u + 0.5)){ const q = ob.loc(p[0], p[1]); v0 = Math.min(v0, q[1]); v1 = Math.max(v1, q[1]); } if (v1 > v0) prof.push([u, v0, v1]); }
+    let best = 0, bw = 0; for (const [u, v0, v1] of prof) if (v1 - v0 > bw + 0.5){ bw = v1 - v0; best = u; }
+    const side = prof.filter(q => (best > 0 ? q[0] < best - 8 : q[0] > best + 8)).map(q => q[2] - q[1]).sort((x, y) => x - y);
+    const vh = (side.length ? side[side.length >> 1] : bw*0.55)/2, vc = 0, rh = Math.min(4.2, vh*0.55), yr = ye + rh;
+    flatP(B.p('#9c968a'), P, ye + 0.02);
+    // nave and chancel under one gable along the axis, the transept gable across it at the crossing
+    gableO(B.p(TL), ob, -ob.L/2 + 0.8, ob.L/2 - 0.8, vc - vh - 0.5, vc + vh + 0.5, ye, rh, true, B.p(WL)); ribsO(B.p(TL2), ob, -ob.L/2 + 0.8, ob.L/2 - 0.8, vc - vh - 0.5, vc + vh + 0.5, ye, rh, true, 0.5);
+    gableO(B.p(TL), ob, best - vh - 0.5, best + vh + 0.5, -bw/2 + 0.3, bw/2 - 0.3, ye, rh, false, B.p(WL)); ribsO(B.p(TL2), ob, best - vh - 0.5, best + vh + 0.5, -bw/2 + 0.3, bw/2 - 0.3, ye, rh, false, 0.5);
+    // the octagonal drum and its roof over the crossing, rising to the LandsD top
+    const cc = ob.p(best, vc), Rd = Math.min(vh*0.85, 7), yd0 = yr - 1.0, yd = Math.max(yr + 1.2, yT - 4.2), oct = []; for (let k = 0; k < 8; k++){ const an = k/8*TAU + PI/8 + ob.a; oct.push([cc[0] + Math.cos(an)*Rd, cc[1] + Math.sin(an)*Rd]); }
+    prismP(B.p(WL), oct, yd0, yd, true); winsP(B.p({c:'#5f6b3e', glow:'#ffe39a', gk:0.6}), oct, yr + 0.1, yd - 0.3, 5, 1.6, 0.7, Math.max(0.6, yd - yr - 0.6), 0.06);
+    bandsP(B.p(TR), oct, yd - 0.45, yd, 1, 0.45, 0.06);
+    loftP(B.p(TL), [offO(oct, 0.5).map(p => [p[0], yd, p[1]]), oct.map(() => [cc[0], yT - 1.2, cc[1]])]);
+    for (const p of offO(oct, 0.5)) segP(B.p(TL2), [p[0], yd + 0.03, p[1]], [cc[0], yT - 1.2, cc[1]], 0.1, 3);
+    boxP(B.p('#c9a75a'), 0.5, 1.2, 0.5, cc[0], yT - 1.25, cc[1], ob.ry); boxP(B.p('#e8e2d4'), 0.2, 1.4, 0.2, cc[0], yT - 0.1, cc[1], ob.ry); { const q = [cc[0], yT + 0.9, cc[1]]; boxP(B.p('#e8e2d4'), 0.9, 0.2, 0.2, q[0], q[1], q[2], ob.ry); }
+    B.flush(g); return g; }};
+place('hkstteresa', ...TGT.hkstteresa);
+
+// Diocesan Boys' School, 131 Argyle Street (on this hill site since 1926). The school area is 6.3 ha; the key models the central group named in LandsD
+// and OSM: the Main Building (base 36.9 top 47.4 mPD, the comb-shaped block of OSM w428741642), the New Wing (36.9 / 47.0), the Mrs Tsai Ming Sang
+// Building (37.0 / 47.0) and the Yunni and Maxine Pao Auditorium (37.2 / 56.2). The Main Building's construction date could not be confirmed (the
+// school moved here in 1926; later wings were added through the 1950s-60s), so it is not described as the 1926 building. Storey count (three),
+// colours and flat roofs are approximations. The "New New Wing" (OSM w1080778091, no LandsD record) is given the New Wing's LandsD levels (estimate).
+LANDMARKS.hkdbs = {zh:'拔萃男书院', en:"Diocesan Boys' School", cat:'old', r:125, h:20, lt:{m:1, c:'#fff0dc', k:0.55},
+  build(){
+    const g = new THREE.Group(), B = mkB(), Z = mkZ('hkdbs', 'mb');
+    DI.hkdbs.nn = [36.9, 47.0];
+    for (const [nm, w] of [['mb', '#ece6d6'], ['nw', '#e6e2d8'], ['ts', '#e3e0d8'], ['pa', '#dedbd2'], ['nn', '#e6e2d8']]){ const P = D.hkdbs[nm], y0 = Z.base(nm), y1 = Z.top(nm) - 0.8;
+      found(B, '#8e8a84', P, Z, y0);
+      blockP(B, P, y0, y1, {w, s:'#d0c7b2', fh:nm === 'pa' ? (y1 - y0)/3 : (y1 - y0)/3, sp:3.2, ww:1.4, wh:1.6}); }
+    B.flush(g); return g; }};
+place('hkdbs', ...TGT.hkdbs);
+
+// Mong Kok Stadium, 37 Flower Market Road. Stands from LandsD ("MONGKOK STADIUM" rings: the main stand base 7.4 top 17.8 mPD, the others 6.9-7.6 /
+// 14.3-17.8 mPD) laid on the page's stand footprints; the pitch within the OSM stadium area w114127110 (a 100 x 64 m playing area, estimate) on
+// natural grass. Stand roofs as light canopies over raked seating (rake and canopy depth estimates); floodlights are not modelled (not verified).
+LANDMARKS.hkmkstadium = {zh:'旺角大球场', en:'Mong Kok Stadium', cat:'new', r:112, h:11, lt:{m:1, c:'#f2f6ff', k:0.55},
+  build(){
+    const g = new THREE.Group(), B = mkB(), Z = mkZ('hkmkstadium', 's1'), A = D.hkmkstadium.ar, oa = obE(A), yp = Z.y(7.0);
+    // pitch, run-off and lines
+    prismP(B.p('#6f8f55'), oa.rect(-55, 55, -36, 36), yp - 1.5, yp + 0.08);
+    prismP(B.p('#5d7f47'), oa.rect(-50, 50, -32, 32), yp + 0.08, yp + 0.12, false);
+    for (const [u0, u1, v0, v1] of [[-50, 50, -32, -31.85], [-50, 50, 31.85, 32], [-50, -49.85, -32, 32], [49.85, 50, -32, 32], [-0.08, 0.08, -32, 32]]) prismP(B.p('#e9eee6'), oa.rect(u0, u1, v0, v1), yp + 0.12, yp + 0.16, false);
+    for (const nm of ['s1', 's2', 's3', 's4', 's5']){ const P = D.hkmkstadium[nm], y0 = Z.base(nm), y1 = Z.top(nm);
+      found(B, '#8e8a84', P, Z, y0);
+      // raked seating rising away from the pitch, rear wall, roof canopy
+      const c = cenA(P), ob = obE(P), toP = (oa.cx - c[0])*(-ob.s) + (oa.cz - c[1])*ob.c > 0 ? 1 : -1;
+      prismP(B.p('#c9c6bd'), P, y0, y0 + 2.4, true);
+      const rk = (x, z) => { const q = ob.loc(x, z), t = cl01((ob.W/2 - toP*q[1])/ob.W); return y0 + 2.4 + t*(y1 - y0 - 4.4); };
+      flatP(B.p('#8d9aa3'), P, rk);
+      prismP(B.p('#d6d3ca'), P, y0 + 2.4, rk, true);
+      if (nm !== 's5'){ const Q = stripV(P, ob, toP > 0 ? -ob.W/2 - 1 : ob.W/2 - 1.2, toP > 0 ? -ob.W/2 + 1.2 : ob.W/2 + 1); if (Q.length > 2) prismP(B.p('#cfccc3'), Q, y0, y1 - 1.4, true);
+        prismP(B.p({c:'#e8ebec', glow:'#f6f9ff', gk:0.3}), ob.rect(-ob.L/2, ob.L/2, -ob.W/2 - (toP > 0 ? 0 : 2), ob.W/2 + (toP > 0 ? 2 : 0)), y1 - 0.5, y1, false);
+        for (let u = -ob.L/2 + 2; u < ob.L/2 - 1; u += 8) for (const v of [toP > 0 ? -ob.W/2 + 0.6 : ob.W/2 - 0.6]){ const q = ob.p(u, v); segP(B.p('#9a9e9f'), [q[0], y0 + 2.4, q[1]], [q[0], y1 - 0.5, q[1]], 0.18, 6); } } }
+    // the low block south of the main stand (OSM w1298802849, inside the stadium hull): no LandsD record, height as the page draws it (13.4 m, estimate)
+    { const P = D.hkmkstadium.ax, y0 = Z.y(7.0); found(B, '#8e8a84', P, Z, y0); blockP(B, P, y0, y0 + 13.4 - 0.9, {w:'#d9d6ce', s:'#c9c6bd', fh:3.4, sp:3.2, ww:1.2, wh:1.4}); }
+    B.flush(g); return g; }};
+place('hkmkstadium', ...TGT.hkmkstadium);
+
+// Jao Tsung-I Academy (former Lai Chi Kok Hospital, later Lai Chi Kok Quarantine Station / Hospital), 800 Castle Peak Road. The terraced group of
+// LandsD blocks on the hillside (levels in mPD, used as given): Heritage Lodge Blocks A-E (upper terrace, 7.7-8.1 m), Academy Blocks F (11.2 m),
+// G, H, I (8.2-8.3 m), J, K, L, N, the Heritage Hall and the Gallery (lower terrace). Each block stands on the page ground under it. Two storeys
+// under hipped tiled roofs (roof form, colours and storey heights are approximations).
+LANDMARKS.hkjaotsungi = {zh:'饶宗颐文化馆（前荔枝角医院）', en:'Jao Tsung-I Academy (former Lai Chi Kok Hospital)', cat:'old', r:150, h:12, lt:{m:0, c:'#ffe8c4', k:0.7, anim:'breathe'},
+  build(){
+    const g = new THREE.Group(), B = mkB(), G = G0('hkjaotsungi'), Dk = D.hkjaotsungi;
+    for (const nm of ['ha', 'hb', 'hc', 'hd', 'he', 'bf', 'bg', 'bh', 'bi', 'bj', 'bk', 'bl', 'hh', 'ga', 'bn']){ const P = Dk[nm], h = DI.hkjaotsungi[nm][1] - DI.hkjaotsungi[nm][0];
+      const y0 = gMin(G, P) + 0.15, ye = y0 + Math.max(3.0, h - (h > 6 ? 2.6 : 1.2)), y1 = y0 + h;
+      prismP(B.p('#8e8a84'), P, gMin(G, P) - 5, y0, true);
+      prismP(B.p('#ece4cf'), P, y0, ye, true);
+      if (ye - y0 > 5) bandsP(B.p('#d8ccb0'), P, y0, ye, (ye - y0)/2, 0.3, 0.07);
+      winsP(B.p({c:'#3f474b', glow:'#ffe2b4', gk:0.45}), P, y0 + 0.9, ye - 0.5, ye - y0 > 5 ? (ye - y0)/2 : 9, 3.0, 1.1, 1.8, 0.07);
+      hipOn(B, '#9a5b45', P, ye, y1, 0.6); }
+    B.flush(g); return g; }};
+place('hkjaotsungi', ...TGT.hkjaotsungi);
 
 }
 

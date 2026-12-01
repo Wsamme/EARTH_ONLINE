@@ -16,16 +16,17 @@ const MF = (() => {
     if (FX) return FX;
     const g = new THREE.CylinderGeometry(1, 1, 1, 12, 1, true);
     const mk = (c, a) => new THREE.ShaderMaterial({uniforms:{uC:{value:new THREE.Color(c)}, uA:{value:a}, uT:{value:0}}, vertexShader:BEAM_VS, fragmentShader:BEAM_FS, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide});
-    const core = new THREE.Mesh(g, mk(0xf2fdff, 1.0)), glow = new THREE.Mesh(g, mk(0x58d8ff, 0.55));
-    for (const m of [core, glow]){ m.frustumCulled = false; m.visible = false; m.renderOrder = 8; scene.add(m); }
+    const core = new THREE.Mesh(g, mk(0xf6feff, 1.5)), glow = new THREE.Mesh(g, mk(0x58d8ff, 0.85)), haze = new THREE.Mesh(g, mk(0x2f8cff, 0.28));     // v48: heavier beam (core, glow, outer haze)
+    for (const m of [core, glow, haze]){ m.frustumCulled = false; m.visible = false; m.renderOrder = 8; scene.add(m); }
+    haze.material.depthTest = false; haze.renderOrder = 10;     // (the outer haze shows through the mech's own body and the street walls, so a shot is never hidden)
     // flares (muzzle, impact): additive sprites from a radial gradient
     const cv = document.createElement('canvas'); cv.width = cv.height = 64; const o = cv.getContext('2d'); let tex = null;
     if (o && o.createRadialGradient){ const gr = o.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(170,240,255,0.85)'); gr.addColorStop(1, 'rgba(60,180,255,0)'); o.fillStyle = gr; o.fillRect(0, 0, 64, 64); tex = new THREE.CanvasTexture(cv); }
     const fm = () => new THREE.SpriteMaterial({map:tex, color:0xffffff, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, fog:false});
-    const fl0 = new THREE.Sprite(fm()), fl1 = new THREE.Sprite(fm()); for (const s of [fl0, fl1]){ s.visible = false; s.renderOrder = 9; scene.add(s); }
+    const fl0 = new THREE.Sprite(fm()), fl1 = new THREE.Sprite(fm()); for (const s of [fl0, fl1]){ s.visible = false; s.renderOrder = 11; s.material.depthTest = false; scene.add(s); }
     // missiles: a body, a nose cone, four fins (merged), instanced
     const mg = missileGeo(), mm = new THREE.MeshLambertMaterial({color:0xd8d4c8}), msl = new THREE.InstancedMesh(mg, mm, 24); msl.count = 0; msl.frustumCulled = false; msl.name = 'mech_missiles'; scene.add(msl);
-    FX = {core, glow, fl0, fl1, msl, rock:null, t:0}; return FX;
+    FX = {core, glow, haze, fl0, fl1, msl, rock:null, t:0}; return FX;
   }
   function missileGeo(){
     const parts = [new THREE.CylinderGeometry(0.5, 0.5, 5, 8), new THREE.ConeGeometry(0.5, 1.6, 8)]; parts[1].translate(0, 3.3, 0);
@@ -35,12 +36,13 @@ const MF = (() => {
   }
   // the beam from o to h (world [x, y, z]); k what it hits; null hides it
   const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _dir = new THREE.Vector3(), _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion();
-  function beamShow(o, h, k){
-    const F = ensure(); if (!o){ F.core.visible = F.glow.visible = F.fl0.visible = F.fl1.visible = false; beamSnd(false); return; }
+  function beamShow(o, h, k, ck){
+    const F = ensure(); if (!o){ F.core.visible = F.glow.visible = F.haze.visible = F.fl0.visible = F.fl1.visible = false; beamSnd(false); return; }
+    ck = ck === undefined ? 1 : ck;     // (the charge-up: 0 -> 1 over the first quarter second)
     F.t += 1/60; _a.set(o[0], o[2], -o[1]); _b.set(h[0], h[2], -h[1]); _dir.subVectors(_b, _a); const L = _dir.length(); _dir.normalize(); _q.setFromUnitVectors(_up, _dir);
     const fl = 0.85 + 0.15*Math.sin(F.t*53) + 0.08*Math.sin(F.t*91);
-    for (const [m, r] of [[F.core, 2.0*fl], [F.glow, 6.5*fl]]){ m.visible = true; m.position.copy(_a).addScaledVector(_dir, L/2); m.quaternion.copy(_q); m.scale.set(r, L, r); m.material.uniforms.uT.value = F.t; }
-    F.fl0.visible = true; F.fl0.position.copy(_a); F.fl0.scale.setScalar(24*fl); F.fl1.visible = k !== 'sky'; F.fl1.position.copy(_b); F.fl1.scale.setScalar((k === 'kaiju' ? 64 : 46)*fl);
+    for (const [m, r] of [[F.core, (0.6 + 2.6*ck)*fl], [F.glow, (1.5 + 9.5*ck)*fl], [F.haze, 20*ck*fl]]){ m.visible = true; m.position.copy(_a).addScaledVector(_dir, L/2); m.quaternion.copy(_q); m.scale.set(r, L, r); m.material.uniforms.uT.value = F.t; }
+    F.fl0.visible = true; F.fl0.position.copy(_a); F.fl0.scale.setScalar((18 + 36*ck)*fl); F.fl1.visible = k !== 'sky' && ck >= 1; F.fl1.position.copy(_b); F.fl1.scale.setScalar((k === 'kaiju' ? 120 : 85)*fl);
     beamSnd(true, o, h);
   }
   // instanced missiles along their velocity

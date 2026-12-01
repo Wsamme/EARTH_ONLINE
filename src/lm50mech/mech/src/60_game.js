@@ -3,16 +3,19 @@
 /* ================= the mode: input, the third-person camera, the frame, start / stop, results; window.SGMech =================
    Keys (a capture listener that only acts while the mode runs): W A S D / arrows walk (relative to the camera), Shift runs, E or a
    left click punches, F grabs / throws, Q fires the missiles, R or the right button holds the beam, Space stomps, V cycles the
-   camera distance, Esc asks to quit. Mouse: click the view to lock the pointer and look around (or drag), wheel zooms. Phones: the
+   camera distance, C switches to the cockpit view, Esc asks to quit. Mouse: click the view to lock the pointer and look around (or drag), wheel zooms. Phones: the
    stick, the look area and the buttons of 50_ui.js. The camera orbits a point over the mech's right shoulder (yaw / pitch / distance),
    pulled in before the ground and standing buildings; the mode sets it in the frame hook so the creature mode's calm camera shake
    (its prerender) still applies on top. The app's orbit controls, map labels and tilt-shift are put aside while the mode runs and
-   restored after. */
-const CAM = {yaw:0, pitch:0.14, dist:150, dists:[105, 150, 230, 360], di:1, P:null, T:null, fov:55};
+   restored after.
+   Cockpit view (CAM.pod): the eye is a rest-space point just ahead of the visor, carried by the head bone (so it bobs with the
+   gait and leans with the head), looking along the camera yaw / pitch; the mech turns its body to the view when no action steers
+   it (heavy turn rate), so W walks where you look and A / D step sideways. Falls and the victory orbit go back to the chase camera. */
+const CAM = {yaw:0, pitch:0.14, dist:150, dists:[105, 150, 230, 360], di:1, P:null, T:null, fov:55, pod:false, pP:null, fovPod:72, EYE:[0, 64.5, 7.4]};
 const IN = {keys:new Set(), tx:0, ty:0, drag:null, on:false, saved:null};
 const MG = (() => {
   const MOVE = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight']);
-  const KEYS = new Set([...MOVE, 'KeyE', 'KeyF', 'KeyQ', 'KeyR', 'Space', 'KeyV', 'Escape', 'Enter']);
+  const KEYS = new Set([...MOVE, 'KeyE', 'KeyF', 'KeyQ', 'KeyR', 'Space', 'KeyV', 'KeyC', 'Escape', 'Enter']);
   const mobile = () => { try { return !!window.CB_MOBILE || (window.matchMedia && matchMedia('(pointer: coarse)').matches); } catch (e){ return false; } };
   const cvs = () => { try { return renderer.domElement; } catch (e){ return null; } };
   // ---------------- input ----------------
@@ -24,7 +27,7 @@ const MG = (() => {
       if (ST.result){ if (c === 'Escape' || c === 'Enter') stop(); return; }
       if (MOVE.has(c)){ IN.keys.add(c); return; }
       if (e.repeat) return;
-      if (c === 'Escape') MU.ask(); else if (c === 'KeyE') MC.punch(); else if (c === 'KeyF') MC.grab(); else if (c === 'KeyQ') act('msl'); else if (c === 'Space') MC.stomp(); else if (c === 'KeyR') ST.beamOn = true; else if (c === 'KeyV') camCycle();
+      if (c === 'Escape') MU.ask(); else if (c === 'KeyE') MC.punch(); else if (c === 'KeyF') MC.grab(); else if (c === 'KeyQ') act('msl'); else if (c === 'Space') MC.stomp(); else if (c === 'KeyR') ST.beamOn = true; else if (c === 'KeyV') camCycle(); else if (c === 'KeyC') podToggle();
     }, true);
     addEventListener('keyup', e => { if (!ST.on) return; const c = e.code; if (!KEYS.has(c)) return; IN.keys.delete(c); if (c === 'KeyR') ST.beamOn = false; e.stopImmediatePropagation(); }, true);
     addEventListener('blur', () => { IN.keys.clear(); if (ST.on) ST.beamOn = false; });
@@ -50,14 +53,16 @@ const MG = (() => {
       if (click && !ST.result && !ST.paused){ MC.punch(); if (!mobile()) try { const c = cvs(), r = c && c.requestPointerLock && c.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (er){ /* no pointer lock */ } } }
   };
   const CM = e => { if (ST.on && onCanvas(e)) e.preventDefault(); };
-  const WH = e => { if (!ST.on || !onCanvas(e)) return; e.preventDefault(); e.stopImmediatePropagation(); CAM.dist = clamp(CAM.dist*Math.exp(e.deltaY*0.0012), 80, 520); };
+  const WH = e => { if (!ST.on || !onCanvas(e)) return; e.preventDefault(); e.stopImmediatePropagation(); if (CAM.pod) return; CAM.dist = clamp(CAM.dist*Math.exp(e.deltaY*0.0012), 80, 520); };
   function listen(on){
     if (IN.on === on) return; IN.on = on; const f = on ? 'addEventListener' : 'removeEventListener';
     window[f]('pointerdown', PD, true); window[f]('pointermove', PM, true); window[f]('pointerup', PU, true); window[f]('contextmenu', CM, true); window[f]('wheel', WH, {capture:true, passive:false});
   }
-  function look(dx, dy){ CAM.yaw = wrapA(CAM.yaw + dx*0.0027); CAM.pitch = clamp(CAM.pitch + dy*0.0021, -0.28, 1.15); }
+  function look(dx, dy){ CAM.yaw = wrapA(CAM.yaw + dx*0.0027); CAM.pitch = CAM.pod ? clamp(CAM.pitch + dy*0.0019, -0.5, 0.7) : clamp(CAM.pitch + dy*0.0021, -0.28, 1.15); }
   function touchMove(x, y){ IN.tx = x; IN.ty = y; }
-  function camCycle(){ CAM.di = (CAM.di + 1) % CAM.dists.length; CAM.dist = CAM.dists[CAM.di]; }
+  function camCycle(){ if (CAM.pod){ podToggle(false); return; } CAM.di = (CAM.di + 1) % CAM.dists.length; CAM.dist = CAM.dists[CAM.di]; }
+  function podToggle(on){ const was = CAM.pod; CAM.pod = on === undefined ? !CAM.pod : !!on; if (was === CAM.pod) return CAM.pod; CAM.pP = null; CAM.P = null;
+    CAM.pitch = CAM.pod ? clamp(CAM.pitch - 0.1, -0.5, 0.7) : clamp(CAM.pitch + 0.1, -0.28, 1.15); MU.pod(CAM.pod); if (ST.on) MU.toast(CAM.pod ? 'Cockpit view' : 'Chase view', 1.2); return CAM.pod; }
   function act(a, on){
     if (!ST.on) return false;
     if (a === 'punch') return MC.punch(); if (a === 'grab' || a === 'throw') return MC.grab(); if (a === 'stomp') return MC.stomp();
@@ -83,8 +88,18 @@ const MG = (() => {
     try { if (s.ui === false) setUiHidden(false); if (s.lbl === false) setLabelsOff(false); } catch (e){ /* */ }
   }
   // ---------------- the camera ----------------
+  // the cockpit eye: carried by the head bone (+ the drop's height), lightly smoothed
+  function podStep(dt){
+    const S = ST.S, E = MC.W(MK.BI.head, CAM.EYE); E[2] += ST.dropZ || 0;
+    if (!CAM.pP || !dt) CAM.pP = E.slice(); else { const a = Math.min(1, dt*22); for (let i = 0; i < 3; i++) CAM.pP[i] += (E[i] - CAM.pP[i])*a; }
+    const P = CAM.pP, y = CAM.yaw, p = CAM.pitch, f = [Math.sin(y)*Math.cos(p), Math.cos(y)*Math.cos(p), -Math.sin(p)];
+    camera.position.set(P[0], P[2], -P[1]); camera.up.set(0, 1, 0); camera.lookAt(P[0] + f[0]*100, P[2] + f[2]*100, -(P[1] + f[1]*100));
+    camera.fov = CAM.fovPod; camera.near = 0.6; camera.far = HALF*4.5; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    controls.target.set(S.X, S.Zb + 18, -S.Y); CAM.P = null;
+  }
   function camStep(dt){
     const S = ST.S; if (!S) return;
+    if (CAM.pod && !ST.down && !ST.won){ podStep(dt); return; }
     let yaw = CAM.yaw, pitch = CAM.pitch, dist = CAM.dist, sh = clamp(1 - (dist - 150)/250, 0, 1)*13, fz = 54;
     if (ST.drop){ const u = clamp(ST.drop.t/ST.drop.dur, 0, 1); dist = lerp(330, CAM.dist, sstep(0.55, 1, u)); pitch = lerp(-0.12, CAM.pitch, sstep(0.6, 1, u)); fz = lerp(40, 54, u) + (ST.dropZ || 0)*0.6; sh = 0; }
     if (ST.down || ST.won){ CAM.yaw = wrapA(CAM.yaw + dt*0.12); dist = Math.max(dist, 220); sh = 0; pitch = Math.max(pitch, 0.25); }
@@ -138,7 +153,8 @@ const MG = (() => {
     let vx = 0, vy = 0; if (ml > 0.05){ const dx = (Math.sin(yaw)*fw + Math.cos(yaw)*rt)/ml, dy = (Math.cos(yaw)*fw - Math.sin(yaw)*rt)/ml; vx = dx*mg*vmax; vy = dy*mg*vmax; }
     if (fr.vK > 1 && ml < 0.05 && ST.act && ST.act.k === 'punch'){ vx = Math.sin(S.hdg)*6; vy = Math.cos(S.hdg)*6; }     // (the step into a punch)
     if (fr.lunge){ vx += fr.lunge[0]; vy += fr.lunge[1]; }     // (closing in on a part that is out of reach)
-    ML.loco(S, {vx, vy, hdg:fr.face, turn:run ? 0.55 : fr.face !== null && fr.face !== undefined ? 1.25 : 0.9}, mdt);
+    const steer = fr.face !== null && fr.face !== undefined, podH = CAM.pod && !steer && !ST.drop && !ST.down && !ST.won;     // (the cockpit: the body turns to the view)
+    ML.loco(S, {vx, vy, hdg:podH ? CAM.yaw : fr.face, turn:run ? 0.55 : steer ? 1.25 : podH ? 1.05 : 0.9}, mdt);
     S.X = clamp(S.X, -HALF + 400, HALF - 400); S.Y = clamp(S.Y, -HALF + 400, HALF - 400);
     if (!ST.drop) MC.contacts(dt);
     ML.pose(S);
@@ -199,7 +215,7 @@ const MG = (() => {
     let x = isFinite(o.x) ? +o.x : controls.target.x, y = isFinite(o.y) ? +o.y : -controls.target.z;
     if (!isFinite(o.x)){ try { const r = KG_().roadSnap(x, y, 500); if (r){ x = r.x; y = r.y; } } catch (e){ /* */ } }
     [x, y] = landNear(x, y);
-    saveApp(); MK.attach(); MF.ensure(); MU.init();
+    saveApp(); MK.attach(); MF.ensure(); MU.init(); MU.pod(CAM.pod);
     controls.target.set(x, gnd(x, y), -y);
     let ok = false; try { ok = K.start({mech:{hp:DIFF_HP[diff]}, goal:'mech', difficulty:diff, species, spawn:o.spawn || 'auto', seed:o.seed}); } catch (e){ console.error('[mech] start', e); }
     if (!ok){ restoreApp(); MK.detach(); return false; }
@@ -210,7 +226,7 @@ const MG = (() => {
     ST.stats = {dealt:0, hits:0, taken:0, bld:0, t0:ST.t};
     ST.drop = {t:0, dur:3.4}; ST.dropZ = 430;
     if (ST.unsub) try { ST.unsub(); } catch (e){ /* */ } ST.unsub = K.onEvent(MC.onKj);
-    CAM.yaw = hdg; CAM.pitch = 0.14; CAM.P = null; CAM.di = 1; CAM.dist = CAM.dists[1];
+    CAM.yaw = hdg; CAM.pitch = CAM.pod ? 0.04 : 0.14; CAM.P = null; CAM.pP = null; CAM.di = 1; CAM.dist = CAM.dists[1];
     IN.keys.clear(); IN.tx = IN.ty = 0; listen(true);
     MU.show(true); MU.foeName(foeEn().toUpperCase()); MU.touch(mobile());
     if (!mobile()){ MU.help(true); setTimeout(() => { if (ST.on) MU.help(false); }, 9000); }
@@ -247,23 +263,24 @@ const MG = (() => {
     };
     setTimeout(tick, 1500);
   }
-  return {frame, play, stop, retry, act, look, touchMove, camCycle, defeated, fallen, mechDown, foeEn, autoStart, camStep, listen};
+  return {frame, play, stop, retry, act, look, touchMove, camCycle, podToggle, defeated, fallen, mechDown, foeEn, autoStart, camStep, listen};
 })();
 // ---------------- the contract ----------------
 const SGMech = {
   play:o => MG.play(o), stop:() => MG.stop(), get on(){ return ST.on; },
   status(){ const S = ST.S; let foe = null; try { foe = KJ().status().mech; } catch (e){ foe = null; }
     return {on:ST.on, phase:!ST.on ? 'off' : ST.result ? 'result' : ST.drop ? 'drop' : ST.down ? 'down' : ST.won ? 'won' : 'fight', result:ST.result, hp:Math.round(ST.hp), shield:Math.round(ST.sh), foe, species:ST.sp, difficulty:ST.diff,
-      pos:S ? {x:Math.round(S.X), y:Math.round(S.Y), z:+S.Zb.toFixed(1), hdg:+S.hdg.toFixed(3), spd:+S.spd.toFixed(1)} : null, act:ST.act ? ST.act.k + (ST.act.ph ? ':' + ST.act.ph : '') : null,
+      cam:CAM.pod ? 'cockpit' : 'chase', pos:S ? {x:Math.round(S.X), y:Math.round(S.Y), z:+S.Zb.toFixed(1), hdg:+S.hdg.toFixed(3), spd:+S.spd.toFixed(1)} : null, act:ST.act ? ST.act.k + (ST.act.ph ? ':' + ST.act.ph : '') : null,
       beam:{firing:ST.firing, heat:+ST.heat.toFixed(2), over:ST.over > 0}, missiles:{cool:+Math.max(0, ST.mslCool).toFixed(1), flying:ST.msl.length}, carry:!!ST.carry, aim:{k:ST.aim.k, d:Math.round(ST.aim.d)},
       stats:Object.assign({}, ST.stats, {dealt:Math.round(ST.stats.dealt), taken:Math.round(ST.stats.taken)})}; },
-  // tests / automation: virtual input {fw, rt (-1..1), run, yaw, pitch, beam, dist}
+  // tests / automation: virtual input {fw, rt (-1..1), run, yaw, pitch, beam, dist, pod}
   input(o){ o = o || {}; if (o.fw !== undefined || o.rt !== undefined){ IN.ty = +o.fw || 0; IN.tx = +o.rt || 0; } if (o.run !== undefined){ if (o.run) IN.keys.add('ShiftLeft'); else IN.keys.delete('ShiftLeft'); }
-    if (isFinite(o.yaw)) CAM.yaw = +o.yaw; if (isFinite(o.pitch)) CAM.pitch = +o.pitch; if (isFinite(o.dist)) CAM.dist = +o.dist; if (o.beam !== undefined) ST.beamOn = !!o.beam; return true; },
+    if (isFinite(o.yaw)) CAM.yaw = +o.yaw; if (isFinite(o.pitch)) CAM.pitch = +o.pitch; if (isFinite(o.dist)) CAM.dist = +o.dist; if (o.beam !== undefined) ST.beamOn = !!o.beam; if (o.pod !== undefined) MG.podToggle(!!o.pod); return true; },
+  pod:on => MG.podToggle(on),
   act:(a, on) => MG.act(a, on),
   // tests: put the mech at (x, y) facing hdg (feet replanted); point the camera so the crosshair looks at (x, y, z)
   place(x, y, hdg){ const S = ST.S; if (!S || !isFinite(x) || !isFinite(y)) return false; S.X = +x; S.Y = +y; if (isFinite(hdg)) S.hdg = S.hdgWant = +hdg; S.vx = S.vy = 0; S.Zb = gnd(S.X, S.Y); for (const F of S.feet) ML.placeFoot(S, F); CAM.P = null; return true; },
-  face(x, y, z){ const S = ST.S; if (!S) return false; CAM.yaw = Math.atan2(x - S.X, y - S.Y); const dh = Math.hypot(x - S.X, y - S.Y); CAM.pitch = clamp(-Math.atan2((+z || 0) - (S.Zb + 54), dh + CAM.dist), -0.28, 1.15); CAM.P = null; return true; },
+  face(x, y, z){ const S = ST.S; if (!S) return false; CAM.yaw = Math.atan2(x - S.X, y - S.Y); const dh = Math.hypot(x - S.X, y - S.Y); CAM.pitch = CAM.pod ? clamp(-Math.atan2((+z || 0) - (S.Zb + 64.5), dh), -0.5, 0.7) : clamp(-Math.atan2((+z || 0) - (S.Zb + 54), dh + CAM.dist), -0.28, 1.15); CAM.P = null; CAM.pP = null; return true; },
   // advance the creature and the mech in fixed steps (tests): {steps, msPerStep, status}
   sim(sec, dt){ dt = dt || 1/30; const n = Math.round(sec/dt), t0 = performance.now(), KG = KG_();
     for (let i = 0; i < n; i++){ try { if (KG) KG.frame(KG.G.t + dt, dt); } catch (e){ console.error('[mech] sim kaiju', e); } MG.frame(0, dt); }

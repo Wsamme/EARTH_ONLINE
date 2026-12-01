@@ -38,7 +38,7 @@ async function sgrFetch(name){
 function sgrLoad(){
   if (SGR.loading) return SGR.loading;
   SGR.loading = (async () => {
-    const img = new Image(); img.decoding = 'async'; img.src = SGR_PATH + 'ground.webp';
+    const img = new Image(); img.decoding = 'async'; img.src = SGR_PATH + 'ground.webp?v=gz147';   // v48: the Guangzhou-wide ground image keeps its old name but is served 'immutable', so a version query makes browsers fetch the new one
     let done = 0; const step = p => p.then(v => { done++; showBusy(`正在载入大湾区地图 ${done}/5 · Loading the Greater Bay map`); return v; });
     const [b, r, wb, bl] = await Promise.all([step(sgrFetch('gba_base.txt')), null, step(sgrFetch('gba_water.txt')), step(sgrFetch('gba_bld0.txt')), step(img.decode())]);
     const base = JSON.parse(new TextDecoder().decode(b));

@@ -46082,7 +46082,10 @@ const MF = (() => {
    Top left: the mech's shield and armour (segmented bars); top centre: the creature's hit points; top right: icon buttons (controls,
    camera distance, quit) - icon buttons carry no text labels (title / aria-label only). Centre: the crosshair (red over the creature,
    a hit marker when a blow lands). Bottom centre: the weapons (beam heat, missile reload, the carried rock). Red vignette when hit.
-   Phones (window.CB_MOBILE or a coarse pointer): a move stick on the left (pushed to the rim = run), drag anywhere on the right to
+   Cockpit view (C, or the visor button): the camera rides in the head behind the visor; a canopy frame and a holographic display
+   take the place of the boxes (heading tape, pitch ladder, range-finding reticle, a bracket on the creature, shield / armour and
+   weapon gauges, the pilot's gauntlets that thrust with each punch, glass cracks as the armour goes). Original design, no text from
+   any film. Phones (window.CB_MOBILE or a coarse pointer): a move stick on the left (pushed to the rim = run), drag anywhere on the right to
    look, icon buttons for punch, beam (hold), missiles, grab / throw, stomp. English text only. */
 const MU = (() => {
   const SVG = (p, vb) => `<svg viewBox="${vb || '0 0 24 24'}" aria-hidden="true">${p}</svg>`;
@@ -46103,6 +46106,7 @@ const MU = (() => {
     retry:SVG('<path d="M20 12a8 8 0 11-2.4-5.7M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'),
     clock:SVG('<circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 9v4l3 2" fill="none" stroke="currentColor" stroke-width="2"/>'),
     bld:SVG('<path d="M4 21V9l5-3v15M9 21V3h8v18M17 21V10h3v11M2 21h20" fill="none" stroke="currentColor" stroke-width="1.8"/>'),
+    pod:SVG('<path d="M3 9l3-4h12l3 4v5l-4 5H7l-4-5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M6 10h12l-1.5 3h-9z" fill="currentColor"/>'),
     shield:SVG('<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z" fill="currentColor"/>')
   };
   const CSS = `
@@ -46144,6 +46148,42 @@ const MU = (() => {
 .mhact{position:absolute;right:14px;bottom:18px;display:grid;grid-template-columns:repeat(3,54px);gap:8px;pointer-events:auto}
 .mhact .mhb{width:54px;height:54px}.mhact .mhb svg{width:24px;height:24px}.mhact .mhb.big{grid-column:3;grid-row:2 / span 2;height:116px}.mhact .mhb.on{background:#ece6d6;color:#141410}
 @keyframes mhbl{50%{opacity:.4}}
+.mhpod{position:absolute;inset:0;display:none;color:#8de9ff;text-shadow:0 0 6px rgba(141,233,255,.55)}
+.mh.pod .mhpod{display:block}.mh.pod .mhme,.mh.pod .mhw,.mh.pod .mhx{display:none}.mh.pod .mhfoe{top:62px}.mh.pod .mhscan{opacity:.1}
+.mhpod svg{width:100%;height:100%}
+.mhpod .pfr{position:absolute;inset:0}.mhpod .pfr svg{position:absolute;inset:0}
+.mhpod .pcomp{position:absolute;left:50%;top:84px;width:min(520px,60vw);height:30px;transform:translateX(-50%);overflow:hidden;-webkit-mask:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
+.mhpod .pcomp .pst{position:absolute;left:0;top:0;height:100%;white-space:nowrap;will-change:transform}
+.mhpod .pcomp .pst b{position:absolute;top:13px;width:1px;height:8px;background:currentColor}.mhpod .pcomp .pst b.mj{height:14px;top:7px}
+.mhpod .pcomp .pst span{position:absolute;top:-2px;transform:translateX(-50%);font-size:10px}
+.mhpod .pcomp:after{content:"";position:absolute;left:50%;top:0;margin-left:-5px;border:5px solid transparent;border-top:7px solid #ffb03a}
+.mhpod .plad{position:absolute;left:50%;top:0;width:min(560px,64vw);height:100%;transform:translateX(-50%)}
+.mhpod .plad i{position:absolute;left:0;right:0;height:0;border-top:1px dashed rgba(141,233,255,.35);will-change:transform}.mhpod .plad i.hz{border-top:1px solid rgba(141,233,255,.6);left:-12%;right:-12%}
+.mhpod .plad i span{position:absolute;right:-30px;top:-7px;font-size:9px}
+.mhpod .pret{position:absolute;left:50%;top:50%;width:150px;height:150px;margin:-75px 0 0 -75px}
+.mhpod .pret .rg{transform-origin:75px 75px;animation:mhrot 16s linear infinite}.mhpod .pret.on{color:#ff4b36}.mhpod .pret .hm{opacity:0;transition:opacity .08s}.mhpod .pret.hit .hm{opacity:1}
+.mhpod .prng{position:absolute;left:50%;top:calc(50% + 82px);transform:translateX(-50%);font-size:11px;letter-spacing:.18em}
+.mhpod .ptg{position:absolute;left:0;top:0;border:0;display:none;will-change:transform,width,height;color:#ff4b36;text-shadow:0 0 6px rgba(255,75,54,.6)}
+.mhpod .ptg:before,.mhpod .ptg:after,.mhpod .ptg i:before,.mhpod .ptg i:after{content:"";position:absolute;width:18px;height:18px;border:2px solid currentColor}
+.mhpod .ptg:before{left:0;top:0;border-right:0;border-bottom:0}.mhpod .ptg:after{right:0;top:0;border-left:0;border-bottom:0}.mhpod .ptg i:before{left:0;bottom:0;border-right:0;border-top:0}.mhpod .ptg i:after{right:0;bottom:0;border-left:0;border-top:0}
+.mhpod .ptg span{position:absolute;left:0;top:-17px;white-space:nowrap;font-size:10px;letter-spacing:.14em}
+.mhpod .pside{position:absolute;top:50%;transform:translateY(-50%);display:flex;gap:10px;align-items:flex-end}
+.mhpod .pl{left:max(40px,9vw)}.mhpod .pr{right:max(40px,9vw)}
+.mhpod .pv{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:9px}
+.mhpod .pv .bar{width:12px;height:150px;border:1px solid rgba(141,233,255,.6);position:relative;background:rgba(0,20,26,.35)}
+.mhpod .pv .bar i{position:absolute;left:0;right:0;bottom:0;height:100%;background:currentColor;box-shadow:0 0 8px currentColor;transition:height .12s}
+.mhpod .pv .bar:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent 0 8px,rgba(4,10,12,.85) 8px 10px)}
+.mhpod .pv.hp{color:#ffb03a}.mhpod .pv.hp.low{color:#ff4b36;animation:mhbl .5s steps(2) infinite}.mhpod .pv.hot{color:#ff4b36}
+.mhpod .pv b{font-weight:600;font-variant-numeric:tabular-nums}
+.mhpod .pmsl{display:grid;grid-template-columns:repeat(2,10px);gap:4px}.mhpod .pmsl i{width:10px;height:10px;border:1px solid currentColor}.mhpod .pmsl i.on{background:currentColor;box-shadow:0 0 6px currentColor}
+.mhpod .prk{display:none;color:#ffb03a}.mhpod .prk.on{display:block}.mhpod .prk svg{width:18px;height:18px}
+.mhpod .pinfo{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);font-size:10px;letter-spacing:.2em;color:#ffb03a;text-shadow:0 0 6px rgba(255,176,58,.5);white-space:nowrap}
+.mhpod .pg{position:absolute;bottom:-40px;width:min(300px,26vw);height:min(260px,23vw);transition:transform .09s ease-out;will-change:transform}
+.mhpod .pg.l{left:13%}.mhpod .pg.r{right:13%;transform:scaleX(-1)}.mhpod .pg.l.go{transform:translate(12%,-26%) scale(1.08)}.mhpod .pg.r.go{transform:scaleX(-1) translate(12%,-26%) scale(1.08)}
+.mhpod .pck{position:absolute;inset:0;opacity:0;transition:opacity .4s}
+.mhpod.fl{animation:mhfl .12s steps(2) 2}
+@keyframes mhrot{to{transform:rotate(360deg)}}@keyframes mhfl{50%{opacity:.35}}
+@media (pointer:coarse),(max-width:640px){.mhpod .pfr,.mhpod .pg{opacity:.5}.mhpod .pside{top:58%}.mhpod .pv .bar{height:96px}.mhpod .pcomp{top:110px}}
 @media (max-width:640px){.mhme{width:170px}.mhfoe{top:56px;width:62vw}.mhw{bottom:auto;top:96px}}
 `;
   const U = {done:false};
@@ -46154,7 +46194,7 @@ const MU = (() => {
     h.innerHTML = `<div class="mhscan"></div><div class="mhvig"></div>
 <div class="mhbox mhme"><div class="mhrow" title="Shield">${IC.shield}<div class="mhbar sh"><i></i></div><span class="mhn" data-k="sh">400</span></div><div class="mhrow" title="Armour">${IC.mech}<div class="mhbar hp"><i></i></div><span class="mhn" data-k="hp">1000</span></div></div>
 <div class="mhbox mhfoe"><div class="mhname"><span style="display:flex;gap:6px;align-items:center">${IC.foe}<b data-k="fn">CREATURE</b></span><span data-k="fp">100%</span></div><div class="mhbar foe"><i></i></div></div>
-<div class="mhbtns"><button type="button" class="mhb" data-k="help" title="Controls" aria-label="Controls">${IC.help}</button><button type="button" class="mhb" data-k="cam" title="Camera distance (V)" aria-label="Camera distance">${IC.cam}</button><button type="button" class="mhb" data-k="quit" title="Quit (Esc)" aria-label="Quit">${IC.x}</button></div>
+<div class="mhbtns"><button type="button" class="mhb" data-k="help" title="Controls" aria-label="Controls">${IC.help}</button><button type="button" class="mhb" data-k="pod" title="Cockpit view (C)" aria-label="Cockpit view">${IC.pod}</button><button type="button" class="mhb" data-k="cam" title="Camera distance (V)" aria-label="Camera distance">${IC.cam}</button><button type="button" class="mhb" data-k="quit" title="Quit (Esc)" aria-label="Quit">${IC.x}</button></div>
 <div class="mhx">${SVG('<circle cx="22" cy="22" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M22 4v9M22 31v9M4 22h9M31 22h9" stroke="currentColor" stroke-width="1.6"/><path class="hm" d="M12 12l6 6M32 12l-6 6M12 32l6-6M32 32l-6-6" stroke="#ffb03a" stroke-width="2.4"/>', '0 0 44 44')}</div>
 <div class="mhbox mhw"><span class="mhwi" data-k="beam" title="Beam heat">${IC.beam}<span class="mhbar"><i></i></span></span><span class="mhwi" data-k="msl" title="Missiles">${IC.rocket}<span class="mhbar"><i></i></span></span><span class="mhwi rk" data-k="rock" title="Carrying a rock">${IC.rock}</span></div>
 <div class="mhtoast"></div>`;
@@ -46164,10 +46204,11 @@ const MU = (() => {
       x:h.querySelector('.mhx'), beam:q('beam'), beamB:q('beam').querySelector('i'), beamBar:q('beam').querySelector('.mhbar'), msl:q('msl'), mslB:q('msl').querySelector('i'), rock:q('rock'), toast:h.querySelector('.mhtoast'), vig:h.querySelector('.mhvig')};
     q('help').addEventListener('click', e => { e.stopPropagation(); help(); });
     q('cam').addEventListener('click', e => { e.stopPropagation(); MG.camCycle(); });
+    q('pod').addEventListener('click', e => { e.stopPropagation(); MG.podToggle(); });
     q('quit').addEventListener('click', e => { e.stopPropagation(); ask(); });
     // the controls card
     const hp = document.createElement('div'); hp.className = 'mh mhbox mhhelp'; hp.hidden = true; hp.style.position = 'fixed'; hp.style.inset = 'auto'; hp.style.right = '12px'; hp.style.top = '56px';
-    hp.innerHTML = `<dl><dt>W A S D</dt><dd>Walk (arrows too)</dd><dt>Shift</dt><dd>Run</dd><dt>Mouse</dt><dd>Look (click to lock the pointer; drag works too)</dd><dt>Left click · E</dt><dd>Punch (throws a carried rock)</dd><dt>Right click · R</dt><dd>Arm beam (hold)</dd><dt>Q</dt><dd>Missile salvo</dd><dt>F</dt><dd>Grab the creature · rip a chunk off a building · throw it</dd><dt>Space</dt><dd>Stomp</dd><dt>V · wheel</dt><dd>Camera distance</dd><dt>Esc</dt><dd>Quit</dd></dl>`;
+    hp.innerHTML = `<dl><dt>W A S D</dt><dd>Walk (arrows too)</dd><dt>Shift</dt><dd>Run</dd><dt>Mouse</dt><dd>Look (click to lock the pointer; drag works too)</dd><dt>Left click · E</dt><dd>Punch (throws a carried rock)</dd><dt>Right click · R</dt><dd>Arm beam (hold)</dd><dt>Q</dt><dd>Missile salvo</dd><dt>F</dt><dd>Grab the creature · rip a chunk off a building · throw it</dd><dt>Space</dt><dd>Stomp</dd><dt>C</dt><dd>Cockpit view (inside the head)</dd><dt>V · wheel</dt><dd>Camera distance</dd><dt>Esc</dt><dd>Quit</dd></dl>`;
     document.body.appendChild(hp); U.help = hp;
     // quit confirm
     const a = document.createElement('div'); a.className = 'mhcard'; a.hidden = true;
@@ -46188,6 +46229,7 @@ const MU = (() => {
   // per frame (every few frames for the numbers)
   function tick(dt){
     if (!U.done || U.h.hidden) return; const q = U.q;
+    const podOn = CAM.pod && !ST.down && !ST.won; if (U.h.classList.contains('pod') !== podOn) pod(podOn); if (podOn) podTick(dt);
     ST.hurtK = Math.max(0, ST.hurtK - dt*1.6); q.vig.style.opacity = (ST.hurtK*0.9 + (ST.hp < ST.hpMax*0.25 ? 0.25 + 0.15*Math.sin(ST.t*6) : 0)).toFixed(2);
     ST.hitMark = Math.max(0, ST.hitMark - dt); q.x.classList.toggle('hit', ST.hitMark > 0); q.x.classList.toggle('on', ST.aim.k === 'kaiju' || ST.aim.lock >= 0);
     if ((ST.frame % 4) !== 0) return;
@@ -46197,6 +46239,72 @@ const MU = (() => {
     q.mslB.style.width = (100*(1 - Math.max(0, ST.mslCool)/11)).toFixed(0) + '%'; q.msl.classList.toggle('off', ST.mslCool > 0); q.rock.classList.toggle('on', !!ST.carry);
   }
   function foeName(s){ init(); U.q.fn.textContent = s; }
+  // ---- the cockpit: canopy frame, holographic display, gauntlets, cracks (built on first use)
+  const P = {built:false};
+  const FRAME = `<svg viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true"><defs>
+<linearGradient id="mhpg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1f20"/><stop offset="1" stop-color="#0a0b0c"/></linearGradient>
+<linearGradient id="mhpg2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0b0c0d"/><stop offset="1" stop-color="#232628"/></linearGradient></defs>
+<path d="M0 0H1600V58H1170L1110 96H490L430 58H0Z" fill="url(#mhpg1)"/><path d="M430 58L490 96H1110L1170 58" fill="none" stroke="rgba(141,233,255,.4)" stroke-width="2"/>
+<path d="M0 0H140L44 900H0Z" fill="url(#mhpg2)"/><path d="M1600 0H1460L1556 900H1600Z" fill="url(#mhpg2)"/>
+<path d="M140 0L44 900M1460 0L1556 900" stroke="rgba(141,233,255,.35)" stroke-width="2"/>
+<path d="M0 0L330 58M1600 0L1270 58" stroke="#e9e2cf" stroke-opacity=".5" stroke-width="3"/>
+<path d="M0 900V770L250 712L560 700L630 748H970L1040 700L1350 712L1600 770V900Z" fill="url(#mhpg1)"/>
+<path d="M0 770L250 712L560 700L630 748H970L1040 700L1350 712L1600 770" fill="none" stroke="rgba(141,233,255,.4)" stroke-width="2"/>
+<path d="M630 748H970" stroke="#ff7a1a" stroke-width="4"/>
+<g fill="#ffb03a" opacity=".85"><rect x="300" y="760" width="14" height="6"/><rect x="324" y="760" width="14" height="6"/><rect x="348" y="760" width="14" height="6" fill="#8de9ff"/><rect x="1240" y="760" width="14" height="6" fill="#8de9ff"/><rect x="1264" y="760" width="14" height="6"/><rect x="1288" y="760" width="14" height="6"/></g>
+<g fill="none" stroke="rgba(233,226,207,.18)" stroke-width="2"><path d="M180 800H520M1080 800H1420M220 840H480M1120 840H1380"/></g></svg>`;
+  const GAUNT = `<svg viewBox="0 0 300 260" aria-hidden="true"><path d="M60 260L96 130L130 92L196 86L226 112L236 160L210 260Z" fill="#26292b" stroke="rgba(141,233,255,.45)" stroke-width="2"/>
+<path d="M118 100L130 54L150 40L176 40L196 56L200 90Z" fill="#e9e2cf"/><path d="M134 58H190M132 72H196" stroke="#1a1c1d" stroke-width="3"/>
+<path d="M100 150L222 140" stroke="#ff7a1a" stroke-width="6"/><circle cx="160" cy="196" r="9" fill="#8de9ff" opacity=".8"/><path d="M90 230H220" stroke="rgba(233,226,207,.25)" stroke-width="4"/></svg>`;
+  const CRACK = `<svg viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="rgba(230,250,255,.55)" stroke-width="1.6">
+<path class="c1" d="M1190 150l-60 70 30 40-80 90m50-130l70 30 60-20m-130-10l-40-60"/><path class="c2" d="M330 640l70-50-20-60 90-70m-70 130l-80 10-40 60m120-80l60 40"/><path class="c2" d="M1300 600l-50-40 20-70m30 110l60 20"/></g></svg>`;
+  function podBuild(){
+    if (P.built) return; P.built = true;
+    const d = document.createElement('div'); d.className = 'mhpod'; d.setAttribute('aria-hidden', 'true');
+    let st = ''; for (let a = -360; a <= 360 + 360; a += 5){ const x = (a + 360)*4, m = a % 45 === 0; st += `<b class="${m ? 'mj' : ''}" style="left:${x}px"></b>`; if (m){ const n = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][((a % 360) + 360) % 360/45]; st += `<span style="left:${x}px">${n}</span>`; } }
+    let lad = ''; for (const e of [-20, -10, 0, 10, 20]) lad += `<i data-e="${e}" class="${e ? '' : 'hz'}">${e ? `<span>${e > 0 ? '+' : ''}${e}</span>` : ''}</i>`;
+    d.innerHTML = `<div class="pfr">${FRAME}</div><div class="pck">${CRACK}</div><div class="plad">${lad}</div><div class="pcomp"><div class="pst">${st}</div></div>
+<div class="ptg"><i></i><span></span></div>
+<div class="pret">${SVG('<g class="rg"><circle cx="75" cy="75" r="62" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="3 9"/><path d="M75 6v10M75 134v10M6 75h10M134 75h10" stroke="currentColor" stroke-width="2"/></g><circle cx="75" cy="75" r="34" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M75 47v14M75 89v14M47 75h14M89 75h14" stroke="currentColor" stroke-width="1.6"/><circle cx="75" cy="75" r="1.8" fill="currentColor"/><path class="hm" d="M58 58l8 8M92 58l-8 8M58 92l8-8M92 92l-8-8" stroke="#ffb03a" stroke-width="2.6"/>', '0 0 150 150')}</div>
+<div class="prng">RNG ---</div>
+<div class="pside pl"><div class="pv sh"><b data-p="sh">400</b><div class="bar"><i></i></div><span>SHLD</span></div><div class="pv hp"><b data-p="hp">1000</b><div class="bar"><i></i></div><span>HULL</span></div></div>
+<div class="pside pr"><div class="pv bm"><b data-p="bm">100</b><div class="bar"><i></i></div><span>BEAM</span></div><div class="pv"><div class="pmsl">${'<i></i>'.repeat(12)}</div><span>MSL</span><div class="prk">${IC.rock}</div></div></div>
+<div class="pg l">${GAUNT}</div><div class="pg r">${GAUNT}</div><div class="pinfo">SPD 0 KM/H · HDG 000</div>`;
+    U.h.insertBefore(d, U.q.toast); P.d = d;
+    const g = s => d.querySelector(s);
+    Object.assign(P, {st:g('.pst'), lad:[...d.querySelectorAll('.plad i')], ret:g('.pret'), rng:g('.prng'), tg:g('.ptg'), tgs:g('.ptg span'), sh:g('.pv.sh i'), shN:g('[data-p="sh"]'), hpV:g('.pv.hp'), hp:g('.pv.hp i'), hpN:g('[data-p="hp"]'),
+      bmV:g('.pv.bm'), bm:g('.pv.bm i'), bmN:g('[data-p="bm"]'), msl:[...d.querySelectorAll('.pmsl i')], rk:g('.prk'), gl:g('.pg.l'), gr:g('.pg.r'), info:g('.pinfo'), ck:g('.pck'), c2:[...d.querySelectorAll('.pck .c2')], c1:g('.pck .c1'), fl:0});
+  }
+  function pod(on){ init(); if (on) podBuild(); U.h.classList.toggle('pod', !!on); }
+  const _pv = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
+  function podTick(dt){
+    const S = ST.S; if (!S || !P.built) return;
+    const W = innerWidth, H = innerHeight, f = (H/2)/Math.tan(camera.fov*Math.PI/360), deg = ((CAM.yaw*180/Math.PI) % 360 + 360) % 360;
+    P.st.style.transform = `translateX(${(-(deg + 360)*4 + (P.st.parentNode.clientWidth/2)).toFixed(1)}px)`;
+    for (const i of P.lad){ const e = +i.dataset.e*Math.PI/180, a = e + CAM.pitch; const y = H/2 - f*Math.tan(clamp(a, -1.3, 1.3)); i.style.transform = `translateY(${y.toFixed(1)}px)`; i.style.opacity = Math.abs(a) < 0.9 ? '1' : '0'; }
+    P.ret.classList.toggle('on', ST.aim.k === 'kaiju' || ST.aim.lock >= 0); P.ret.classList.toggle('hit', ST.hitMark > 0);
+    // the bracket on the creature: the screen box of its body spheres
+    let L = []; try { L = MC.body(); } catch (e){ L = []; }
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, n = 0, cx = 0, cy = 0, cz = 0, w = 0;
+    if (_pv) for (const s of L){ _pv.set(s.x, s.z, -s.y).project(camera); if (_pv.z > 1 || _pv.z < -1) continue; const px = (_pv.x + 1)*W/2, py = (1 - _pv.y)*H/2, d = Math.hypot(s.x - camera.position.x, s.z - camera.position.y, -s.y - camera.position.z) || 1, rr = s.r*f/d;
+      x0 = Math.min(x0, px - rr); x1 = Math.max(x1, px + rr); y0 = Math.min(y0, py - rr); y1 = Math.max(y1, py + rr); n++; cx += s.x*s.r; cy += s.y*s.r; cz += s.z*s.r; w += s.r; }
+    if (n && x1 > 0 && x0 < W && y1 > 0 && y0 < H && !ST.won){ x0 = Math.max(8, x0); y0 = Math.max(24, y0); x1 = Math.min(W - 8, x1); y1 = Math.min(H - 8, y1);
+      P.tg.style.display = 'block'; P.tg.style.transform = `translate(${x0.toFixed(0)}px,${y0.toFixed(0)}px)`; P.tg.style.width = Math.max(30, x1 - x0).toFixed(0) + 'px'; P.tg.style.height = Math.max(30, y1 - y0).toFixed(0) + 'px';
+      if ((ST.frame % 4) === 0){ const dd = Math.hypot(cx/w - S.X, cy/w - S.Y, cz/w - S.Zb - 60); let fp = 1; try { const fs = KJ().status().mech; if (fs) fp = fs.hp/fs.max; } catch (e){ /* */ } P.tgs.textContent = `${U.q.fn.textContent} · ${Math.round(dd)} M · ${Math.ceil(100*fp)}%`; } }
+    else P.tg.style.display = 'none';
+    // the gauntlets thrust with the punch on their side
+    const A = ST.act, u = A && A.k === 'punch' ? A.t/A.dur : -1;
+    P.gl.classList.toggle('go', u > 0.22 && u < 0.6 && A.side === 0); P.gr.classList.toggle('go', u > 0.22 && u < 0.6 && A.side === 1);
+    if (ST.hurtK > 0.25 && !P.fl){ P.fl = 0.3; P.d.classList.remove('fl'); void P.d.offsetWidth; P.d.classList.add('fl'); } P.fl = Math.max(0, P.fl - dt);
+    if ((ST.frame % 4) !== 0) return;
+    P.rng.textContent = ST.aim.k === 'sky' ? 'RNG ---' : 'RNG ' + Math.round(ST.aim.d) + ' M';
+    P.sh.style.height = (100*ST.sh/ST.shMax).toFixed(1) + '%'; P.shN.textContent = Math.round(ST.sh);
+    P.hp.style.height = (100*ST.hp/ST.hpMax).toFixed(1) + '%'; P.hpN.textContent = Math.round(ST.hp); P.hpV.classList.toggle('low', ST.hp < ST.hpMax*0.25);
+    P.bm.style.height = (100*(1 - ST.heat)).toFixed(0) + '%'; P.bmN.textContent = Math.round(100*(1 - ST.heat)); P.bmV.classList.toggle('hot', ST.over > 0);
+    const rel = 1 - Math.max(0, ST.mslCool)/11, on = ST.mslCool > 0 ? Math.floor(rel*12) : 12; P.msl.forEach((m, i) => m.classList.toggle('on', i < on)); P.rk.classList.toggle('on', !!ST.carry);
+    const hpk = ST.hp/ST.hpMax; P.ck.style.opacity = hpk < 0.6 ? '1' : '0'; P.c1.style.opacity = hpk < 0.6 ? '1' : '0'; for (const c of P.c2) c.style.opacity = hpk < 0.3 ? '1' : '0';
+    P.info.textContent = `SPD ${Math.round(S.spd*3.6)} KM/H · HDG ${String(Math.round(deg) % 360).padStart(3, '0')} · ${ST.firing ? 'BEAM' : ST.over > 0 ? 'COOLING' : 'READY'}`;
+  }
   // ---- the result card
   const fmt = s => Math.floor(s/60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
   function result(win){
@@ -46229,23 +46337,26 @@ const MU = (() => {
       const off = () => { if (a === 'beam'){ ST.beamOn = false; b.classList.remove('on'); } }; b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off); }
   }
   function touch(on){ if (on) touchBuild(); if (T.d) T.d.hidden = !on; }
-  return {init, show, help, ask, askHide, toast, flash, tick, foeName, result, touch, IC, U};
+  return {init, show, help, ask, askHide, toast, flash, tick, foeName, result, touch, pod, IC, U, P};
 })();
 
 // ---- 60_game.js ----
 /* ================= the mode: input, the third-person camera, the frame, start / stop, results; window.SGMech =================
    Keys (a capture listener that only acts while the mode runs): W A S D / arrows walk (relative to the camera), Shift runs, E or a
    left click punches, F grabs / throws, Q fires the missiles, R or the right button holds the beam, Space stomps, V cycles the
-   camera distance, Esc asks to quit. Mouse: click the view to lock the pointer and look around (or drag), wheel zooms. Phones: the
+   camera distance, C switches to the cockpit view, Esc asks to quit. Mouse: click the view to lock the pointer and look around (or drag), wheel zooms. Phones: the
    stick, the look area and the buttons of 50_ui.js. The camera orbits a point over the mech's right shoulder (yaw / pitch / distance),
    pulled in before the ground and standing buildings; the mode sets it in the frame hook so the creature mode's calm camera shake
    (its prerender) still applies on top. The app's orbit controls, map labels and tilt-shift are put aside while the mode runs and
-   restored after. */
-const CAM = {yaw:0, pitch:0.14, dist:150, dists:[105, 150, 230, 360], di:1, P:null, T:null, fov:55};
+   restored after.
+   Cockpit view (CAM.pod): the eye is a rest-space point just ahead of the visor, carried by the head bone (so it bobs with the
+   gait and leans with the head), looking along the camera yaw / pitch; the mech turns its body to the view when no action steers
+   it (heavy turn rate), so W walks where you look and A / D step sideways. Falls and the victory orbit go back to the chase camera. */
+const CAM = {yaw:0, pitch:0.14, dist:150, dists:[105, 150, 230, 360], di:1, P:null, T:null, fov:55, pod:false, pP:null, fovPod:72, EYE:[0, 64.5, 7.4]};
 const IN = {keys:new Set(), tx:0, ty:0, drag:null, on:false, saved:null};
 const MG = (() => {
   const MOVE = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight']);
-  const KEYS = new Set([...MOVE, 'KeyE', 'KeyF', 'KeyQ', 'KeyR', 'Space', 'KeyV', 'Escape', 'Enter']);
+  const KEYS = new Set([...MOVE, 'KeyE', 'KeyF', 'KeyQ', 'KeyR', 'Space', 'KeyV', 'KeyC', 'Escape', 'Enter']);
   const mobile = () => { try { return !!window.CB_MOBILE || (window.matchMedia && matchMedia('(pointer: coarse)').matches); } catch (e){ return false; } };
   const cvs = () => { try { return renderer.domElement; } catch (e){ return null; } };
   // ---------------- input ----------------
@@ -46257,7 +46368,7 @@ const MG = (() => {
       if (ST.result){ if (c === 'Escape' || c === 'Enter') stop(); return; }
       if (MOVE.has(c)){ IN.keys.add(c); return; }
       if (e.repeat) return;
-      if (c === 'Escape') MU.ask(); else if (c === 'KeyE') MC.punch(); else if (c === 'KeyF') MC.grab(); else if (c === 'KeyQ') act('msl'); else if (c === 'Space') MC.stomp(); else if (c === 'KeyR') ST.beamOn = true; else if (c === 'KeyV') camCycle();
+      if (c === 'Escape') MU.ask(); else if (c === 'KeyE') MC.punch(); else if (c === 'KeyF') MC.grab(); else if (c === 'KeyQ') act('msl'); else if (c === 'Space') MC.stomp(); else if (c === 'KeyR') ST.beamOn = true; else if (c === 'KeyV') camCycle(); else if (c === 'KeyC') podToggle();
     }, true);
     addEventListener('keyup', e => { if (!ST.on) return; const c = e.code; if (!KEYS.has(c)) return; IN.keys.delete(c); if (c === 'KeyR') ST.beamOn = false; e.stopImmediatePropagation(); }, true);
     addEventListener('blur', () => { IN.keys.clear(); if (ST.on) ST.beamOn = false; });
@@ -46283,14 +46394,16 @@ const MG = (() => {
       if (click && !ST.result && !ST.paused){ MC.punch(); if (!mobile()) try { const c = cvs(), r = c && c.requestPointerLock && c.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (er){ /* no pointer lock */ } } }
   };
   const CM = e => { if (ST.on && onCanvas(e)) e.preventDefault(); };
-  const WH = e => { if (!ST.on || !onCanvas(e)) return; e.preventDefault(); e.stopImmediatePropagation(); CAM.dist = clamp(CAM.dist*Math.exp(e.deltaY*0.0012), 80, 520); };
+  const WH = e => { if (!ST.on || !onCanvas(e)) return; e.preventDefault(); e.stopImmediatePropagation(); if (CAM.pod) return; CAM.dist = clamp(CAM.dist*Math.exp(e.deltaY*0.0012), 80, 520); };
   function listen(on){
     if (IN.on === on) return; IN.on = on; const f = on ? 'addEventListener' : 'removeEventListener';
     window[f]('pointerdown', PD, true); window[f]('pointermove', PM, true); window[f]('pointerup', PU, true); window[f]('contextmenu', CM, true); window[f]('wheel', WH, {capture:true, passive:false});
   }
-  function look(dx, dy){ CAM.yaw = wrapA(CAM.yaw + dx*0.0027); CAM.pitch = clamp(CAM.pitch + dy*0.0021, -0.28, 1.15); }
+  function look(dx, dy){ CAM.yaw = wrapA(CAM.yaw + dx*0.0027); CAM.pitch = CAM.pod ? clamp(CAM.pitch + dy*0.0019, -0.5, 0.7) : clamp(CAM.pitch + dy*0.0021, -0.28, 1.15); }
   function touchMove(x, y){ IN.tx = x; IN.ty = y; }
-  function camCycle(){ CAM.di = (CAM.di + 1) % CAM.dists.length; CAM.dist = CAM.dists[CAM.di]; }
+  function camCycle(){ if (CAM.pod){ podToggle(false); return; } CAM.di = (CAM.di + 1) % CAM.dists.length; CAM.dist = CAM.dists[CAM.di]; }
+  function podToggle(on){ const was = CAM.pod; CAM.pod = on === undefined ? !CAM.pod : !!on; if (was === CAM.pod) return CAM.pod; CAM.pP = null; CAM.P = null;
+    CAM.pitch = CAM.pod ? clamp(CAM.pitch - 0.1, -0.5, 0.7) : clamp(CAM.pitch + 0.1, -0.28, 1.15); MU.pod(CAM.pod); if (ST.on) MU.toast(CAM.pod ? 'Cockpit view' : 'Chase view', 1.2); return CAM.pod; }
   function act(a, on){
     if (!ST.on) return false;
     if (a === 'punch') return MC.punch(); if (a === 'grab' || a === 'throw') return MC.grab(); if (a === 'stomp') return MC.stomp();
@@ -46316,8 +46429,18 @@ const MG = (() => {
     try { if (s.ui === false) setUiHidden(false); if (s.lbl === false) setLabelsOff(false); } catch (e){ /* */ }
   }
   // ---------------- the camera ----------------
+  // the cockpit eye: carried by the head bone (+ the drop's height), lightly smoothed
+  function podStep(dt){
+    const S = ST.S, E = MC.W(MK.BI.head, CAM.EYE); E[2] += ST.dropZ || 0;
+    if (!CAM.pP || !dt) CAM.pP = E.slice(); else { const a = Math.min(1, dt*22); for (let i = 0; i < 3; i++) CAM.pP[i] += (E[i] - CAM.pP[i])*a; }
+    const P = CAM.pP, y = CAM.yaw, p = CAM.pitch, f = [Math.sin(y)*Math.cos(p), Math.cos(y)*Math.cos(p), -Math.sin(p)];
+    camera.position.set(P[0], P[2], -P[1]); camera.up.set(0, 1, 0); camera.lookAt(P[0] + f[0]*100, P[2] + f[2]*100, -(P[1] + f[1]*100));
+    camera.fov = CAM.fovPod; camera.near = 0.6; camera.far = HALF*4.5; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    controls.target.set(S.X, S.Zb + 18, -S.Y); CAM.P = null;
+  }
   function camStep(dt){
     const S = ST.S; if (!S) return;
+    if (CAM.pod && !ST.down && !ST.won){ podStep(dt); return; }
     let yaw = CAM.yaw, pitch = CAM.pitch, dist = CAM.dist, sh = clamp(1 - (dist - 150)/250, 0, 1)*13, fz = 54;
     if (ST.drop){ const u = clamp(ST.drop.t/ST.drop.dur, 0, 1); dist = lerp(330, CAM.dist, sstep(0.55, 1, u)); pitch = lerp(-0.12, CAM.pitch, sstep(0.6, 1, u)); fz = lerp(40, 54, u) + (ST.dropZ || 0)*0.6; sh = 0; }
     if (ST.down || ST.won){ CAM.yaw = wrapA(CAM.yaw + dt*0.12); dist = Math.max(dist, 220); sh = 0; pitch = Math.max(pitch, 0.25); }
@@ -46371,7 +46494,8 @@ const MG = (() => {
     let vx = 0, vy = 0; if (ml > 0.05){ const dx = (Math.sin(yaw)*fw + Math.cos(yaw)*rt)/ml, dy = (Math.cos(yaw)*fw - Math.sin(yaw)*rt)/ml; vx = dx*mg*vmax; vy = dy*mg*vmax; }
     if (fr.vK > 1 && ml < 0.05 && ST.act && ST.act.k === 'punch'){ vx = Math.sin(S.hdg)*6; vy = Math.cos(S.hdg)*6; }     // (the step into a punch)
     if (fr.lunge){ vx += fr.lunge[0]; vy += fr.lunge[1]; }     // (closing in on a part that is out of reach)
-    ML.loco(S, {vx, vy, hdg:fr.face, turn:run ? 0.55 : fr.face !== null && fr.face !== undefined ? 1.25 : 0.9}, mdt);
+    const steer = fr.face !== null && fr.face !== undefined, podH = CAM.pod && !steer && !ST.drop && !ST.down && !ST.won;     // (the cockpit: the body turns to the view)
+    ML.loco(S, {vx, vy, hdg:podH ? CAM.yaw : fr.face, turn:run ? 0.55 : steer ? 1.25 : podH ? 1.05 : 0.9}, mdt);
     S.X = clamp(S.X, -HALF + 400, HALF - 400); S.Y = clamp(S.Y, -HALF + 400, HALF - 400);
     if (!ST.drop) MC.contacts(dt);
     ML.pose(S);
@@ -46432,7 +46556,7 @@ const MG = (() => {
     let x = isFinite(o.x) ? +o.x : controls.target.x, y = isFinite(o.y) ? +o.y : -controls.target.z;
     if (!isFinite(o.x)){ try { const r = KG_().roadSnap(x, y, 500); if (r){ x = r.x; y = r.y; } } catch (e){ /* */ } }
     [x, y] = landNear(x, y);
-    saveApp(); MK.attach(); MF.ensure(); MU.init();
+    saveApp(); MK.attach(); MF.ensure(); MU.init(); MU.pod(CAM.pod);
     controls.target.set(x, gnd(x, y), -y);
     let ok = false; try { ok = K.start({mech:{hp:DIFF_HP[diff]}, goal:'mech', difficulty:diff, species, spawn:o.spawn || 'auto', seed:o.seed}); } catch (e){ console.error('[mech] start', e); }
     if (!ok){ restoreApp(); MK.detach(); return false; }
@@ -46443,7 +46567,7 @@ const MG = (() => {
     ST.stats = {dealt:0, hits:0, taken:0, bld:0, t0:ST.t};
     ST.drop = {t:0, dur:3.4}; ST.dropZ = 430;
     if (ST.unsub) try { ST.unsub(); } catch (e){ /* */ } ST.unsub = K.onEvent(MC.onKj);
-    CAM.yaw = hdg; CAM.pitch = 0.14; CAM.P = null; CAM.di = 1; CAM.dist = CAM.dists[1];
+    CAM.yaw = hdg; CAM.pitch = CAM.pod ? 0.04 : 0.14; CAM.P = null; CAM.pP = null; CAM.di = 1; CAM.dist = CAM.dists[1];
     IN.keys.clear(); IN.tx = IN.ty = 0; listen(true);
     MU.show(true); MU.foeName(foeEn().toUpperCase()); MU.touch(mobile());
     if (!mobile()){ MU.help(true); setTimeout(() => { if (ST.on) MU.help(false); }, 9000); }
@@ -46480,23 +46604,24 @@ const MG = (() => {
     };
     setTimeout(tick, 1500);
   }
-  return {frame, play, stop, retry, act, look, touchMove, camCycle, defeated, fallen, mechDown, foeEn, autoStart, camStep, listen};
+  return {frame, play, stop, retry, act, look, touchMove, camCycle, podToggle, defeated, fallen, mechDown, foeEn, autoStart, camStep, listen};
 })();
 // ---------------- the contract ----------------
 const SGMech = {
   play:o => MG.play(o), stop:() => MG.stop(), get on(){ return ST.on; },
   status(){ const S = ST.S; let foe = null; try { foe = KJ().status().mech; } catch (e){ foe = null; }
     return {on:ST.on, phase:!ST.on ? 'off' : ST.result ? 'result' : ST.drop ? 'drop' : ST.down ? 'down' : ST.won ? 'won' : 'fight', result:ST.result, hp:Math.round(ST.hp), shield:Math.round(ST.sh), foe, species:ST.sp, difficulty:ST.diff,
-      pos:S ? {x:Math.round(S.X), y:Math.round(S.Y), z:+S.Zb.toFixed(1), hdg:+S.hdg.toFixed(3), spd:+S.spd.toFixed(1)} : null, act:ST.act ? ST.act.k + (ST.act.ph ? ':' + ST.act.ph : '') : null,
+      cam:CAM.pod ? 'cockpit' : 'chase', pos:S ? {x:Math.round(S.X), y:Math.round(S.Y), z:+S.Zb.toFixed(1), hdg:+S.hdg.toFixed(3), spd:+S.spd.toFixed(1)} : null, act:ST.act ? ST.act.k + (ST.act.ph ? ':' + ST.act.ph : '') : null,
       beam:{firing:ST.firing, heat:+ST.heat.toFixed(2), over:ST.over > 0}, missiles:{cool:+Math.max(0, ST.mslCool).toFixed(1), flying:ST.msl.length}, carry:!!ST.carry, aim:{k:ST.aim.k, d:Math.round(ST.aim.d)},
       stats:Object.assign({}, ST.stats, {dealt:Math.round(ST.stats.dealt), taken:Math.round(ST.stats.taken)})}; },
-  // tests / automation: virtual input {fw, rt (-1..1), run, yaw, pitch, beam, dist}
+  // tests / automation: virtual input {fw, rt (-1..1), run, yaw, pitch, beam, dist, pod}
   input(o){ o = o || {}; if (o.fw !== undefined || o.rt !== undefined){ IN.ty = +o.fw || 0; IN.tx = +o.rt || 0; } if (o.run !== undefined){ if (o.run) IN.keys.add('ShiftLeft'); else IN.keys.delete('ShiftLeft'); }
-    if (isFinite(o.yaw)) CAM.yaw = +o.yaw; if (isFinite(o.pitch)) CAM.pitch = +o.pitch; if (isFinite(o.dist)) CAM.dist = +o.dist; if (o.beam !== undefined) ST.beamOn = !!o.beam; return true; },
+    if (isFinite(o.yaw)) CAM.yaw = +o.yaw; if (isFinite(o.pitch)) CAM.pitch = +o.pitch; if (isFinite(o.dist)) CAM.dist = +o.dist; if (o.beam !== undefined) ST.beamOn = !!o.beam; if (o.pod !== undefined) MG.podToggle(!!o.pod); return true; },
+  pod:on => MG.podToggle(on),
   act:(a, on) => MG.act(a, on),
   // tests: put the mech at (x, y) facing hdg (feet replanted); point the camera so the crosshair looks at (x, y, z)
   place(x, y, hdg){ const S = ST.S; if (!S || !isFinite(x) || !isFinite(y)) return false; S.X = +x; S.Y = +y; if (isFinite(hdg)) S.hdg = S.hdgWant = +hdg; S.vx = S.vy = 0; S.Zb = gnd(S.X, S.Y); for (const F of S.feet) ML.placeFoot(S, F); CAM.P = null; return true; },
-  face(x, y, z){ const S = ST.S; if (!S) return false; CAM.yaw = Math.atan2(x - S.X, y - S.Y); const dh = Math.hypot(x - S.X, y - S.Y); CAM.pitch = clamp(-Math.atan2((+z || 0) - (S.Zb + 54), dh + CAM.dist), -0.28, 1.15); CAM.P = null; return true; },
+  face(x, y, z){ const S = ST.S; if (!S) return false; CAM.yaw = Math.atan2(x - S.X, y - S.Y); const dh = Math.hypot(x - S.X, y - S.Y); CAM.pitch = CAM.pod ? clamp(-Math.atan2((+z || 0) - (S.Zb + 64.5), dh), -0.5, 0.7) : clamp(-Math.atan2((+z || 0) - (S.Zb + 54), dh + CAM.dist), -0.28, 1.15); CAM.P = null; CAM.pP = null; return true; },
   // advance the creature and the mech in fixed steps (tests): {steps, msPerStep, status}
   sim(sec, dt){ dt = dt || 1/30; const n = Math.round(sec/dt), t0 = performance.now(), KG = KG_();
     for (let i = 0; i < n; i++){ try { if (KG) KG.frame(KG.G.t + dt, dt); } catch (e){ console.error('[mech] sim kaiju', e); } MG.frame(0, dt); }
@@ -70106,6 +70231,429 @@ function inParkPlace(x, y){
     const b = bboxOf(P); if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) continue; if (pip(P, x, y)) return true; } } catch (e){ /* none */ }
   return false;
 }
+/* ================= render50 (render50/post_render50.py: water, perf) ================= */
+/* ================= render50: test handle (render50/debug.js; only with ?r50dbg=1) =================
+   The app runs inside one function scope, so headless probes cannot reach the renderer or the frame functions. With ?r50dbg=1
+   this exposes window.__r50 {renderer, scene, camera, controls, HOOKS, sgXY, setTod, sea, SGR, prof(on), P}; prof(true) wraps the
+   per-frame functions (and the hooks) with timers that add into __r50.P.t while __r50.P.on is set. Nothing happens without the flag. */
+if (/[?&]r50dbg=1/.test(location.search)){
+  const P = {t:{}, on:false};
+  const wrap = (k, f) => function(){ const t = performance.now(); try { return f.apply(this, arguments); } finally { if (P.on) P.t[k] = (P.t[k] || 0) + performance.now() - t; } };
+  let profOn = false;
+  window.__r50 = {renderer, scene, camera, controls, HOOKS, sgXY, setTod, sea, P,
+    get SGR(){ return typeof SGR !== 'undefined' ? SGR : null; }, get N(){ return N; }, get HALF(){ return HALF; }, get nat(){ return nat; },
+    prof(){
+      if (profOn) return; profOn = true;
+      for (const k of ['frame', 'prerender', 'render']) HOOKS[k] = HOOKS[k].map((f, i) => wrap('hook.' + k + i + ' ' + String(f).slice(0, 50).replace(/\s+/g, ' '), f));
+      if (typeof placeLabels === 'function') placeLabels = wrap('placeLabels', placeLabels);
+      if (typeof stepCars === 'function') stepCars = wrap('stepCars', stepCars);
+      if (typeof stepMovers === 'function') stepMovers = wrap('stepMovers', stepMovers);
+      if (typeof stepLmFx === 'function') stepLmFx = wrap('stepLmFx', stepLmFx);
+      if (typeof stepQueue === 'function') stepQueue = wrap('stepQueue', stepQueue);
+      if (typeof sgrStep === 'function') sgrStep = wrap('sgrStep', sgrStep);
+      if (typeof lodTick === 'function') lodTick = wrap('lodTick', lodTick);
+      if (typeof navStep === 'function') navStep = wrap('navStep', navStep);
+      const l0 = loop; loop = function(now){ const t = performance.now(); l0(now); if (P.on){ P.frames = (P.frames || 0) + 1; P.t['loop total'] = (P.t['loop total'] || 0) + performance.now() - t; } };
+    }
+  };
+}
+
+/* ================= render50: ocean (render50/water.js, injected by render50/post_render50.py; every city) =================
+   The sea material (sea.material: the 200 km sea plane, the real-map sea polygon and the inland water bodies; the lakes of the Fuji
+   module) gets a physically based water surface on top of the light module's sky (lm20/light: lgSky(), LGU uniforms):
+   - waves: one procedural slope map (256 px, ~40 directional waves with integer wave numbers so it tiles; made once at start from a
+     fixed seed) sampled at three scales that drift with the wind (SGWx.state.wind); the detail a pixel cannot resolve is not dropped
+     but moved into the roughness of the sun / moon lobe (variance kept), so the glitter path stays right at every distance;
+   - Fresnel (Schlick, F0 = 0.02 for water) between the water body colour (the light module's palette) and the reflection;
+   - reflection: the analytic sky of the light module along the wave-perturbed reflected ray, plus (quality 1 / 2) a planar mirror pass
+     of the scene at reduced resolution (skyline, hills, ships, the city's night lights), distorted by the wave slopes; the sky in that
+     pass is left transparent and comes from lgSky(), so the dome is not drawn twice; trees, minor roads, vehicles and small buildings are left
+     out of the mirror pass, it looks at most 1.2-7 km far (shrinking while a pass draws more than ~1200 calls), shadows are not re-rendered for it, it is re-rendered only every 3rd
+     frame while the camera is still, and it is skipped when no water is on screen or the camera is high;
+   - sun / moon glint: GGX (Trowbridge-Reitz) lobe with the Smith visibility term and Fresnel at the half vector;
+   - shore: a signed distance-to-coast texture made from the land / water grid (nat) gives a thin moving foam line at the coast and
+     calmer water in enclosed basins (fewer waves within a few hundred metres of land); a rendering heuristic, not bathymetry
+     (the map data has no water depths).
+   Quality: 2 = mirror pass at 1/2 resolution, 1 = 1/3, 0 = sky reflection only. Phones (CB_MOBILE) start at 0 without the coast
+   texture; desktops start at 2 and step down when frames are slow (EMA of the frame time > 34 ms for 3 s). ?r50q=0|1|2 pins a level,
+   ?r50=0 turns the whole render50 block off, ?r50water=0 only this part. Test handle: window.R50.water {info(), set(q), on}. */
+{
+const R50 = window.R50 = window.R50 || {parts:{}};
+const R5Q = /[?&]r50q=(\d)/.exec(location.search), R5OFF = /[?&]r50=0/.test(location.search) || /[?&]r50water=0/.test(location.search);
+const R5 = {on:false, q:window.CB_MOBILE ? 0 : 2, pinned:R5Q ? +R5Q[1] : -1, rt:null, ema:16, slow:0, lastT:0, lastStep:0, pass:false, passMs:0, passCalls:0,
+  vis:1, visF:0, coast:null, coastM:0, var:[0, 0, 0], hidden:[], ptm:[], ups:0, dome:null, traffic:null, bg:null, cc:new THREE.Color(), skipWhy:'', frames:0, ran:0, reused:0, pass0:false, rtW:0, farK:1};
+if (R5.pinned >= 0) R5.q = Math.min(2, R5.pinned);
+const R5U = {
+  r5On:{value:0}, r5Nrm:{value:null}, r5Refl:{value:null}, r5ReflOn:{value:0}, r5TexM:{value:new THREE.Matrix4()}, r5PlaneY:{value:-0.05},
+  r5Px:{value:0.001}, r5Wind:{value:new THREE.Vector2(0.8, 0.6)}, r5Amp:{value:1}, r5Coast:{value:null}, r5CoastOn:{value:0},
+  r5CoastT:{value:new THREE.Vector4(0, 0, 1, 1)}, r5Var:{value:new THREE.Vector3()}, r5SunK:{value:4.0}, r5FoamK:{value:0.55}, r5Rough0:{value:0.0016}
+};
+R50.parts.water = R5;
+
+/* ---------- the wave slope map: tileable sum of directional waves (fixed seed) ---------- */
+function r5SlopeTex(){
+  const S = 256, rnd = mulberry32(50077), W = [];
+  // integer wave numbers (cycles per tile) around the wind direction (+x), spectrum ~ k^-3.5 with a cos^4 spread
+  for (let n = 0; W.length < 40 && n < 4000; n++){
+    const kx = Math.round((rnd()*2 - 1)*22), ky = Math.round((rnd()*2 - 1)*22), k = Math.hypot(kx, ky);
+    if (k < 2.5 || k > 23) continue;
+    const c = kx/k; if (c < -0.2) continue;
+    const spread = Math.pow(Math.max(0, 0.35 + 0.65*c), 4);
+    if (rnd() > spread + 0.04) continue;
+    W.push([kx, ky, Math.pow(k, -1.75)*(0.6 + 0.4*rnd()), rnd()*Math.PI*2]);
+  }
+  const sx = new Float32Array(S*S), sy = new Float32Array(S*S), TAU = Math.PI*2;
+  for (const [kx, ky, a, ph] of W){
+    // slope of a*cos(2pi(k.p) + ph): -a*2pi*k*sin(...); rows / columns of the sine table make this separable-cheap
+    const cx = new Float32Array(S), sxx = new Float32Array(S), cy = new Float32Array(S), syy = new Float32Array(S);
+    for (let i = 0; i < S; i++){ cx[i] = Math.cos(TAU*kx*i/S); sxx[i] = Math.sin(TAU*kx*i/S); cy[i] = Math.cos(TAU*ky*i/S + ph); syy[i] = Math.sin(TAU*ky*i/S + ph); }
+    const gx = -a*TAU*kx, gy = -a*TAU*ky;
+    for (let j = 0; j < S; j++){ const c1 = cy[j], s1 = syy[j]; for (let i = 0; i < S; i++){ const s = sxx[i]*c1 + cx[i]*s1, o = j*S + i; sx[o] += gx*s; sy[o] += gy*s; } }
+  }
+  let v = 0, m = 0; for (let o = 0; o < S*S; o++){ v += sx[o]*sx[o] + sy[o]*sy[o]; m = Math.max(m, Math.abs(sx[o]), Math.abs(sy[o])); }
+  v /= S*S;
+  const rms = Math.sqrt(v), scale = 1/(3*rms), d = new Uint8Array(S*S*4);   // stored slope / (3 rms) in [-1, 1] (clipped: < 0.3 % of texels)
+  for (let o = 0; o < S*S; o++){ d[o*4] = Math.round(127.5 + 127.5*Math.max(-1, Math.min(1, sx[o]*scale))); d[o*4 + 1] = Math.round(127.5 + 127.5*Math.max(-1, Math.min(1, sy[o]*scale))); d[o*4 + 2] = 128; d[o*4 + 3] = 255; }
+  const t = new THREE.DataTexture(d, S, S, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+  t.anisotropy = Math.min(window.CB_MOBILE ? 2 : 4, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true;
+  R5.waves = W.length; R5.slopeRms = rms;
+  return t;   // the shader multiplies the decoded value by 3 to get slopes in units of the map's rms slope
+}
+
+/* ---------- signed distance to the coast (from the land / water grid), for the foam line and sheltered water ---------- */
+function r5CoastTex(){
+  if (typeof nat === 'undefined' || !nat || !N) return null;
+  const M = Math.min(2048, N), f = N/M, A = new Float32Array(M*M), Bd = new Float32Array(M*M), INF = 1e9;
+  const water = new Uint8Array(M*M);
+  for (let j = 0; j < M; j++){ const jj = Math.min(N - 1, Math.floor((j + 0.5)*f))*N; for (let i = 0; i < M; i++){ const v = nat[jj + Math.min(N - 1, Math.floor((i + 0.5)*f))]; water[j*M + i] = v === 1 || v === 2 ? 1 : 0; } }
+  // chamfer distance (1, sqrt 2) in texels: A = distance from water texels to land, Bd = from land to water
+  for (let o = 0; o < M*M; o++){ A[o] = water[o] ? INF : 0; Bd[o] = water[o] ? 0 : INF; }
+  const D2 = Math.SQRT2;
+  for (const G of [A, Bd]){
+    for (let j = 0; j < M; j++) for (let i = 0; i < M; i++){ const o = j*M + i; let v = G[o]; if (!v) continue;
+      if (i > 0) v = Math.min(v, G[o - 1] + 1); if (j > 0){ v = Math.min(v, G[o - M] + 1); if (i > 0) v = Math.min(v, G[o - M - 1] + D2); if (i < M - 1) v = Math.min(v, G[o - M + 1] + D2); } G[o] = v; }
+    for (let j = M - 1; j >= 0; j--) for (let i = M - 1; i >= 0; i--){ const o = j*M + i; let v = G[o]; if (!v) continue;
+      if (i < M - 1) v = Math.min(v, G[o + 1] + 1); if (j < M - 1){ v = Math.min(v, G[o + M] + 1); if (i < M - 1) v = Math.min(v, G[o + M + 1] + D2); if (i > 0) v = Math.min(v, G[o + M - 1] + D2); } G[o] = v; }
+  }
+  // signed metres (water > 0), stored as 128 + 127*sign*sqrt(|d| / 2400 m)
+  const tx = 2*HALF/M, d = new Uint8Array(M*M);
+  for (let o = 0; o < M*M; o++){ const s = water[o] ? (A[o] - 0.5)*tx : -(Bd[o] - 0.5)*tx, q = Math.sqrt(Math.min(1, Math.abs(s)/2400)); d[o] = Math.round(128 + (s >= 0 ? 127 : -127)*q); }
+  const t = new THREE.DataTexture(d, M, M, THREE.LuminanceFormat);
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
+  R5.coastM = M; R5.coastTx = tx;
+  R5U.r5CoastT.value.set(HALF, HALF, 1/(2*HALF), 1/(2*HALF));
+  return t;
+}
+
+/* ---------- the shader (appended after the light module's water block, which it replaces while on) ---------- */
+const R5_DECL = `
+uniform sampler2D r5Nrm, r5Refl, r5Coast; uniform mat4 r5TexM; uniform vec2 r5Wind; uniform vec3 r5Var; uniform vec4 r5CoastT;
+uniform float r5On, r5ReflOn, r5PlaneY, r5Px, r5Amp, r5CoastOn, r5SunK, r5FoamK, r5Rough0;`;
+const R5_FRAG = `
+if (r5On > 0.5){
+  vec3 wV = lgCam - vLgW; float wD = length(wV); wV /= wD;
+  vec2 wP = vLgW.xz; float wT = lgTime;
+  // coast: signed distance (m, water > 0) -> calmer water near land, foam line at the coast
+  float wC = 2400.0, wCalm = 1.0;
+  if (r5CoastOn > 0.5){
+    vec2 cuv = vec2((wP.x + r5CoastT.x)*r5CoastT.z, (-wP.y + r5CoastT.y)*r5CoastT.w);
+    float cq = texture2D(r5Coast, cuv).r*255.0 - 128.0;
+    wC = (cuv.x > 0.0 && cuv.x < 1.0 && cuv.y > 0.0 && cuv.y < 1.0) ? sign(cq)*(cq/127.0)*(cq/127.0)*2400.0 : 2400.0;   // outside the map: open water
+    wCalm = 0.3 + 0.7*smoothstep(30.0, 1500.0, wC);
+  }
+  // pixel footprint on the water (m): stretched along the view by 1/cos
+  float wCos = max(wV.y, 0.03), wFp = wD*r5Px/sqrt(wCos);
+  vec2 wd = r5Wind, wq = vec2(-wd.y, wd.x);
+  // three scales of the slope map (tile sizes 61, 17.3, 5.9 m), drifting with the wind at roughly their phase speeds
+  vec2 u1 = vec2(dot(wP, wd), dot(wP, wq))/61.0 - vec2(wT*0.0262, 0.0);
+  vec2 u2 = vec2(dot(wP, vec2(wd.x*0.94 - wd.y*0.34, wd.y*0.94 + wd.x*0.34)), dot(wP, vec2(-wd.y*0.94 - wd.x*0.34, wd.x*0.94 - wd.y*0.34)))/17.3 - vec2(wT*0.0412, wT*0.006);
+  vec2 u3 = vec2(dot(wP, vec2(wd.x*0.87 + wd.y*0.5, wd.y*0.87 - wd.x*0.5)), dot(wP, vec2(-wd.y*0.87 + wd.x*0.5, wd.x*0.87 + wd.y*0.5)))/5.9 + vec2(wT*0.071, -wT*0.012);
+  // how much of each scale one pixel still resolves (the map has ~45 texels per smallest wave)
+  float k1 = 1.0/(1.0 + pow(wFp/(61.0/24.0), 2.0)), k2 = 1.0/(1.0 + pow(wFp/(17.3/24.0), 2.0)), k3 = 1.0/(1.0 + pow(wFp/(5.9/24.0), 2.0));
+  float a1 = 0.55*r5Amp*wCalm, a2 = 0.38*r5Amp*wCalm, a3 = 0.26*r5Amp*wCalm;   // slope rms per scale
+  vec2 s1 = (texture2D(r5Nrm, u1).rg*2.0 - 1.0)*3.0, s2 = (texture2D(r5Nrm, u2).rg*2.0 - 1.0)*3.0, s3 = (texture2D(r5Nrm, u3).rg*2.0 - 1.0)*3.0;
+  // back to world axes (each scale was sampled in its own rotated frame)
+  vec2 sl = a1*k1*(s1.x*wd + s1.y*wq) * 0.12
+          + a2*k2*(s2.x*vec2(wd.x*0.94 - wd.y*0.34, wd.y*0.94 + wd.x*0.34) + s2.y*vec2(-wd.y*0.94 - wd.x*0.34, wd.x*0.94 - wd.y*0.34)) * 0.12
+          + a3*k3*(s3.x*vec2(wd.x*0.87 + wd.y*0.5, wd.y*0.87 - wd.x*0.5) + s3.y*vec2(-wd.y*0.87 + wd.x*0.5, wd.x*0.87 + wd.y*0.5)) * 0.12;
+  // variance the pixel cannot show -> roughness (GGX alpha^2 ~ 2 sigma^2), plus the sub-texel capillary floor
+  float wLost = 0.0144*(a1*a1*(1.0 - k1*k1) + a2*a2*(1.0 - k2*k2) + a3*a3*(1.0 - k3*k3)) + 0.0144*0.08*r5Amp*wCalm;
+  float wA2 = clamp(r5Rough0 + 2.0*wLost, 0.0008, 0.5);
+  vec3 wN = normalize(vec3(-sl.x, 1.0, -sl.y));
+  float wNV = max(dot(wN, wV), 0.002);
+  float wF = 0.02 + 0.98*pow(1.0 - wNV, 5.0);
+  vec3 wR = reflect(-wV, wN); wR.y = abs(wR.y);
+  vec3 wEnv = lgSky(wR);
+  // planar mirror of the scene (premultiplied: the sky in it is transparent)
+  if (r5ReflOn > 0.5){
+    vec4 pc = r5TexM*vec4(vLgW.x, r5PlaneY, vLgW.z, 1.0);
+    vec2 ruv = pc.xy/pc.w + sl*vec2(0.2, 0.32)*(0.08 + 0.92/(1.0 + wD*0.0015));
+    vec4 rc = texture2D(r5Refl, ruv);
+    float rw = (1.0 - smoothstep(2.0, 3.2, abs(vLgW.y - r5PlaneY)))*smoothstep(0.0, 0.03, ruv.x)*smoothstep(1.0, 0.97, ruv.x)*smoothstep(0.0, 0.02, ruv.y)*smoothstep(1.0, 0.97, ruv.y);
+    wEnv = mix(wEnv, rc.rgb + wEnv*(1.0 - rc.a), rw);
+  }
+  // sun / moon: GGX lobe, Smith visibility, Fresnel at the half vector
+  vec3 wL = lgGlint, wH = normalize(wV + wL);
+  float wNL = max(dot(wN, wL), 0.0), wNH = max(dot(wN, wH), 0.0), wdd = wNH*wNH*(wA2 - 1.0) + 1.0;
+  float wDg = wA2/(3.14159*wdd*wdd);
+  float wVis = 0.5/(wNL*sqrt(wNV*wNV*(1.0 - wA2) + wA2) + wNV*sqrt(wNL*wNL*(1.0 - wA2) + wA2) + 1e-4);
+  float wFH = 0.02 + 0.98*pow(1.0 - max(dot(wV, wH), 0.0), 5.0);
+  vec3 wSpec = lgGlintC*min(wDg*wVis*wFH*wNL*r5SunK, 24.0)*smoothstep(-0.02, 0.05, wL.y);
+  // body colour: the palette's sea colour was tuned to stand in for the missing reflection; light coming up out of the water is darker
+  vec3 wBody = outgoingLight*0.8;
+  vec3 wCol = mix(wBody, wEnv, wF) + wSpec;
+  // foam: a thin broken line at the coast, moving with the waves (weaker in calm water and at night by the body colour)
+  if (r5CoastOn > 0.5 && r5FoamK > 0.0 && wC < 40.0){
+    float fn = texture2D(r5Nrm, u2*0.37 + vec2(wT*0.011, 0.0)).r*0.6 + texture2D(r5Nrm, u3*0.5).g*0.4;
+    float band = (1.0 - smoothstep(0.0, 6.0 + 10.0*fn, wC + 2.0*sin(wT*0.9 + dot(wP, wd)*0.08)))*smoothstep(-4.0, 0.0, wC);
+    float foam = band*smoothstep(0.42, 0.62, fn)*r5FoamK*r5Amp*(1.0 - smoothstep(600.0, 2500.0, wD));
+    wCol = mix(wCol, (outgoingLight + vec3(0.35))*1.1 + lgGlintC*0.15, foam);
+  }
+  outgoingLight = wCol;
+  diffuseColor.a = 1.0;   // opaque: the ground mesh under the sea (and shadows cast on it) must not show through
+}
+`;
+function r5Patch(mat){
+  if (!mat || mat.userData.r5) return false;
+  if (!mat.userData.lgWater) return false;           // needs the light module's water (lgSky, LGU, vLgW)
+  mat.userData.r5 = true;
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    if (prev) prev(sh, r);
+    Object.assign(sh.uniforms, R5U);
+    let f = sh.fragmentShader;
+    const A = 'if (lgOn > 0.5){', G = 'gl_FragColor = vec4( outgoingLight, diffuseColor.a );';
+    if (f.indexOf(A) < 0 || f.indexOf(G) < 0 || f.indexOf('lgSky(') < 0){ console.warn('render50 water: shader anchors missing, left as it was'); return; }
+    f = f.replace(A, 'if (lgOn > 0.5 && r5On < 0.5){').replace('#include <common>', '#include <common>\n' + R5_DECL).replace(G, R5_FRAG + G);
+    sh.fragmentShader = f;
+  };
+  mat.needsUpdate = true;
+  return true;
+}
+
+/* ---------- the mirror pass ---------- */
+const r5Cam = new THREE.PerspectiveCamera(), _r5p = new THREE.Vector3(), _r5t = new THREE.Vector3(), _r5u = new THREE.Vector3(), _r5d = new THREE.Vector3();
+const _r5pl = new THREE.Plane(), _r5cp = new THREE.Vector4(), _r5q = new THREE.Vector4(), _r5n = new THREE.Vector3(0, 1, 0), _r5ray = new THREE.Vector3();
+const R5_SCALE = [0, 1/3, 1/2];
+function r5Target(){
+  const s = R5_SCALE[R5.q] || 0; if (!s) return null;
+  const w = Math.max(64, Math.round(renderer.domElement.width*s)), h = Math.max(64, Math.round(renderer.domElement.height*s));
+  if (!R5.rt){ R5.rt = new THREE.WebGLRenderTarget(w, h, {minFilter:THREE.LinearFilter, magFilter:THREE.LinearFilter, format:THREE.RGBAFormat, depthBuffer:true, stencilBuffer:false}); R5.rt.texture.generateMipmaps = false; R5U.r5Refl.value = R5.rt.texture; }
+  else if (R5.rt.width !== w || R5.rt.height !== h) R5.rt.setSize(w, h);
+  return R5.rt;
+}
+// rough share of the screen that shows water (rays through a 10 x 7 grid onto the water plane, land / water grid lookup; no occlusion)
+function r5WaterOnScreen(py){
+  let n = 0, w = 0; const cp = camera.position;
+  for (let j = 0; j < 7; j++) for (let i = 0; i < 10; i++){
+    _r5ray.set((i + 0.5)/10*2 - 1, (j + 0.5)/7*2 - 1, 0.5).unproject(camera).sub(cp);
+    n++; if (_r5ray.y >= -1e-6) continue;
+    const t = (py - cp.y)/_r5ray.y, x = cp.x + _r5ray.x*t, z = cp.z + _r5ray.z*t;
+    if (t*_r5ray.length() > r5Cam.far) continue;
+    if (Math.abs(x) > HALF || Math.abs(z) > HALF){ w++; continue; }
+    const v = nat[cx2i(-z)*N + cx2i(x)]; if (v === 1 || v === 2) w++;
+  }
+  return w/n;
+}
+// additive materials (glows, light beams) must add colour to the mirror but not coverage: three.js r128 blends their alpha with
+// (SRC_ALPHA, ONE), which made dark streaks of beams that are invisible by day. During the mirror pass their alpha is left as it was.
+let r5Blend = false;
+function r5BlendHook(){
+  const st = renderer.state, gl = renderer.getContext(), sm = st.setMaterial;   // the renderer sets blending through state.setMaterial
+  if (!sm || sm.r5) return;
+  st.setMaterial = function(m){ const r = sm.apply(this, arguments); if (r5Blend && m && m.transparent && m.blending === THREE.AdditiveBlending) gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ZERO, gl.ONE); return r; };
+  st.setMaterial.r5 = true;
+}
+function r5Hide(on){
+  const H = R5.hidden;
+  if (on){
+    H.length = 0;
+    const push = o => { if (o && o.visible){ o.visible = false; H.push(o); } };
+    push(R5.dome);
+    if ((!R5.traffic || !R5.traffic.parent) && ((R5.tq = (R5.tq || 0) + 1) % 60) === 1) R5.traffic = scene.getObjectByName('traffic') || null;   // vehicles: tiny in the mirror
+    push(R5.traffic);
+    if (typeof SGR !== 'undefined' && SGR.tiles) for (const T of SGR.tiles.values()){
+      push(T.trees); if (T.road){ push(T.road.minor); push(T.road.paths); }   // flat streets: their mirror image is a sliver (major roads stay: bridges, flyovers)
+      if (T.bld) push(T.bld.small);
+    }
+    if (typeof forestMesh !== 'undefined') push(forestMesh);
+    sea.material.visible = false;
+    // point sprites are sized from the canvas height, not the target's: shrink them to the mirror's scale
+    const k = R5_SCALE[R5.q] || 1; R5.ptm.length = 0;
+    for (const m of [typeof matLamp !== 'undefined' ? matLamp : null, typeof matNeonGlow !== 'undefined' ? matNeonGlow : null]) if (m){ R5.ptm.push([m, m.size]); m.size *= k; }
+  } else {
+    for (const [m, s0] of R5.ptm) m.size = s0; R5.ptm.length = 0;
+    for (const o of H) o.visible = true; H.length = 0;
+    sea.material.visible = true;
+  }
+}
+const _r5m = new Float64Array(16);
+function r5Still(){ const e = camera.matrixWorld.elements; let s = true; for (let i = 0; i < 16; i++) if (_r5m[i] !== e[i]){ _r5m[i] = e[i]; s = false; } return s; }
+function r5Pass(){
+  R5.pass = false; R5U.r5ReflOn.value = 0;
+  if (!R5.on || R5.q === 0){ R5.pass0 = false; R5.skipWhy = 'quality 0'; return; }
+  const cp = camera.position, py = R5U.r5PlaneY.value, above = cp.y - py;
+  if (above < 0.8){ R5.skipWhy = 'camera at the water'; return; }
+  if (above > 6500){ R5.skipWhy = 'camera high'; return; }
+  const D = cp.distanceTo(controls.target);
+  // draw-call budget: the mirror's far distance shrinks while a rendered pass draws more than ~1200 calls (New York: ~3300 at full range)
+  r5Cam.far = Math.min(camera.far, Math.max(1200, Math.min(7000, D*2 + above*6)*R5.farK));
+  if ((R5.frames++ % 6) === 0) R5.visF = r5WaterOnScreen(py);
+  if (R5.visF < 0.015){ R5.skipWhy = 'no water on screen'; return; }
+  const rt = r5Target(); if (!rt){ R5.skipWhy = 'no target'; return; }
+  // a still camera: the mirror image only changes by moving things (ships, trains, lights), so it is refreshed every 3rd frame
+  const still = r5Still();
+  if (still && R5.pass0 && (R5.frames % 3) !== 0 && R5.rtW === rt.width){ R5U.r5ReflOn.value = 1; R5.pass = true; R5.reused++; return; }
+  R5.rtW = rt.width;
+  const t0 = performance.now();
+  // the mirrored camera (as three.js Reflector does it): position and look-at point reflected in the plane, up vector reflected
+  camera.updateMatrixWorld();
+  _r5p.set(cp.x, 2*py - cp.y, cp.z);
+  camera.getWorldDirection(_r5d); _r5t.copy(cp).add(_r5d); _r5t.y = 2*py - _r5t.y;
+  _r5u.set(0, 1, 0).applyQuaternion(camera.quaternion); _r5u.y = -_r5u.y;
+  r5Cam.position.copy(_r5p); r5Cam.up.copy(_r5u); r5Cam.lookAt(_r5t);
+  r5Cam.fov = camera.fov; r5Cam.aspect = camera.aspect; r5Cam.near = camera.near; r5Cam.updateProjectionMatrix(); r5Cam.updateMatrixWorld(); r5Cam.matrixWorldInverse.copy(r5Cam.matrixWorld).invert();
+  const M = R5U.r5TexM.value; M.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1); M.multiply(r5Cam.projectionMatrix); M.multiply(r5Cam.matrixWorldInverse);
+  // oblique near plane 1 m above the water: nothing below the water shows in the mirror (the ground under the sea lies only
+  // 0.25 m below the surface, too close for depth precision at a distance)
+  _r5pl.setFromNormalAndCoplanarPoint(_r5n, _r5t.set(0, py + 1.0, 0)); _r5pl.applyMatrix4(r5Cam.matrixWorldInverse);
+  _r5cp.set(_r5pl.normal.x, _r5pl.normal.y, _r5pl.normal.z, _r5pl.constant);
+  const P = r5Cam.projectionMatrix.elements;
+  _r5q.set((Math.sign(_r5cp.x) + P[8])/P[0], (Math.sign(_r5cp.y) + P[9])/P[5], -1, (1 + P[10])/P[14]);
+  _r5cp.multiplyScalar(2/_r5cp.dot(_r5q));
+  P[2] = _r5cp.x; P[6] = _r5cp.y; P[10] = _r5cp.z + 1 - 0.003; P[14] = _r5cp.w;
+  // render: transparent sky, no shadow update, no water, no small things
+  const bg = scene.background, au = renderer.shadowMap.autoUpdate, ar = renderer.info.autoReset, cur = renderer.getRenderTarget(), ca = renderer.getClearAlpha();
+  renderer.getClearColor(R5.cc);
+  const calls0 = renderer.info.render.calls;
+  r5Hide(true); scene.background = null; renderer.shadowMap.autoUpdate = false; renderer.info.autoReset = false;
+  try {
+    renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0);
+    r5Blend = true; renderer.render(scene, r5Cam);
+  } finally {
+    r5Blend = false; renderer.setRenderTarget(cur); renderer.setClearColor(R5.cc, ca);
+    scene.background = bg; renderer.shadowMap.autoUpdate = au; renderer.info.autoReset = ar; r5Hide(false);
+  }
+  R5.passCalls = renderer.info.render.calls - calls0; if (ar) renderer.info.reset();
+  R5.farK = R5.passCalls > 1200 ? Math.max(0.3, R5.farK*0.8) : R5.passCalls < 600 ? Math.min(1, R5.farK*1.1) : R5.farK;
+  R5U.r5ReflOn.value = 1; R5.pass = true; R5.pass0 = true; R5.ran++;
+  R5.passMs = R5.passMs*0.9 + (performance.now() - t0)*0.1;
+}
+
+/* ---------- per frame: uniforms, adaptive quality, mirror pass ---------- */
+function r5Pre(t){
+  if (!R5.on) return;
+  const now = performance.now();
+  if (R5.lastT){ const dt = Math.min(250, now - R5.lastT); R5.ema = R5.ema*0.95 + dt*0.05; }
+  R5.lastT = now;
+  // adaptive quality (not when pinned): step down after 3 s of slow frames; back up when fast, at most once per 30 s and twice per visit (no see-saw)
+  if (R5.pinned < 0 && !document.hidden){
+    if (R5.ema > 34 && R5.q > 0){ R5.slow += 1; if (R5.slow > 90 && now - R5.lastStep > 3000){ R5.q--; R5.slow = 0; R5.lastStep = now; } }
+    else if (R5.ema < 17 && R5.q < (window.CB_MOBILE ? 0 : 2) && now - R5.lastStep > 30000 && R5.ups < 2){ R5.q++; R5.ups++; R5.lastStep = now; R5.slow = 0; }
+    else R5.slow = Math.max(0, R5.slow - 1);
+  }
+  const W = window.SGWx, wind = W && W.state && typeof W.state.wind === 'number' ? W.state.wind : 0.4;
+  R5U.r5Amp.value = 0.7 + 0.9*wind;
+  R5U.r5PlaneY.value = (typeof SGR !== 'undefined' && SGR.on) ? -0.05 : sea.position.y;
+  R5U.r5Px.value = 2*Math.tan(camera.fov*Math.PI/360)/Math.max(1, renderer.domElement.height);
+  r5Pass();
+}
+function r5Start(){
+  if (R5OFF || R5.on) return;
+  if (!r5Patch(sea.material)){ R5.skipWhy = 'no light-module water'; return; }
+  R5U.r5Nrm.value = r5SlopeTex();
+  r5BlendHook();
+  R5.dome = scene.getObjectByName('lgSky') || null;
+  R5U.r5On.value = 1; R5.on = true;
+}
+function r5Coast(){
+  if (!R5.on || window.CB_MOBILE || R5.coast) return;
+  try { R5.coast = r5CoastTex(); } catch (e){ console.warn('render50 coast', e); R5.coast = null; }
+  if (R5.coast){ R5U.r5Coast.value = R5.coast; R5U.r5CoastOn.value = 1; }
+}
+HOOKS.boot.push(() => { try { r5Start(); } catch (e){ console.error('render50 water', e); } });
+HOOKS.prerender.push(r5Pre);
+// the land / water grid is filled once the map data is in: build the coast texture 2.5 s after the city's water exists (once)
+HOOKS.frame.push(() => { if (!R5.on || R5.coast || R5.coastTried || typeof SGR === 'undefined' || !SGR.on || !SGR.water) return; const n = performance.now(); if (!R5.cw) R5.cw = n; else if (n - R5.cw > 2500){ R5.coastTried = true; r5Coast(); } });
+
+R50.water = {
+  get on(){ return R5.on; },
+  set on(v){ R5.on = !!v && !!sea.material.userData.r5; R5U.r5On.value = R5.on ? 1 : 0; R5U.r5ReflOn.value = 0; R5.pass0 = false; },
+  set(q){ R5.pinned = Math.max(0, Math.min(2, q|0)); R5.q = R5.pinned; },
+  auto(){ R5.pinned = -1; },
+  U:R5U,
+  info:() => ({on:R5.on, q:R5.q, pinned:R5.pinned, pass:R5.pass, skip:R5.pass ? '' : R5.skipWhy, passMs:+R5.passMs.toFixed(2), passCalls:R5.passCalls, rendered:R5.ran, reused:R5.reused, farM:Math.round(r5Cam.far), farK:+R5.farK.toFixed(2), waterOnScreen:+R5.visF.toFixed(3),
+    rt:R5.rt ? [R5.rt.width, R5.rt.height] : null, emaMs:+R5.ema.toFixed(1), coast:R5.coastM ? {M:R5.coastM, texelM:+R5.coastTx.toFixed(1)} : null, waves:R5.waves, slopeRms:R5.slopeRms ? +R5.slopeRms.toFixed(3) : null})
+};
+}
+
+/* ================= render50: speed (render50/perf.js, injected by render50/post_render50.py; every city) =================
+   Measured with SC/render50/probe.js (see render50/AUDIT.md). Each part can be switched off on its own (window.R50.perf):
+   - shadow: the sun's shadow map was re-rendered every frame (every caster in a box up to 6.4 km wide: buildings, trees, landmarks,
+     vehicles). Now it is re-rendered when the shadow box or the sun moved, when the world changed (tiles built or rebuilt, a landmark
+     placed; followed on every 2nd frame, as tile streaming changes it most frames), and otherwise on a short cycle for the moving casters: every 2nd frame while the camera is within
+     ~600 m of the ground (vehicles, trains and ships have visible shadows there), every 4th frame above. (Geometry counts are not used as a change signal: modules
+     create geometry near the view all the time.) Shadows of moving things
+     lag by at most 1-3 frames (~16-50 ms at 60 fps).
+   - labels: placeLabels() (DOM projection and decluttering of every label) is skipped while the camera, the viewport and the label
+     list are unchanged (labels sit at fixed map positions); it still runs every 20th frame.
+   ?r50perf=0 (or ?r50=0) turns this part off. Test handle: window.R50.perf {info(), shadow, labels}. */
+{
+const R50 = window.R50 = window.R50 || {parts:{}};
+const PFOFF = /[?&]r50=0/.test(location.search) || /[?&]r50perf=0/.test(location.search);
+const PF = {shadow:!PFOFF, labels:!PFOFF, f:0, shRun:0, shSkip:0, lbRun:0, lbSkip:0, s:new Float64Array(12), geo:-1, built:-1, nLm:-1,
+  cm:new Float64Array(18), lbN:-1, lbF:0, camMoved:true, why:[0, 0, 0]};
+R50.parts.perf = PF;
+// camera state as numbers (matrixWorld + projection scale): did the view change since the last frame?
+function pfCamChanged(){
+  const a = camera.matrixWorld.elements, p = camera.projectionMatrix.elements, c = PF.cm; let ch = false;
+  for (let i = 0; i < 16; i++) if (c[i] !== a[i]){ c[i] = a[i]; ch = true; }
+  if (c[16] !== p[0] || c[17] !== p[5]){ c[16] = p[0]; c[17] = p[5]; ch = true; }
+  return ch;
+}
+function pfShadow(){
+  if (!PF.shadow || !renderer.shadowMap.enabled){ if (!renderer.shadowMap.autoUpdate) renderer.shadowMap.autoUpdate = true; return; }
+  renderer.shadowMap.autoUpdate = false;
+  const s = PF.s, sp = sun.position, tp = sun.target.position, sc = sun.shadow.camera;
+  const v = [sp.x, sp.y, sp.z, tp.x, tp.y, tp.z, sc.left, sc.right, sc.top, sc.far, sun.intensity > 0.001 ? 1 : 0, sun.castShadow ? 1 : 0];
+  let lightCh = false; for (let i = 0; i < 12; i++) if (s[i] !== v[i]){ s[i] = v[i]; lightCh = true; }
+  // world changes: tiles (re)built, landmarks placed; things other modules add near the view are picked up by the cycle below
+  const built = (typeof SGR !== 'undefined' && SGR.built) || 0, nLm = typeof landmarks !== 'undefined' && landmarks ? landmarks.length : 0;
+  if (built !== PF.built || nLm !== PF.nLm) PF.worldPending = true; PF.built = built; PF.nLm = nLm;
+  const worldCh = PF.worldPending && PF.f % 2 === 0;   // streaming changes the world most frames: follow it on every 2nd frame
+  if (worldCh) PF.worldPending = false;
+  const low = camera.position.y - Math.max(0, hAt(camera.position.x, -camera.position.z)) < 600;
+  const cyc = low ? 2 : 4;
+  if (lightCh || worldCh || PF.f % cyc === 0){ renderer.shadowMap.needsUpdate = true; PF.shRun++; PF.why[lightCh ? 0 : worldCh ? 1 : 2]++; } else PF.shSkip++;
+}
+function pfPre(){
+  PF.f++;
+  PF.camMoved = pfCamChanged();
+  pfShadow();
+}
+HOOKS.prerender.push(pfPre);
+// labels: wrap placeLabels (a function declaration in the app scope: the loop calls it by name)
+if (typeof placeLabels === 'function'){
+  const pl0 = placeLabels;
+  placeLabels = function(){
+    if (PF.labels){
+      const n = labelItems.length, w = canvas.clientWidth, h = canvas.clientHeight;
+      const same = !PF.camMoved && labelItems === PF.lbArr && n === PF.lbN && w === PF.lbW && h === PF.lbH && (PF.f - PF.lbF) < 20;
+      if (same){ PF.lbSkip++; return; }
+      PF.lbArr = labelItems; PF.lbN = n; PF.lbW = w; PF.lbH = h; PF.lbF = PF.f;
+    }
+    PF.lbRun++;
+    return pl0.apply(this, arguments);
+  };
+}
+R50.perf = {
+  get shadow(){ return PF.shadow; }, set shadow(v){ PF.shadow = !!v; if (!PF.shadow){ renderer.shadowMap.autoUpdate = true; } },
+  get labels(){ return PF.labels; }, set labels(v){ PF.labels = !!v; },
+  info:() => ({shadow:PF.shadow, labels:PF.labels, shadowRenders:PF.shRun, shadowSkips:PF.shSkip, shadowWhy:{light:PF.why[0], world:PF.why[1], cycle:PF.why[2]}, labelRuns:PF.lbRun, labelSkips:PF.lbSkip})
+};
+}
+
 /* ================= loop ================= */
 let lastT = performance.now();
 function loop(now){

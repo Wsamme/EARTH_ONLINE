@@ -4,7 +4,10 @@
    Top left: the mech's shield and armour (segmented bars); top centre: the creature's hit points; top right: icon buttons (controls,
    camera distance, quit) - icon buttons carry no text labels (title / aria-label only). Centre: the crosshair (red over the creature,
    a hit marker when a blow lands). Bottom centre: the weapons (beam heat, missile reload, the carried rock). Red vignette when hit.
-   Phones (window.CB_MOBILE or a coarse pointer): a move stick on the left (pushed to the rim = run), drag anywhere on the right to
+   Cockpit view (C, or the visor button): the camera rides in the head behind the visor; a canopy frame and a holographic display
+   take the place of the boxes (heading tape, pitch ladder, range-finding reticle, a bracket on the creature, shield / armour and
+   weapon gauges, the pilot's gauntlets that thrust with each punch, glass cracks as the armour goes). Original design, no text from
+   any film. Phones (window.CB_MOBILE or a coarse pointer): a move stick on the left (pushed to the rim = run), drag anywhere on the right to
    look, icon buttons for punch, beam (hold), missiles, grab / throw, stomp. English text only. */
 const MU = (() => {
   const SVG = (p, vb) => `<svg viewBox="${vb || '0 0 24 24'}" aria-hidden="true">${p}</svg>`;
@@ -25,6 +28,7 @@ const MU = (() => {
     retry:SVG('<path d="M20 12a8 8 0 11-2.4-5.7M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'),
     clock:SVG('<circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 9v4l3 2" fill="none" stroke="currentColor" stroke-width="2"/>'),
     bld:SVG('<path d="M4 21V9l5-3v15M9 21V3h8v18M17 21V10h3v11M2 21h20" fill="none" stroke="currentColor" stroke-width="1.8"/>'),
+    pod:SVG('<path d="M3 9l3-4h12l3 4v5l-4 5H7l-4-5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M6 10h12l-1.5 3h-9z" fill="currentColor"/>'),
     shield:SVG('<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z" fill="currentColor"/>')
   };
   const CSS = `
@@ -66,6 +70,42 @@ const MU = (() => {
 .mhact{position:absolute;right:14px;bottom:18px;display:grid;grid-template-columns:repeat(3,54px);gap:8px;pointer-events:auto}
 .mhact .mhb{width:54px;height:54px}.mhact .mhb svg{width:24px;height:24px}.mhact .mhb.big{grid-column:3;grid-row:2 / span 2;height:116px}.mhact .mhb.on{background:#ece6d6;color:#141410}
 @keyframes mhbl{50%{opacity:.4}}
+.mhpod{position:absolute;inset:0;display:none;color:#8de9ff;text-shadow:0 0 6px rgba(141,233,255,.55)}
+.mh.pod .mhpod{display:block}.mh.pod .mhme,.mh.pod .mhw,.mh.pod .mhx{display:none}.mh.pod .mhfoe{top:62px}.mh.pod .mhscan{opacity:.1}
+.mhpod svg{width:100%;height:100%}
+.mhpod .pfr{position:absolute;inset:0}.mhpod .pfr svg{position:absolute;inset:0}
+.mhpod .pcomp{position:absolute;left:50%;top:84px;width:min(520px,60vw);height:30px;transform:translateX(-50%);overflow:hidden;-webkit-mask:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
+.mhpod .pcomp .pst{position:absolute;left:0;top:0;height:100%;white-space:nowrap;will-change:transform}
+.mhpod .pcomp .pst b{position:absolute;top:13px;width:1px;height:8px;background:currentColor}.mhpod .pcomp .pst b.mj{height:14px;top:7px}
+.mhpod .pcomp .pst span{position:absolute;top:-2px;transform:translateX(-50%);font-size:10px}
+.mhpod .pcomp:after{content:"";position:absolute;left:50%;top:0;margin-left:-5px;border:5px solid transparent;border-top:7px solid #ffb03a}
+.mhpod .plad{position:absolute;left:50%;top:0;width:min(560px,64vw);height:100%;transform:translateX(-50%)}
+.mhpod .plad i{position:absolute;left:0;right:0;height:0;border-top:1px dashed rgba(141,233,255,.35);will-change:transform}.mhpod .plad i.hz{border-top:1px solid rgba(141,233,255,.6);left:-12%;right:-12%}
+.mhpod .plad i span{position:absolute;right:-30px;top:-7px;font-size:9px}
+.mhpod .pret{position:absolute;left:50%;top:50%;width:150px;height:150px;margin:-75px 0 0 -75px}
+.mhpod .pret .rg{transform-origin:75px 75px;animation:mhrot 16s linear infinite}.mhpod .pret.on{color:#ff4b36}.mhpod .pret .hm{opacity:0;transition:opacity .08s}.mhpod .pret.hit .hm{opacity:1}
+.mhpod .prng{position:absolute;left:50%;top:calc(50% + 82px);transform:translateX(-50%);font-size:11px;letter-spacing:.18em}
+.mhpod .ptg{position:absolute;left:0;top:0;border:0;display:none;will-change:transform,width,height;color:#ff4b36;text-shadow:0 0 6px rgba(255,75,54,.6)}
+.mhpod .ptg:before,.mhpod .ptg:after,.mhpod .ptg i:before,.mhpod .ptg i:after{content:"";position:absolute;width:18px;height:18px;border:2px solid currentColor}
+.mhpod .ptg:before{left:0;top:0;border-right:0;border-bottom:0}.mhpod .ptg:after{right:0;top:0;border-left:0;border-bottom:0}.mhpod .ptg i:before{left:0;bottom:0;border-right:0;border-top:0}.mhpod .ptg i:after{right:0;bottom:0;border-left:0;border-top:0}
+.mhpod .ptg span{position:absolute;left:0;top:-17px;white-space:nowrap;font-size:10px;letter-spacing:.14em}
+.mhpod .pside{position:absolute;top:50%;transform:translateY(-50%);display:flex;gap:10px;align-items:flex-end}
+.mhpod .pl{left:max(40px,9vw)}.mhpod .pr{right:max(40px,9vw)}
+.mhpod .pv{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:9px}
+.mhpod .pv .bar{width:12px;height:150px;border:1px solid rgba(141,233,255,.6);position:relative;background:rgba(0,20,26,.35)}
+.mhpod .pv .bar i{position:absolute;left:0;right:0;bottom:0;height:100%;background:currentColor;box-shadow:0 0 8px currentColor;transition:height .12s}
+.mhpod .pv .bar:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent 0 8px,rgba(4,10,12,.85) 8px 10px)}
+.mhpod .pv.hp{color:#ffb03a}.mhpod .pv.hp.low{color:#ff4b36;animation:mhbl .5s steps(2) infinite}.mhpod .pv.hot{color:#ff4b36}
+.mhpod .pv b{font-weight:600;font-variant-numeric:tabular-nums}
+.mhpod .pmsl{display:grid;grid-template-columns:repeat(2,10px);gap:4px}.mhpod .pmsl i{width:10px;height:10px;border:1px solid currentColor}.mhpod .pmsl i.on{background:currentColor;box-shadow:0 0 6px currentColor}
+.mhpod .prk{display:none;color:#ffb03a}.mhpod .prk.on{display:block}.mhpod .prk svg{width:18px;height:18px}
+.mhpod .pinfo{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);font-size:10px;letter-spacing:.2em;color:#ffb03a;text-shadow:0 0 6px rgba(255,176,58,.5);white-space:nowrap}
+.mhpod .pg{position:absolute;bottom:-40px;width:min(300px,26vw);height:min(260px,23vw);transition:transform .09s ease-out;will-change:transform}
+.mhpod .pg.l{left:13%}.mhpod .pg.r{right:13%;transform:scaleX(-1)}.mhpod .pg.l.go{transform:translate(12%,-26%) scale(1.08)}.mhpod .pg.r.go{transform:scaleX(-1) translate(12%,-26%) scale(1.08)}
+.mhpod .pck{position:absolute;inset:0;opacity:0;transition:opacity .4s}
+.mhpod.fl{animation:mhfl .12s steps(2) 2}
+@keyframes mhrot{to{transform:rotate(360deg)}}@keyframes mhfl{50%{opacity:.35}}
+@media (pointer:coarse),(max-width:640px){.mhpod .pfr,.mhpod .pg{opacity:.5}.mhpod .pside{top:58%}.mhpod .pv .bar{height:96px}.mhpod .pcomp{top:110px}}
 @media (max-width:640px){.mhme{width:170px}.mhfoe{top:56px;width:62vw}.mhw{bottom:auto;top:96px}}
 `;
   const U = {done:false};
@@ -76,7 +116,7 @@ const MU = (() => {
     h.innerHTML = `<div class="mhscan"></div><div class="mhvig"></div>
 <div class="mhbox mhme"><div class="mhrow" title="Shield">${IC.shield}<div class="mhbar sh"><i></i></div><span class="mhn" data-k="sh">400</span></div><div class="mhrow" title="Armour">${IC.mech}<div class="mhbar hp"><i></i></div><span class="mhn" data-k="hp">1000</span></div></div>
 <div class="mhbox mhfoe"><div class="mhname"><span style="display:flex;gap:6px;align-items:center">${IC.foe}<b data-k="fn">CREATURE</b></span><span data-k="fp">100%</span></div><div class="mhbar foe"><i></i></div></div>
-<div class="mhbtns"><button type="button" class="mhb" data-k="help" title="Controls" aria-label="Controls">${IC.help}</button><button type="button" class="mhb" data-k="cam" title="Camera distance (V)" aria-label="Camera distance">${IC.cam}</button><button type="button" class="mhb" data-k="quit" title="Quit (Esc)" aria-label="Quit">${IC.x}</button></div>
+<div class="mhbtns"><button type="button" class="mhb" data-k="help" title="Controls" aria-label="Controls">${IC.help}</button><button type="button" class="mhb" data-k="pod" title="Cockpit view (C)" aria-label="Cockpit view">${IC.pod}</button><button type="button" class="mhb" data-k="cam" title="Camera distance (V)" aria-label="Camera distance">${IC.cam}</button><button type="button" class="mhb" data-k="quit" title="Quit (Esc)" aria-label="Quit">${IC.x}</button></div>
 <div class="mhx">${SVG('<circle cx="22" cy="22" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M22 4v9M22 31v9M4 22h9M31 22h9" stroke="currentColor" stroke-width="1.6"/><path class="hm" d="M12 12l6 6M32 12l-6 6M12 32l6-6M32 32l-6-6" stroke="#ffb03a" stroke-width="2.4"/>', '0 0 44 44')}</div>
 <div class="mhbox mhw"><span class="mhwi" data-k="beam" title="Beam heat">${IC.beam}<span class="mhbar"><i></i></span></span><span class="mhwi" data-k="msl" title="Missiles">${IC.rocket}<span class="mhbar"><i></i></span></span><span class="mhwi rk" data-k="rock" title="Carrying a rock">${IC.rock}</span></div>
 <div class="mhtoast"></div>`;
@@ -86,10 +126,11 @@ const MU = (() => {
       x:h.querySelector('.mhx'), beam:q('beam'), beamB:q('beam').querySelector('i'), beamBar:q('beam').querySelector('.mhbar'), msl:q('msl'), mslB:q('msl').querySelector('i'), rock:q('rock'), toast:h.querySelector('.mhtoast'), vig:h.querySelector('.mhvig')};
     q('help').addEventListener('click', e => { e.stopPropagation(); help(); });
     q('cam').addEventListener('click', e => { e.stopPropagation(); MG.camCycle(); });
+    q('pod').addEventListener('click', e => { e.stopPropagation(); MG.podToggle(); });
     q('quit').addEventListener('click', e => { e.stopPropagation(); ask(); });
     // the controls card
     const hp = document.createElement('div'); hp.className = 'mh mhbox mhhelp'; hp.hidden = true; hp.style.position = 'fixed'; hp.style.inset = 'auto'; hp.style.right = '12px'; hp.style.top = '56px';
-    hp.innerHTML = `<dl><dt>W A S D</dt><dd>Walk (arrows too)</dd><dt>Shift</dt><dd>Run</dd><dt>Mouse</dt><dd>Look (click to lock the pointer; drag works too)</dd><dt>Left click · E</dt><dd>Punch (throws a carried rock)</dd><dt>Right click · R</dt><dd>Arm beam (hold)</dd><dt>Q</dt><dd>Missile salvo</dd><dt>F</dt><dd>Grab the creature · rip a chunk off a building · throw it</dd><dt>Space</dt><dd>Stomp</dd><dt>V · wheel</dt><dd>Camera distance</dd><dt>Esc</dt><dd>Quit</dd></dl>`;
+    hp.innerHTML = `<dl><dt>W A S D</dt><dd>Walk (arrows too)</dd><dt>Shift</dt><dd>Run</dd><dt>Mouse</dt><dd>Look (click to lock the pointer; drag works too)</dd><dt>Left click · E</dt><dd>Punch (throws a carried rock)</dd><dt>Right click · R</dt><dd>Arm beam (hold)</dd><dt>Q</dt><dd>Missile salvo</dd><dt>F</dt><dd>Grab the creature · rip a chunk off a building · throw it</dd><dt>Space</dt><dd>Stomp</dd><dt>C</dt><dd>Cockpit view (inside the head)</dd><dt>V · wheel</dt><dd>Camera distance</dd><dt>Esc</dt><dd>Quit</dd></dl>`;
     document.body.appendChild(hp); U.help = hp;
     // quit confirm
     const a = document.createElement('div'); a.className = 'mhcard'; a.hidden = true;
@@ -110,6 +151,7 @@ const MU = (() => {
   // per frame (every few frames for the numbers)
   function tick(dt){
     if (!U.done || U.h.hidden) return; const q = U.q;
+    const podOn = CAM.pod && !ST.down && !ST.won; if (U.h.classList.contains('pod') !== podOn) pod(podOn); if (podOn) podTick(dt);
     ST.hurtK = Math.max(0, ST.hurtK - dt*1.6); q.vig.style.opacity = (ST.hurtK*0.9 + (ST.hp < ST.hpMax*0.25 ? 0.25 + 0.15*Math.sin(ST.t*6) : 0)).toFixed(2);
     ST.hitMark = Math.max(0, ST.hitMark - dt); q.x.classList.toggle('hit', ST.hitMark > 0); q.x.classList.toggle('on', ST.aim.k === 'kaiju' || ST.aim.lock >= 0);
     if ((ST.frame % 4) !== 0) return;
@@ -119,6 +161,72 @@ const MU = (() => {
     q.mslB.style.width = (100*(1 - Math.max(0, ST.mslCool)/11)).toFixed(0) + '%'; q.msl.classList.toggle('off', ST.mslCool > 0); q.rock.classList.toggle('on', !!ST.carry);
   }
   function foeName(s){ init(); U.q.fn.textContent = s; }
+  // ---- the cockpit: canopy frame, holographic display, gauntlets, cracks (built on first use)
+  const P = {built:false};
+  const FRAME = `<svg viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true"><defs>
+<linearGradient id="mhpg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1f20"/><stop offset="1" stop-color="#0a0b0c"/></linearGradient>
+<linearGradient id="mhpg2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0b0c0d"/><stop offset="1" stop-color="#232628"/></linearGradient></defs>
+<path d="M0 0H1600V58H1170L1110 96H490L430 58H0Z" fill="url(#mhpg1)"/><path d="M430 58L490 96H1110L1170 58" fill="none" stroke="rgba(141,233,255,.4)" stroke-width="2"/>
+<path d="M0 0H140L44 900H0Z" fill="url(#mhpg2)"/><path d="M1600 0H1460L1556 900H1600Z" fill="url(#mhpg2)"/>
+<path d="M140 0L44 900M1460 0L1556 900" stroke="rgba(141,233,255,.35)" stroke-width="2"/>
+<path d="M0 0L330 58M1600 0L1270 58" stroke="#e9e2cf" stroke-opacity=".5" stroke-width="3"/>
+<path d="M0 900V770L250 712L560 700L630 748H970L1040 700L1350 712L1600 770V900Z" fill="url(#mhpg1)"/>
+<path d="M0 770L250 712L560 700L630 748H970L1040 700L1350 712L1600 770" fill="none" stroke="rgba(141,233,255,.4)" stroke-width="2"/>
+<path d="M630 748H970" stroke="#ff7a1a" stroke-width="4"/>
+<g fill="#ffb03a" opacity=".85"><rect x="300" y="760" width="14" height="6"/><rect x="324" y="760" width="14" height="6"/><rect x="348" y="760" width="14" height="6" fill="#8de9ff"/><rect x="1240" y="760" width="14" height="6" fill="#8de9ff"/><rect x="1264" y="760" width="14" height="6"/><rect x="1288" y="760" width="14" height="6"/></g>
+<g fill="none" stroke="rgba(233,226,207,.18)" stroke-width="2"><path d="M180 800H520M1080 800H1420M220 840H480M1120 840H1380"/></g></svg>`;
+  const GAUNT = `<svg viewBox="0 0 300 260" aria-hidden="true"><path d="M60 260L96 130L130 92L196 86L226 112L236 160L210 260Z" fill="#26292b" stroke="rgba(141,233,255,.45)" stroke-width="2"/>
+<path d="M118 100L130 54L150 40L176 40L196 56L200 90Z" fill="#e9e2cf"/><path d="M134 58H190M132 72H196" stroke="#1a1c1d" stroke-width="3"/>
+<path d="M100 150L222 140" stroke="#ff7a1a" stroke-width="6"/><circle cx="160" cy="196" r="9" fill="#8de9ff" opacity=".8"/><path d="M90 230H220" stroke="rgba(233,226,207,.25)" stroke-width="4"/></svg>`;
+  const CRACK = `<svg viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="rgba(230,250,255,.55)" stroke-width="1.6">
+<path class="c1" d="M1190 150l-60 70 30 40-80 90m50-130l70 30 60-20m-130-10l-40-60"/><path class="c2" d="M330 640l70-50-20-60 90-70m-70 130l-80 10-40 60m120-80l60 40"/><path class="c2" d="M1300 600l-50-40 20-70m30 110l60 20"/></g></svg>`;
+  function podBuild(){
+    if (P.built) return; P.built = true;
+    const d = document.createElement('div'); d.className = 'mhpod'; d.setAttribute('aria-hidden', 'true');
+    let st = ''; for (let a = -360; a <= 360 + 360; a += 5){ const x = (a + 360)*4, m = a % 45 === 0; st += `<b class="${m ? 'mj' : ''}" style="left:${x}px"></b>`; if (m){ const n = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][((a % 360) + 360) % 360/45]; st += `<span style="left:${x}px">${n}</span>`; } }
+    let lad = ''; for (const e of [-20, -10, 0, 10, 20]) lad += `<i data-e="${e}" class="${e ? '' : 'hz'}">${e ? `<span>${e > 0 ? '+' : ''}${e}</span>` : ''}</i>`;
+    d.innerHTML = `<div class="pfr">${FRAME}</div><div class="pck">${CRACK}</div><div class="plad">${lad}</div><div class="pcomp"><div class="pst">${st}</div></div>
+<div class="ptg"><i></i><span></span></div>
+<div class="pret">${SVG('<g class="rg"><circle cx="75" cy="75" r="62" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="3 9"/><path d="M75 6v10M75 134v10M6 75h10M134 75h10" stroke="currentColor" stroke-width="2"/></g><circle cx="75" cy="75" r="34" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M75 47v14M75 89v14M47 75h14M89 75h14" stroke="currentColor" stroke-width="1.6"/><circle cx="75" cy="75" r="1.8" fill="currentColor"/><path class="hm" d="M58 58l8 8M92 58l-8 8M58 92l8-8M92 92l-8-8" stroke="#ffb03a" stroke-width="2.6"/>', '0 0 150 150')}</div>
+<div class="prng">RNG ---</div>
+<div class="pside pl"><div class="pv sh"><b data-p="sh">400</b><div class="bar"><i></i></div><span>SHLD</span></div><div class="pv hp"><b data-p="hp">1000</b><div class="bar"><i></i></div><span>HULL</span></div></div>
+<div class="pside pr"><div class="pv bm"><b data-p="bm">100</b><div class="bar"><i></i></div><span>BEAM</span></div><div class="pv"><div class="pmsl">${'<i></i>'.repeat(12)}</div><span>MSL</span><div class="prk">${IC.rock}</div></div></div>
+<div class="pg l">${GAUNT}</div><div class="pg r">${GAUNT}</div><div class="pinfo">SPD 0 KM/H · HDG 000</div>`;
+    U.h.insertBefore(d, U.q.toast); P.d = d;
+    const g = s => d.querySelector(s);
+    Object.assign(P, {st:g('.pst'), lad:[...d.querySelectorAll('.plad i')], ret:g('.pret'), rng:g('.prng'), tg:g('.ptg'), tgs:g('.ptg span'), sh:g('.pv.sh i'), shN:g('[data-p="sh"]'), hpV:g('.pv.hp'), hp:g('.pv.hp i'), hpN:g('[data-p="hp"]'),
+      bmV:g('.pv.bm'), bm:g('.pv.bm i'), bmN:g('[data-p="bm"]'), msl:[...d.querySelectorAll('.pmsl i')], rk:g('.prk'), gl:g('.pg.l'), gr:g('.pg.r'), info:g('.pinfo'), ck:g('.pck'), c2:[...d.querySelectorAll('.pck .c2')], c1:g('.pck .c1'), fl:0});
+  }
+  function pod(on){ init(); if (on) podBuild(); U.h.classList.toggle('pod', !!on); }
+  const _pv = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
+  function podTick(dt){
+    const S = ST.S; if (!S || !P.built) return;
+    const W = innerWidth, H = innerHeight, f = (H/2)/Math.tan(camera.fov*Math.PI/360), deg = ((CAM.yaw*180/Math.PI) % 360 + 360) % 360;
+    P.st.style.transform = `translateX(${(-(deg + 360)*4 + (P.st.parentNode.clientWidth/2)).toFixed(1)}px)`;
+    for (const i of P.lad){ const e = +i.dataset.e*Math.PI/180, a = e + CAM.pitch; const y = H/2 - f*Math.tan(clamp(a, -1.3, 1.3)); i.style.transform = `translateY(${y.toFixed(1)}px)`; i.style.opacity = Math.abs(a) < 0.9 ? '1' : '0'; }
+    P.ret.classList.toggle('on', ST.aim.k === 'kaiju' || ST.aim.lock >= 0); P.ret.classList.toggle('hit', ST.hitMark > 0);
+    // the bracket on the creature: the screen box of its body spheres
+    let L = []; try { L = MC.body(); } catch (e){ L = []; }
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, n = 0, cx = 0, cy = 0, cz = 0, w = 0;
+    if (_pv) for (const s of L){ _pv.set(s.x, s.z, -s.y).project(camera); if (_pv.z > 1 || _pv.z < -1) continue; const px = (_pv.x + 1)*W/2, py = (1 - _pv.y)*H/2, d = Math.hypot(s.x - camera.position.x, s.z - camera.position.y, -s.y - camera.position.z) || 1, rr = s.r*f/d;
+      x0 = Math.min(x0, px - rr); x1 = Math.max(x1, px + rr); y0 = Math.min(y0, py - rr); y1 = Math.max(y1, py + rr); n++; cx += s.x*s.r; cy += s.y*s.r; cz += s.z*s.r; w += s.r; }
+    if (n && x1 > 0 && x0 < W && y1 > 0 && y0 < H && !ST.won){ x0 = Math.max(8, x0); y0 = Math.max(24, y0); x1 = Math.min(W - 8, x1); y1 = Math.min(H - 8, y1);
+      P.tg.style.display = 'block'; P.tg.style.transform = `translate(${x0.toFixed(0)}px,${y0.toFixed(0)}px)`; P.tg.style.width = Math.max(30, x1 - x0).toFixed(0) + 'px'; P.tg.style.height = Math.max(30, y1 - y0).toFixed(0) + 'px';
+      if ((ST.frame % 4) === 0){ const dd = Math.hypot(cx/w - S.X, cy/w - S.Y, cz/w - S.Zb - 60); let fp = 1; try { const fs = KJ().status().mech; if (fs) fp = fs.hp/fs.max; } catch (e){ /* */ } P.tgs.textContent = `${U.q.fn.textContent} · ${Math.round(dd)} M · ${Math.ceil(100*fp)}%`; } }
+    else P.tg.style.display = 'none';
+    // the gauntlets thrust with the punch on their side
+    const A = ST.act, u = A && A.k === 'punch' ? A.t/A.dur : -1;
+    P.gl.classList.toggle('go', u > 0.22 && u < 0.6 && A.side === 0); P.gr.classList.toggle('go', u > 0.22 && u < 0.6 && A.side === 1);
+    if (ST.hurtK > 0.25 && !P.fl){ P.fl = 0.3; P.d.classList.remove('fl'); void P.d.offsetWidth; P.d.classList.add('fl'); } P.fl = Math.max(0, P.fl - dt);
+    if ((ST.frame % 4) !== 0) return;
+    P.rng.textContent = ST.aim.k === 'sky' ? 'RNG ---' : 'RNG ' + Math.round(ST.aim.d) + ' M';
+    P.sh.style.height = (100*ST.sh/ST.shMax).toFixed(1) + '%'; P.shN.textContent = Math.round(ST.sh);
+    P.hp.style.height = (100*ST.hp/ST.hpMax).toFixed(1) + '%'; P.hpN.textContent = Math.round(ST.hp); P.hpV.classList.toggle('low', ST.hp < ST.hpMax*0.25);
+    P.bm.style.height = (100*(1 - ST.heat)).toFixed(0) + '%'; P.bmN.textContent = Math.round(100*(1 - ST.heat)); P.bmV.classList.toggle('hot', ST.over > 0);
+    const rel = 1 - Math.max(0, ST.mslCool)/11, on = ST.mslCool > 0 ? Math.floor(rel*12) : 12; P.msl.forEach((m, i) => m.classList.toggle('on', i < on)); P.rk.classList.toggle('on', !!ST.carry);
+    const hpk = ST.hp/ST.hpMax; P.ck.style.opacity = hpk < 0.6 ? '1' : '0'; P.c1.style.opacity = hpk < 0.6 ? '1' : '0'; for (const c of P.c2) c.style.opacity = hpk < 0.3 ? '1' : '0';
+    P.info.textContent = `SPD ${Math.round(S.spd*3.6)} KM/H · HDG ${String(Math.round(deg) % 360).padStart(3, '0')} · ${ST.firing ? 'BEAM' : ST.over > 0 ? 'COOLING' : 'READY'}`;
+  }
   // ---- the result card
   const fmt = s => Math.floor(s/60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
   function result(win){
@@ -151,5 +259,5 @@ const MU = (() => {
       const off = () => { if (a === 'beam'){ ST.beamOn = false; b.classList.remove('on'); } }; b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off); }
   }
   function touch(on){ if (on) touchBuild(); if (T.d) T.d.hidden = !on; }
-  return {init, show, help, ask, askHide, toast, flash, tick, foeName, result, touch, IC, U};
+  return {init, show, help, ask, askHide, toast, flash, tick, foeName, result, touch, pod, IC, U, P};
 })();

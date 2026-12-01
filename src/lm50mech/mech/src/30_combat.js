@@ -274,19 +274,23 @@ const MC = (() => {
   }
   // ---- the beam (per frame while firing): the line from the muzzle to the crosshair; what it hits
   function beam(dt){
-    if (!ST.firing){ ST.heat = Math.max(0, ST.heat - dt/4); if (ST.over > 0){ ST.over -= dt; if (ST.over <= 0) ST.heat = Math.min(ST.heat, 0.6); } MF.beamShow(null); ST.dmgAcc = 0; return; }
+    if (!ST.firing){ ST.beamT = 0; ST.heat = Math.max(0, ST.heat - dt/4); if (ST.over > 0){ ST.over -= dt; if (ST.over <= 0) ST.heat = Math.min(ST.heat, 0.6); } MF.beamShow(null); ST.dmgAcc = 0; return; }
     ST.heat += dt/6.5; if (ST.heat >= 1){ ST.heat = 1; ST.over = 3.5; MF.snd('overheat', ST.S.X, ST.S.Y, ST.S.Zb + 40, 1); MU.toast('Beam overheated', 1.6); }
+    // v48: a quarter-second charge-up (thin, no damage yet), then the full beam with a steady rumble of camera shake
+    ST.beamT = (ST.beamT || 0) + dt; const ck = clamp(ST.beamT/0.25, 0, 1);
+    if (ck >= 1 && (ST.beamShk = (ST.beamShk || 0) - dt) <= 0){ ST.beamShk = 0.12; shake(0.16, ST.S.X, ST.S.Y, ST.S.Zb, 220); }
     const o = muzzleW(); let d = [ST.aim.x - o[0], ST.aim.y - o[1], ST.aim.z - o[2]]; let dl = Math.hypot(d[0], d[1], d[2]);
     if (dl < 25){ d = [Math.sin(ST.S.hdg), Math.cos(ST.S.hdg), -0.1]; dl = 1; } d = [d[0]/dl, d[1]/dl, d[2]/dl];
     const L = body(), s = raySph(o, d, L, 2000); let t = s ? s.t : 2000, k = s ? 'kaiju' : 'sky', B = null;
     if ((ST.frame & 1) === 0 || !ST.beamHit){ const c = rayCity(o, d, t, 14); if (c && c.t < t){ t = c.t; k = c.k; B = c.b || null; } ST.beamHit = {t, k, B}; }
     else if (ST.beamHit.t < t){ t = ST.beamHit.t; k = ST.beamHit.k; B = ST.beamHit.B; }
     const hx = o[0] + d[0]*t, hy = o[1] + d[1]*t, hz = o[2] + d[2]*t;
+    if (ck < 1){ MF.beamShow(o, [o[0] + d[0]*t, o[1] + d[1]*t, o[2] + d[2]*t], k, ck); return; }
     if (k === 'kaiju'){ ST.dmgAcc += 44*dt; if (ST.dmgAcc >= 9){ hurt(ST.dmgAcc, hx, hy, hz, 0, 'beam'); ST.dmgAcc = 0; } }
     else if (k === 'bld' && B){ if (ST.beamBld !== B){ ST.beamBld = B; ST.beamBldT = 0; } ST.beamBldT += dt; if (ST.beamBldT > 0.3){ crushAt(hx, hy, hz, 4, d[0], d[1], 0.9); const F = KFXc(); if (F) try { F.fireAt(hx, hy, hz, 6, 25, true); } catch (e){ /* */ } ST.beamBld = null; ST.beamHit = null; } }
     else if (k === 'ground' && (ST.scorchT = (ST.scorchT || 0) - dt) <= 0){ ST.scorchT = 0.25; try { if (window.SGFX && SGFX.scorch) SGFX.scorch(hx, hy, 6); } catch (e){ /* */ } try { KW_().tossTraffic(hx, hy, 18, 0.6); } catch (e){ /* */ } }
-    if ((ST.sparkT = (ST.sparkT || 0) - dt) <= 0){ ST.sparkT = 0.09; if (k !== 'sky') sparks(hx, hy, hz, 14, 18); }
-    MF.beamShow(o, [hx, hy, hz], k);
+    if ((ST.sparkT = (ST.sparkT || 0) - dt) <= 0){ ST.sparkT = 0.07; if (k !== 'sky') sparks(hx, hy, hz, 26, 26); }
+    MF.beamShow(o, [hx, hy, hz], k, 1);
   }
   // ---- missiles: launches from the pods, homing, impacts
   const POD = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) POD.push([(j - 0.5)*2.6, 67.3, -2.0 + (i - 1)*2.05]);

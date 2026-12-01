@@ -12,7 +12,7 @@
 const C0 = pcen(D.st.B[0].r), [M, W1, W2] = PD('st', C0);
 K50('sgscottstower', '史各士大厦', 'Scotts Tower', D.st.A, C0, {r:rOf([M.r, W1.r, W2.r]) + 6, h:153, lt:{m:1, c:'#f2f6ff', k:0.55}, build(){
   const g = new THREE.Group(), B = mkB();
-  const WH = {c:'#f1f2ef', m:0, lk:0.7}, SHG = {c:'#c9ccca', m:0, lk:0.45},
+  const WH = {c:'#f1f2ef', m:0, lk:0.7}, 
     G1 = GLs('#5d7480', 4.9, 1.7), G2 = GLs('#3f5866', 4.9, 2.2), G3 = GLs('#6a8a92', 4.9, 2.4), G4 = GLs('#4a5d6a', 4.9, 2.8),
     BAL = {c:'#e6e4dd', m:0, lk:0.5}, SOF = {c:'#e9e3d6', m:0, glow:'#ffe2b0', gk:0.6};
   // the plan: the OSM footprint joined with the two south-west pieces (outline of the whole tower)
@@ -30,7 +30,7 @@ K50('sgscottstower', '史各士大厦', 'Scotts Tower', D.st.A, C0, {r:rOf([M.r,
     [146.8, YT, 1.2, 1.6, 0.8, G4]];    // penthouses
   for (const [y0, y1, du, dv, gr, G] of BL){
     const d = f.P(du, dv), Q = trP(offP(U, -gr), d[0], d[1]);
-    capDn(B.p(SHG), Q, y0); wallP(B.p(G), Q, y0, y1); capP(B.p(ROOF50), Q, y1);
+    capDn(B.p(BAL), Q, y0); wallP(B.p(G), Q, y0, y1); capP(B.p(ROOF50), Q, y1);
     // mullion rhythm and the concrete balustrades of the recessed / corner terraces
     facadeP(B, Q, y0, y1, {mul:BAL, bay:2.6, fd:0.18, fw:0.05, fh:FH, bands:false});
     for (let y = y0 + FH; y < y1 - 0.5; y += FH) bandAtP(B.p(BAL), Q, y - 0.55, 1.05, 0.25);
@@ -41,7 +41,7 @@ K50('sgscottstower', '史各士大厦', 'Scotts Tower', D.st.A, C0, {r:rOf([M.r,
       for (let y = y0; y < y1 - FH; y += FH) for (let k = 0; k < n; k++) if (R() < 0.28) slabP(B.p(G3), rectO(k*2.6 + 0.15, k*2.6 + 2.45, y + 0.2, y + FH - 0.2), e.F, 0, 0.7); } }
   }
   // ---- the core running through both sky frames (aluminium shingle cladding) ----
-  wallP(B.p(SHG), CORE, 9.5, 9.8); wallP(B.p(SHG), CORE, 112, 121.5);
+  wallP(B.p(BAL), CORE, 9.5, 9.8); wallP(B.p(BAL), CORE, 112, 121.5);
   // ---- the white vertical frame: two full-height legs on each long face + rings at the sky frames and the crown ----
   const LEG = (u, v, w, d) => { const p = f.P(u, v); boxP(B.p(WH), w, YT + 2.2, d, p[0], 0.3, p[1], -ang); };
   const UA = X.u0*0.36, UB = X.u1*0.36, VA = X.v0 - 4.6, VB = X.v1 + 4.6;

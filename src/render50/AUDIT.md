@@ -35,7 +35,8 @@ re-render the shadow map / mirror), which carry over to any GPU, and (b) the Jav
 | City / view | Draw calls (main) | Triangles (main) | Shadow pass calls | Shadow pass triangles | Labels (DOM) | JS per frame |
 |---|---|---|---|---|---|---|
 | Singapore, Marina Bay | 396 | 5.5 M | 392 | 4.0 M | — | — |
-| Hong Kong, Victoria Harbour | 1054 | 6.3 M | 1402 | 4.5 M | — | — |
+| Hong Kong, Victoria Harbour (v48 base) | 1212 | 6.2 M | 1619 | 4.5 M | 10080 | 124 ms (render submit 27, labels 3.7) |
+| New York, Upper Bay / Lower Manhattan (v48 base) | 3543 | 9.8 M | 1589 | 5.9 M | 8718 | 235 ms (render submit 68, labels 3.9) |
 | Tokyo, Odaiba / Rainbow Bridge | 1048 | 7.9 M | 266 | 5.2 M | 8943 | 64 ms (tiles 20, render submit 10, hooks ~10, labels 0.6) |
 | Greater Bay, Shenzhen Bay | 917 | 4.6 M | 395 | 3.1 M | 11413 | 139 ms (tiles 40, render submit 26, labels 17.6) |
 | Greater Bay, street level (Futian) | 900 | 5.8 M | 216 | 3.8 M | 11413 | 55 ms |
@@ -100,11 +101,23 @@ EMA > 34 ms for 3 s: 2 → 1 → 0).
 | SF Bay, Golden Gate | 209 | 160 | 129 | 50 (21 / 37) | 0.93 → 0.33 ms | 2129 → 2706 (+27 %) | 0 |
 | Greater Bay, Shenzhen Bay (3rd version) | 917 | 395 | 664 | 133 (22 / 37) | 17.6 → 17.9 ms (camera still settling) | 3205 → 3483 (+9 %) | 0 |
 | Greater Bay, overview 9 km | 1005 | 415 | — (skipped: camera high) | 0 | 10.6 → 0.64 ms | — | 0 |
+| Hong Kong, harbour (v48) | 1212 | 1619 | 1033 (before the budget) | — | 3.7 ms → (not measured) | 4089 → (run OOM-killed) | 0 |
+| New York, harbour (v48) | 3543 | 1589 | 3269 (before the budget) | — | 3.9 ms → (not measured) | 8567 → (run OOM-killed) | 0 |
 
 JavaScript per frame for the whole loop on these runs: Singapore 78 → 54 ms, Tokyo 212 → 141 ms, Bay 77 → 51 ms (the label skip and
 fewer shadow submits outweigh the mirror pass's 1.5-7.7 ms; tile streaming dominates the rest). Shadow-map updates: in these short runs
 tiles were still streaming, so most frames counted as "world changed"; the final `perf.js` follows world changes only on every 2nd
 frame, so the shadow pass now runs on at most 1/2 of the frames near the ground and 1/4 higher up when the sun and box are still.
+
+Hong Kong and New York: the water-on measurement was killed twice each by the shared memory cgroup (6.27 GB for every agent's
+processes; the Chrome process was at ~3.1 GB, the off measurement and the noon screenshots went through). The cause was not isolated:
+the off runs of the same pages survived, the page keeps growing while tiles stream (objects 5.3 k → 6.5 k during a run), and the
+mirror pass there draws 1000-3300 calls per rendered frame. The final `water.js` therefore has a draw-call budget (the mirror's far
+distance shrinks by 20 % per rendered pass while it draws more than 1200 calls, down to 1.2 km) — New York's 3269-call mirror is the
+case it is for. Before release, open hk.html and nyc.html in a desktop Chrome and compare memory and frame time with `?r50=0`.
+The Hong Kong Symphony of Lights beams (`hk/hkv_island`, additive) drew dark streaks into the mirror by day (`hk_g_harbour_13_on.png`):
+fixed in the final `water.js` (additive materials no longer write coverage into the mirror); the screenshot run of that fix is
+`hk_h_*` if it finished (see the report).
 
 Screenshots (1280 x 800, `SC/render50/out/`): before / after pairs `*_off.png` / `*_on.png`:
 - final code: `sg_f_bay_{13,ss,21}_{off,on}.png`, `tyo_f_bay_{13,21}_{off,on}.png`, `bay_f_gate_{13,ss,21}_{off,on}.png`,

@@ -12,12 +12,12 @@ function ovalPts(cx, cz, L, R, ang, n){ const f = frame(cx, cz, ang), P = []; n 
 // a flat ring between an outer and an inner closed polygon of the same point count at y (track surface, roof rim)
 function ringCapP(o, Po, Pi, y){ const n = Po.length; for (let i = 0; i < n; i++){ const j = (i + 1) % n; quadP(o, [Po[i][0], y, Po[i][1]], [Pi[i][0], y, Pi[i][1]], [Pi[j][0], y, Pi[j][1]], [Po[j][0], y, Po[j][1]]); } }
 // rows of solar panels (dark blue-grey, tilted slightly) over plan P at y, rows along angle ang every `pitch` m, `w` m wide, kept inside P (inset `ins`)
-function solarP(o, P, y, ang, pitch, w, ins){ const Q = offP(P, ins == null ? 1.5 : ins), X = uvBox([Q], 0, 0, ang), f = X.f;
+function solarP(o, P, y, ang, pitch, w, ins){ const Q = ins ? offP(P, ins) : P, X = uvBox([Q], 0, 0, ang), f = X.f;
   for (let v = X.v0 + pitch/2; v < X.v1; v += pitch){ const a = f.P(X.u0, v), b = f.P(X.u1, v), L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L/2.5));
     let s0 = -1; for (let k = 0; k <= n; k++){ const t = k/n, ins2 = k < n && inPolyS(Q, lerp(a[0], b[0], (k + 0.5)/n), lerp(a[1], b[1], (k + 0.5)/n));
       if (ins2 && s0 < 0) s0 = t; if (!ins2 && s0 >= 0){ const p = [lerp(a[0], b[0], s0), lerp(a[1], b[1], s0)], q = [lerp(a[0], b[0], t), lerp(a[1], b[1], t)], du = [(q[0] - p[0]), (q[1] - p[1])];
         const nv = [-Math.sin(ang)*w/2, Math.cos(ang)*w/2];
-        quadP(o, [p[0] - nv[0], y + 0.05, p[1] - nv[1]], [p[0] + nv[0], y + 0.45, p[1] + nv[1]], [q[0] + nv[0], y + 0.45, q[1] + nv[1]], [q[0] - nv[0], y + 0.05, q[1] - nv[1]]); s0 = -1; } } } }
+        quadP(o, [p[0] - nv[0], y + 0.3, p[1] - nv[1]], [p[0] + nv[0], y + 0.8, p[1] + nv[1]], [q[0] + nv[0], y + 0.8, q[1] + nv[1]], [q[0] - nv[0], y + 0.3, q[1] - nv[1]]); s0 = -1; } } } }
 // open-sided canopy hall on plan P: roof slab (t thick) at y, posts every `col` m along an inset outline, fascia band; returns nothing
 function hallP(B, P, y, t, col, ROOF, POST, FAS){ const Q = offP(P, 1.0);
   capDn(B.p(FAS || ROOF), P, y); wallP(B.p(FAS || ROOF), P, y, y + t); capP(B.p(ROOF), P, y + t);
@@ -40,3 +40,9 @@ function terraceF(oS, oR, f, u0, u1, v0, v1, n, rh, rd, dir){ for (let i = 0; i 
   bxF(i % 2 ? oS : oR, f, u0, u1, 0.3, y, Math.max(v0, Math.min(a, b)), Math.min(v1, Math.max(a, b))); } }
 // plan area of P
 const areaP = P => Math.abs(sArea(P));
+// hipped roof as a loft from the eaves outline (P grown by ov) at y to an inset of P (d > 0: offP insets) at y + h, flat top capped;
+// d must stay below half the narrowest width of P so the inset does not fold over
+function hipLoft(o, P, y, h, d, ov, oTop){ const E = offP(P, -(ov || 0)), T = offP(P, d);
+  loftP(o, [E.map(p => [p[0], y, p[1]]), T.map(p => [p[0], y + h, p[1]])]); capP(oTop || o, T, y + h); capDn(o, E, y); }
+// onion dome: lathe of onionPr on a drum, finial
+function domeP(oD, oF, x, z, r, y, k){ latheP(oD, onionPr(r, y, k || 1.5, 12), x, z, 16); latheP(oF, [[0.12, y + r*(k || 1.5) - 0.1], [0.18, y + r*(k || 1.5) + 0.4], [0.02, y + r*(k || 1.5) + 1.4]], x, z, 6); }

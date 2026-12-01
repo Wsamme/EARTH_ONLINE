@@ -356,7 +356,7 @@ function resiKey(k, o){
       for (const tw of o.tws){ const P = T[tw.nm], yb = tw.yb !== undefined ? Z.y(tw.yb) : Z.base(tw.nm), y1 = Z.top(tw.nm);
         found(B, '#8e8a84', P, Z, yb);
         resiT(B, P, yb, y1, o.t, rng);
-        if (o.crown) o.crown(B, g, P, y1, Z); else { parP(B.p(o.t.st || o.t.w), P, y1, 1.4, 0.3); const Q = offO(P, -2.5); if (Math.abs(area2(Q)) > 30) prismP(B.p(o.t.w), Q, y1, y1 + 5.5); } }
+        if (o.crown) o.crown(B, g, P, y1, Z); else { parP(B.p(o.t.st || o.t.w), P, y1, 1.4, 0.3); const Q = offO(P, -2.5); if (Math.abs(area2(Q)) > 30) prismP(B.p('#b9b4aa'), Q, y1, y1 + 5.5); } }
       B.flush(g); return g; }});
   if (c) placeSub(k, dk, c); else place(k, ...TGT[k]);
 }
@@ -503,7 +503,7 @@ LANDMARKS.hkcityplaza = {zh:'太古城中心', en:'Cityplaza', cat:'new', r:95, 
     // the nine towers (LandsD rings; each from the podium roof to its own LandsD roof level)
     for (const t of T){ const Q = R[t], yT = Z.top(t);
       resiT(B, Q, y1, yT, {w:CPZ.TW, g:CPZ.TG, fh:2.85, gh:1.45, ac:CPZ.AC, st:CPZ.TST, sp:4.5}, rng);
-      parP(B.p(CPZ.TST), Q, yT, 1.3, 0.3); const Qi = offO(Q, -3.5); if (Math.abs(area2(Qi)) > 25) prismP(B.p(CPZ.TW), Qi, yT, yT + 4.5); }
+      parP(B.p(CPZ.TST), Q, yT, 1.3, 0.3); const Qi = offO(Q, -3.5); if (Math.abs(area2(Qi)) > 25) prismP(B.p('#b9b4aa'), Qi, yT, yT + 4.5); }
     B.flush(g); return g; }};
 place('hkcityplaza', ...TGT.hkcityplaza);
 // Cityplaza I podium (south of the road, under Cityplaza One)
@@ -528,8 +528,9 @@ placeSub('hkcityplaza_b', 'hkcityplaza', CPZ_B);
 // tensile fabric roof (Rider Levett Bucknall project page; Winkle-Picker; dpa lighting: fabric transmission no more than 10 %).
 // Anchor: the phase-1 point sat on the 6.9 ha museum-grounds area (OSM w97788544) on the slope; the key is placed on the redoubt itself, the
 // 12-sided OSM outline w184277025 (1 390 m2) under the OSM attraction point "Lyemun Redoubt" (n5040215422), 52 m east / 99 m south of it.
-// That outline is taken as the edge of the covered courtyard. Casemate depth (9 m), arch size, the earth cover, the ditch (width and depth),
+// That outline is taken as the edge of the covered courtyard. Casemate depth (9 m), arch size, the earth cover,
 // the roof's rise and its scalloped edge between masts are estimates from the descriptions: no plan or survey of them was checked.
+// The ditch is described but not drawn (its line and depth are unknown); the earth cover falls to the page ground in a broad embankment.
 // The West, North and South Caponiers, the batteries and the torpedo station on the trail are not modelled.
 // The reception and lecture hall at the entrance (LandsD ring, base 11.2 top 25.6 mPD) is the unlabelled key hkcoastaldef_b.
 // =====================================================================================================================
@@ -543,7 +544,7 @@ LANDMARKS.hkcoastaldef = {zh:'香港抗战及海防博物馆（鲤鱼门炮台�
     const Pc = shiftP(D.hkcoastaldef.red, -c[0], -c[1]), n = Pc.length;
     let rc = 0; for (const p of Pc) rc += Math.hypot(p[0], p[1])/n;          // mean courtyard radius (~21 m)
     let ys = 0; for (const p of Pc) ys += G(p[0], p[1]); ys = ys/n; const yc = Math.max(ys, G(0, 0)) + 0.2;   // courtyard floor
-    const rCa = rc + 9, yCa = yc + 5.6, rE = rCa + 5, rD0 = rE + 0.5, rD1 = rD0 + 6, yD = -4.5;   // casemate ring, earth, ditch (estimates)
+    const rCa = rc + 9, yCa = yc + 5.0;   // casemate ring (estimates)
     const ring = (r, m, ph) => { const R = []; for (let i = 0; i < m; i++){ const a = (i + (ph || 0))/m*TAU; R.push([Math.cos(a)*r, Math.sin(a)*r]); } return R; };
     // courtyard paving and a base under it
     prismP(B.p(CD.PAVE), Pc, yc - 5, yc, false);
@@ -556,17 +557,14 @@ LANDMARKS.hkcoastaldef = {zh:'香港抗战及海防博物馆（鲤鱼门炮台�
     }
     // coping on the courtyard front
     lineRingP(B.p(CD.GRAN2), Ri, yCa - 0.3, 0.35, 4);
-    // earth cover over the casemates, grassed, falling to the page ground; the ditch (4.5 m deep) with granite revetments; a glacis beyond
-    const M = 36, A = ring(rc + 0.6, M), Bv = ring(rCa, M), C = ring(rE, M), Dd = ring(rD0, M), Ed = ring(rD1, M), Fg = ring(rD1 + 6, M);
+    // earth cover over the casemates, grassed, falling in a broad embankment to the page ground (the ditch is not modelled: no plan of it)
+    const M = 36, A = ring(rc + 0.6, M), Bv = ring(rCa, M), C = ring(rCa + 5, M), Dd = ring(rCa + 15, M);
     const sec = (P, f) => P.map(p => [p[0], f(p), p[1]]), gg = p => G(p[0], p[1]);
-    loftP(B.p(CD.GRN), [sec(A, () => yCa + 0.4), sec(Bv, () => yCa + 1.2), sec(C, p => Math.min(yCa + 0.6, gg(p) + 0.6))], false);
-    loftP(B.p(CD.GRN), [sec(C, p => Math.min(yCa + 0.6, gg(p) + 0.6)), sec(Dd, p => gg(p) + 0.3)], false);
-    loftP(B.p(CD.GRAN2), [sec(Dd, p => gg(p) + 0.3), sec(Dd, p => gg(p) + yD)], false);
-    loftP(B.p(CD.GRN2), [sec(Dd, p => gg(p) + yD), sec(Ed, p => gg(p) + yD)], false);
-    loftP(B.p(CD.GRAN2), [sec(Ed, p => gg(p) + yD), sec(Ed, p => gg(p) + 0.3)], false);
-    loftP(B.p(CD.GRN2), [sec(Ed, p => gg(p) + 0.3), sec(Fg, p => gg(p) - 0.6)], false);
+    loftP(B.p(CD.GRN), [sec(A, () => yCa + 0.4), sec(Bv, () => yCa + 0.8), sec(C, p => Math.max(gg(p) + 0.3, yCa - 0.6)), sec(Dd, p => gg(p) - 0.8)], false);
+    // the outer face of the casemate ring under the embankment, down to the ground (hidden where the earth covers it)
+    loftP(B.p(CD.GRAN2), [sec(Bv, p => Math.min(gg(p), yc) - 3), sec(Bv, () => yCa + 0.4)], false);
     // a railing along the top of the earth cover
-    railP(B.p(CD.RAIL), Bv, p => yCa + 1.2, 1.05, 3.5, true);
+    railP(B.p(CD.RAIL), Bv, p => yCa + 0.8, 1.05, 3.5, true);
     // the tensile fabric roof over the courtyard: a mast at each corner of the outline, a scalloped edge between them, rising to a central
     // ring on a mast (rise and scallop estimated)
     const yV = yCa + 3.2, yM = yCa + 1.4, yP = yc + 15.5, rP = 2.6, mem = B.p(CD.MEM), st = B.p(CD.STEEL);
@@ -838,7 +836,7 @@ function hfcKey(key, n, lab){
       prismP(B.p('#cfc6b4'), P, y0, y0 + 4.5, true); floorsP(B.p({c:'#3f474b', glow:'#ffe2b4', gk:0.45}), P, y0 + 0.4, y0 + 3.6, 5, 3.0, 0.07);
       resiT(B, P, y0 + 4.5, Math.min(yT, 25.6), HFC, rng); resiT(B, P0, Math.min(yT, 25.6), yT, HFC, rng);
       if (lab){ const S = F.S('sage'), ys = gMin(F.G, S) + 0.15, yt = ys + DI[k].sage[1] - DI[k].sage[0]; prismP(B.p('#8e8a84'), S, ys - 3, ys, true); prismP(B.p('#d8d2c4'), S, ys, yt); floorsP(B.p({c:'#3f474b', glow:'#ffe2b4', gk:0.45}), S, ys + 0.3, yt - 0.3, 4, 2.0, 0.07); parP(B.p('#c4bca8'), S, yt, 0.8, 0.2); }
-      parP(B.p(HFC.st), P0, yT, 1.3, 0.3); const Q = offO(P0, -3); if (Math.abs(area2(Q)) > 30) prismP(B.p(HFC.w), Q, yT, yT + 4.2);
+      parP(B.p(HFC.st), P0, yT, 1.3, 0.3); const Q = offO(P0, -3); if (Math.abs(area2(Q)) > 30) prismP(B.p('#b9b4aa'), Q, yT, yT + 4.2);
       B.flush(g); return g; }});
   placeSub(key, k, c);
 }

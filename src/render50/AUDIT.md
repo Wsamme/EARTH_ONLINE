@@ -122,8 +122,12 @@ fixed in the final `water.js` (additive materials no longer write coverage into 
 (that run kept the water on for six views without trouble and had 0 page errors; at night the beams now reflect as light).
 
 Screenshots (1280 x 800, `SC/render50/out/`): before / after pairs `*_off.png` / `*_on.png`:
-- final code: `sg_f_bay_{13,ss,21}_{off,on}.png`, `tyo_f_bay_{13,21}_{off,on}.png`, `bay_f_gate_{13,ss,21}_{off,on}.png`,
-  `sg_f_over_13_off.png`; on the v48 base: `hk_g_*`, `nyc_g_*`, `gba_g_*`, `sg_g_*` (see the report for which finished);
+- final code on the v48 base: `hk_h_harbour_{13,ss,21}_{off,on}.png`, `nyc_h_harbour_{13,ss,21}_{off,on}.png`,
+  `gba_g_szbay_{13,21}_{off,on}.png` (+ `gba_g.json`), `nyc_g_harbour_13_{off,on}.png` / `hk_g_harbour_13_{off,on}.png` (+ JSON,
+  off measurements; `hk_g_harbour_13_on.png` still shows the beam streaks fixed afterwards);
+- near-final code on the 27 Nov base (before: opaque alpha, beam fix, mirror call budget, shadow world throttle):
+  `sg_f_bay_{13,ss,21}_{off,on}.png`, `tyo_f_bay_{13,21}_{off,on}.png`, `bay_f_gate_{13,ss,21}_{off,on}.png`, `sg_f_over_13_off.png`
+  (+ `sg_f.json`, `tyo_f.json`, `bay_f.json`);
 - earlier versions (for the record): `tyo_ab_bay_*` (version 2), `gba_ab_*` (version 3), `hk_ab_harbour_13_*`, `sg_ab_bay_13_*`
   (version 1: the Hong Kong one shows the seabed leak fixed later by the raised mirror clip plane);
 - WebGPU prototype: `proto__gl_1_cars_32768*.png` (WebGL 2 backend), `proto__cars_32768*.png` (WebGPU backend: black canvas in the

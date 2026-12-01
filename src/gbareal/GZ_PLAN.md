@@ -141,4 +141,45 @@ v48 test page, 140 m cells (SC/lm50/gz140, the release candidate), 0 page errors
 | HK harbour (earlier run, before the water cut) | 2095 | 5197 | 3989 | 13.4 M | gz140_hk_harbour.png |
 | Futian (earlier run, before the water cut) | 2332 | 2967 | 1228 | 10.1 M | gz140_futian.png |
 
-The rest of the views: section 8.
+| Panyu (Shiqiao) | 2152 | 1795 | 606 | 6.3 M | gz140_panyu.png |
+| Conghua | 1933 | 1569 | 579 | 5.7 M | gz140_conghua.png |
+| overview (165 km up) | 1921 | 5647 | 4904 | 8.2 M | gz140_overview.png |
+| Futian (final data) | 2288 | 2724 | 1717 | 9.4 M | gz140_futian.png |
+| Nanshan (final data) | 2317 | 2491 | 859 | 9.3 M | gz140_nanshan.png |
+
+(The HK harbour row of the final run came straight after the overview, before tile levels were recomputed: 0 tiles, not counted.)
+Heap: +570 MB at start and +0.5–0.6 GB in the city views against the released page (1.9–2.3 GB vs 1.4–1.75 GB). Frames and draw
+calls are in the released page's range. The biggest jump in a run is a long flight (100 km) that swaps all road chunks.
+
+## 8. Status, open points
+
+- Done: frame, data, pipeline (test copy + frame-gated repo copy), merge of the released records, Guangzhou core (buildings,
+  roads, land use, water, districts, labels, CAN, Guangzhou Metro), adaptive app edits, offline and browser checks.
+- Heap is ~0.55 GB above the released page. Next cuts if needed: far-context buildings (8 775) and roads outside the core,
+  label caps, cover polygons in the far context of the October square; a heap snapshot in a desktop browser to find the rest.
+- Guangzhou's OSM buildings are sparse in Conghua / Huadu / Zengcheng (75 566 in all); Overture would add ~1–2 M (not affordable).
+- District population labels are floor-area estimates: low for Guangzhou (OSM only), high for Dongguan (released 3D-GloBFP data).
+- Stages over 2.5 GB RSS: b0 (fixed for reruns), b3, b4, b6.
+- Pipeline reruns: `STAGES="b7_encode b7c_roads stage" bash SC/lm50/gz140/run.sh` (b3 … b8 by default; b0–b2 / b4 via
+  SC/lm50/gz/tools/run.sh, outputs in SC/lm50/gz/out, which gz140 links to).
+
+## 9. Roads (road50) on this data
+
+- `road50/repair.js` reads HALF and the chunk table from the base; its chunk-seam test uses the 8 km grid from −HALF, which these
+  chunks follow. Dry run on the staged data (27 Nov → 1 Dec, SC/lm50/gz140/logs/road_dry_kept.log): 412 832 lines, 342 s, rc 0;
+  R3 20 159, R1 13 568, R5 73, plus R6 1 229 tunnels from the existing (October-box) tunnel extract. **The repair should run on
+  these chunks**, after they are in site/gbadata and with the tunnel extract redone for the big box.
+
+## 10. Release (coordinator; nothing here is committed or deployed)
+
+1. App: `R/gbareal/gz_release/{app/gbareal.js, app/gbstats.js, patch_gba.py}` over `R/gbareal/` (or apply `gz_release/app.diff` if
+   those files changed; the edits are adaptive and keep the October data working).
+2. Data: replace `site/gbadata/gba_*.txt` and `ground.webp` with `SC/lm50/gz140/gbadata/*` (884 files, 72 MB; the old 228 road
+   chunks go). Steps 1–2 + the page build: `bash R/gbareal/gz_release/release.sh` (backs up the old data to SC/lm50/gz/gbadata_before).
+   If site/gbadata changed after 22 Nov, first `STAGES="b7_encode b7c_roads stage b8_cover" bash SC/lm50/gz140/run.sh`.
+3. Page: `bash SC/gbabuild/build.sh` (release.sh does it).
+4. Roads: `python3 src/road50/osm_tunnels.py SC/lm50/gz/dl/osm/guangdong.osm.pbf src/road50/osm/tunnels_guangdong.json 112.6,21.3,115.5,24.0`;
+   new `diag.js gba --tag before` on the new live data (the stored OD pairs cover only the October square); then road50's own
+   steps: gba.html with the new roads.js / traffic.js, `CITIES=gba bash SC/lm33/kit/heavy.sh src/road50/run_tun.sh`,
+   `STAGE=SC/road50/stage_tun bash src/road50/release.sh gba`.
+5. Owner deploys.

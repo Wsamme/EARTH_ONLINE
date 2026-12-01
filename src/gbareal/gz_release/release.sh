@@ -5,7 +5,9 @@
 #   2. data: site/gbadata <- SC/lm50/gz140/gbadata (all gba_*.txt, ground.webp; the old 228 road chunks are replaced by 877).
 #      The building / road merge read site/gbadata as of 27 Nov 2026: if site/gbadata changed since, rerun b7_encode, b7c_roads,
 #      stage first (STAGES="b7_encode b7c_roads stage" bash SC/lm50/gz140/run.sh).
-#   3. page: bash SC/gbabuild/build.sh (-> site/gba.html). Then the owner deploys.
+#   3. page: bash SC/gbabuild/build.sh (-> site/gba.html).
+#   4. roads (road50, after this script): re-extract the tunnels for the big box and run its gba repair on the new site/gbadata
+#      (GZ_PLAN.md section 10). Then the owner deploys.
 set -e
 S=/tmp/claude-0/-home-claude/bad1757d-5741-5c42-90f7-67ab565b955b/scratchpad
 R=/home/claude/earth_online/src/gbareal; SITE=/home/claude/earth_online/site

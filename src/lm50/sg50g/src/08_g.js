@@ -46,3 +46,7 @@ function hipLoft(o, P, y, h, d, ov, oTop){ const E = offP(P, -(ov || 0)), T = of
   loftP(o, [E.map(p => [p[0], y, p[1]]), T.map(p => [p[0], y + h, p[1]])]); capP(oTop || o, T, y + h); capDn(o, E, y); }
 // onion dome: lathe of onionPr on a drum, finial
 function domeP(oD, oF, x, z, r, y, k){ latheP(oD, onionPr(r, y, k || 1.5, 12), x, z, 16); latheP(oF, [[0.12, y + r*(k || 1.5) - 0.1], [0.18, y + r*(k || 1.5) + 0.4], [0.02, y + r*(k || 1.5) + 1.4]], x, z, 6); }
+// cap that falls back to a centroid fan when the ear-cut triangulation loses area (near-degenerate clipped outlines)
+function capSafe(o, P, y){ const t = []; capP(t, P, y); let a = 0; for (let i = 0; i < t.length; i += 9) a += Math.abs((t[i+3] - t[i])*(t[i+8] - t[i+2]) - (t[i+6] - t[i])*(t[i+5] - t[i+2]))/2;
+  if (Math.abs(a - areaP(P)) < 0.02*areaP(P)){ for (const v of t) o.push(v); return; }
+  const c = pcen(P); for (let i = 0; i < P.length; i++){ const p = P[i], q = P[(i + 1) % P.length]; o.push(c[0], y, c[1], q[0], y, q[1], p[0], y, p[1]); } }

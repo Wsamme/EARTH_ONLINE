@@ -71,7 +71,7 @@ const MU = (() => {
 .mhact .mhb{width:54px;height:54px}.mhact .mhb svg{width:24px;height:24px}.mhact .mhb.big{grid-column:3;grid-row:2 / span 2;height:116px}.mhact .mhb.on{background:#ece6d6;color:#141410}
 @keyframes mhbl{50%{opacity:.4}}
 .mhpod{position:absolute;inset:0;display:none;color:#8de9ff;text-shadow:0 0 6px rgba(141,233,255,.55)}
-.mh.pod .mhpod{display:block}.mh.pod .mhme,.mh.pod .mhw,.mh.pod .mhx{display:none}.mh.pod .mhfoe{top:62px}.mh.pod .mhscan{opacity:.1}
+.mh.pod .mhpod{display:block}.mh.pod .mhme,.mh.pod .mhw,.mh.pod .mhx{display:none}.mh.pod .mhscan{opacity:.1}
 .mhpod svg{width:100%;height:100%}
 .mhpod .pfr{position:absolute;inset:0}.mhpod .pfr svg{position:absolute;inset:0}
 .mhpod .pcomp{position:absolute;left:50%;top:84px;width:min(520px,60vw);height:30px;transform:translateX(-50%);overflow:hidden;-webkit-mask:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}

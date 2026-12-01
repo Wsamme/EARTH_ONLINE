@@ -150,7 +150,7 @@ const MC = (() => {
     if (ST.down || ST.won || ST.drop) return false;
     if (ST.carry){ return throwRock(); }
     const A = ST.act; if (A && A.k === 'punch' && A.t < A.dur*0.55){ ST.pending = 'punch'; return true; } if (A && A.k !== 'punch') { ST.pending = 'punch'; return false; }
-    ST.side ^= 1; const tg = meleeTarget(62);
+    ST.side = ST.beamOn ? 0 : ST.side ^ 1; const tg = meleeTarget(62);     // (while the beam is held the left fist does the punching, so the beam keeps firing)
     ST.act = {k:'punch', t:0, dur:1.15, side:ST.side, tgt:tg, hit:false, bld:false}; MF.snd('whoosh', ST.S.X, ST.S.Y, ST.S.Zb + 45, 0.8); return true;
   }
   function grab(){
@@ -245,6 +245,7 @@ const MC = (() => {
     // the beam aims the right arm (unless the right arm is busy)
     const rBusy = A && ((A.k === 'punch' && A.side === 1) || A.k === 'grab' || A.k === 'throw' || A.k === 'carry' || A.k === 'victory' || A.k === 'down');
     ST.firing = ST.beamOn && !rBusy && ST.over <= 0 && !ST.down && !ST.won && !ST.drop;
+    if (ST.beamOn && rBusy && A && A.k !== 'down' && A.k !== 'victory' && (ST.busyT = (ST.busyT || 0) - dt) <= 0){ ST.busyT = 2.5; MU.toast(ST.carry ? 'Throw the rock first (E)' : 'Right hand busy', 1.4); }
     if (ST.firing){
       const sh = S.WP[BI.uarmR] || [-15.5, 57.5, 0], tg = H.toM(S, ST.aim.x, ST.aim.y, ST.aim.z), v = H.vsub(tg, sh), vl = H.vlen(v) || 1;
       let d = H.vsc(v, 1/vl); if (d[2] < 0.25){ d[2] = 0.25; d = H.vnorm(d); }

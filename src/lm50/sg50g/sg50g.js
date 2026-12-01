@@ -516,6 +516,10 @@ function hipLoft(o, P, y, h, d, ov, oTop){ const E = offP(P, -(ov || 0)), T = of
   loftP(o, [E.map(p => [p[0], y, p[1]]), T.map(p => [p[0], y + h, p[1]])]); capP(oTop || o, T, y + h); capDn(o, E, y); }
 // onion dome: lathe of onionPr on a drum, finial
 function domeP(oD, oF, x, z, r, y, k){ latheP(oD, onionPr(r, y, k || 1.5, 12), x, z, 16); latheP(oF, [[0.12, y + r*(k || 1.5) - 0.1], [0.18, y + r*(k || 1.5) + 0.4], [0.02, y + r*(k || 1.5) + 1.4]], x, z, 6); }
+// cap that falls back to a centroid fan when the ear-cut triangulation loses area (near-degenerate clipped outlines)
+function capSafe(o, P, y){ const t = []; capP(t, P, y); let a = 0; for (let i = 0; i < t.length; i += 9) a += Math.abs((t[i+3] - t[i])*(t[i+8] - t[i+2]) - (t[i+6] - t[i])*(t[i+5] - t[i+2]))/2;
+  if (Math.abs(a - areaP(P)) < 0.02*areaP(P)){ for (const v of t) o.push(v); return; }
+  const c = pcen(P); for (let i = 0; i < P.length; i++){ const p = P[i], q = P[(i + 1) % P.length]; o.push(c[0], y, c[1], q[0], y, q[1], p[0], y, p[1]); } }
 // ================= Sky Habitat, 7 / 9 Bishan Street 15 (sgskyhabitat, hero; Moshe Safdie, completed 2015) =================
 // Verified: two 38-storey towers (Block 7 and Block 9), 130.9 m architectural height each, highest occupied floor 122.3 m (skyscrapercenter);
 // 509 units; three steel bridges about 30 m long linking the towers at the 14th, 26th and 38th storeys, framed by thick white trusses, the two
@@ -694,17 +698,19 @@ K50('sgseletarterm', '实里达机场客运大厦', 'Seletar Airport Passenger T
   let bi = 0, bl = 0; for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i + 1) % P.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > bl){ bl = l; bi = i; } }
   const ang = edgeAng(P, bi), f = frame(0, 0, ang), V = p => f.L(p[0], p[1])[1];
   // the line between the main hall and the lower south-west roof, read off the satellite view (ref local (-41, -2) -> (35, 42))
-  const la = sh([-41, -2]), lb = sh([35, 42]), vl = (V(la) + V(lb))/2, sgn = V(sh([-30, -30])) < vl ? -1 : 1;   // sgn: side of the main hall
-  const clipVv = (Q, c, keep) => { const out = []; for (let i = 0; i < Q.length; i++){ const a = Q[i], b = Q[(i + 1) % Q.length], va = V(a), vb = V(b), ia = keep*(va - c) >= 0, ib = keep*(vb - c) >= 0;
+  const la = sh([-41, -2]), lb = sh([35, 42]), fl = frame(la[0], la[1], Math.atan2(lb[1] - la[1], lb[0] - la[0])), VL = p => fl.L(p[0], p[1])[1], vl = 0, sgn = VL(sh([-30, -30])) < 0 ? -1 : 1;   // sgn: side of the main hall
+  const clipVv = (Q, c, keep) => { const out = []; for (let i = 0; i < Q.length; i++){ const a = Q[i], b = Q[(i + 1) % Q.length], va = VL(a), vb = VL(b), ia = keep*(va - c) >= 0, ib = keep*(vb - c) >= 0;
     if (ia) out.push(a); if (ia !== ib){ const t = (c - va)/(vb - va); out.push([lerp(a[0], b[0], t), lerp(a[1], b[1], t)]); } } return out; };
-  const HALL = clipVv(P, vl, -sgn), LOW = clipVv(P, vl, sgn);
+  const dd = Q => Q.filter((p, i) => { const q = Q[(i + 1) % Q.length]; return Math.hypot(q[0] - p[0], q[1] - p[1]) > 0.3; });
+  const HALL = dd(clipVv(P, vl, sgn)), LOW = dd(clipVv(P, vl, -sgn));
   const CY = [sh([22, 6]), sh([44, 6]), sh([44, 28]), sh([22, 28])].map(p => p);    // courtyard (satellite)
   foundP(B.p(FOUND50), P); capP(B.p(PAVE50), P, 0.3);
   // ---- ground-floor envelope: glazing behind timber-look battens, white soffit band ----
-  wallP(B.p(GL), offP(P, 0.8), 0.3, 7.4); capDn(B.p(SOF), P, 7.4); wallP(B.p(WH), P, 7.4, 8.2);
+  wallP(B.p(GL), offP(P, 0.8), 0.3, 7.4);
+  { const t = []; capHoleP(t, P, [CY.slice().reverse()], 7.4); const o = B.p(SOF); for (let i = 0; i < t.length; i += 9){ const ny = (t[i+5] - t[i+2])*(t[i+6] - t[i]) - (t[i+3] - t[i])*(t[i+8] - t[i+2]); if (ny < 0) o.push(t[i], t[i+1], t[i+2], t[i+3], t[i+4], t[i+5], t[i+6], t[i+7], t[i+8]); else o.push(t[i], t[i+1], t[i+2], t[i+6], t[i+7], t[i+8], t[i+3], t[i+4], t[i+5]); } }   // ground-floor soffit, open over the courtyard wallP(B.p(WH), P, 7.4, 8.2);
   for (const e of edgesF(P)){ if (e.L < 3) continue; const n = Math.round(e.L/1.2); for (let k = 1; k < n; k++){ const u = k*e.L/n; fbox(B.p(k % 2 ? WD : WD2), e.F, u - 0.06, u + 0.06, 0.3, 7.4, -0.7, -0.1); } }
   // ---- lower south-west roof (8.2 m) ----
-  if (LOW.length > 2){ capP(B.p(RF2), LOW, 8.25); parP(B.p(WH), LOW, 8.2, 8.9, 0.25); plantP(B, scP(LOW, 0.25), 8.2, 0.5, 1.6); }
+  if (LOW.length > 2){ capHoleP(B.p(RF2), P, [CY.slice().reverse()], 8.25); parP(B.p(WH), LOW, 8.2, 8.9, 0.25); plantP(B, scP(LOW, 0.25), 8.2, 0.5, 1.6); }
   // ---- main hall: clerestory band 8.2-11.4 m, light-grey roof with a fascia; a hole over the courtyard ----
   if (HALL.length > 2){ const Hn = offP(HALL, 1.0);
     wallP(B.p(GL), Hn, 8.2, 11.4); for (const e of edgesF(Hn)){ const n = Math.round(e.L/2.4); for (let k = 1; k < n; k++) fbox(B.p(WD), e.F, k*e.L/n - 0.08, k*e.L/n + 0.08, 8.2, 11.4, 0, 0.35); }

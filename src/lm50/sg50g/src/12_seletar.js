@@ -17,17 +17,19 @@ K50('sgseletarterm', '实里达机场客运大厦', 'Seletar Airport Passenger T
   let bi = 0, bl = 0; for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i + 1) % P.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > bl){ bl = l; bi = i; } }
   const ang = edgeAng(P, bi), f = frame(0, 0, ang), V = p => f.L(p[0], p[1])[1];
   // the line between the main hall and the lower south-west roof, read off the satellite view (ref local (-41, -2) -> (35, 42))
-  const la = sh([-41, -2]), lb = sh([35, 42]), vl = (V(la) + V(lb))/2, sgn = V(sh([-30, -30])) < vl ? -1 : 1;   // sgn: side of the main hall
-  const clipVv = (Q, c, keep) => { const out = []; for (let i = 0; i < Q.length; i++){ const a = Q[i], b = Q[(i + 1) % Q.length], va = V(a), vb = V(b), ia = keep*(va - c) >= 0, ib = keep*(vb - c) >= 0;
+  const la = sh([-41, -2]), lb = sh([35, 42]), fl = frame(la[0], la[1], Math.atan2(lb[1] - la[1], lb[0] - la[0])), VL = p => fl.L(p[0], p[1])[1], vl = 0, sgn = VL(sh([-30, -30])) < 0 ? -1 : 1;   // sgn: side of the main hall
+  const clipVv = (Q, c, keep) => { const out = []; for (let i = 0; i < Q.length; i++){ const a = Q[i], b = Q[(i + 1) % Q.length], va = VL(a), vb = VL(b), ia = keep*(va - c) >= 0, ib = keep*(vb - c) >= 0;
     if (ia) out.push(a); if (ia !== ib){ const t = (c - va)/(vb - va); out.push([lerp(a[0], b[0], t), lerp(a[1], b[1], t)]); } } return out; };
-  const HALL = clipVv(P, vl, -sgn), LOW = clipVv(P, vl, sgn);
+  const dd = Q => Q.filter((p, i) => { const q = Q[(i + 1) % Q.length]; return Math.hypot(q[0] - p[0], q[1] - p[1]) > 0.3; });
+  const HALL = dd(clipVv(P, vl, sgn)), LOW = dd(clipVv(P, vl, -sgn));
   const CY = [sh([22, 6]), sh([44, 6]), sh([44, 28]), sh([22, 28])].map(p => p);    // courtyard (satellite)
   foundP(B.p(FOUND50), P); capP(B.p(PAVE50), P, 0.3);
   // ---- ground-floor envelope: glazing behind timber-look battens, white soffit band ----
-  wallP(B.p(GL), offP(P, 0.8), 0.3, 7.4); capDn(B.p(SOF), P, 7.4); wallP(B.p(WH), P, 7.4, 8.2);
+  wallP(B.p(GL), offP(P, 0.8), 0.3, 7.4);
+  { const t = []; capHoleP(t, P, [CY.slice().reverse()], 7.4); const o = B.p(SOF); for (let i = 0; i < t.length; i += 9){ const ny = (t[i+5] - t[i+2])*(t[i+6] - t[i]) - (t[i+3] - t[i])*(t[i+8] - t[i+2]); if (ny < 0) o.push(t[i], t[i+1], t[i+2], t[i+3], t[i+4], t[i+5], t[i+6], t[i+7], t[i+8]); else o.push(t[i], t[i+1], t[i+2], t[i+6], t[i+7], t[i+8], t[i+3], t[i+4], t[i+5]); } }   // ground-floor soffit, open over the courtyard wallP(B.p(WH), P, 7.4, 8.2);
   for (const e of edgesF(P)){ if (e.L < 3) continue; const n = Math.round(e.L/1.2); for (let k = 1; k < n; k++){ const u = k*e.L/n; fbox(B.p(k % 2 ? WD : WD2), e.F, u - 0.06, u + 0.06, 0.3, 7.4, -0.7, -0.1); } }
   // ---- lower south-west roof (8.2 m) ----
-  if (LOW.length > 2){ capP(B.p(RF2), LOW, 8.25); parP(B.p(WH), LOW, 8.2, 8.9, 0.25); plantP(B, scP(LOW, 0.25), 8.2, 0.5, 1.6); }
+  if (LOW.length > 2){ capHoleP(B.p(RF2), P, [CY.slice().reverse()], 8.25); parP(B.p(WH), LOW, 8.2, 8.9, 0.25); plantP(B, scP(LOW, 0.25), 8.2, 0.5, 1.6); }
   // ---- main hall: clerestory band 8.2-11.4 m, light-grey roof with a fascia; a hole over the courtyard ----
   if (HALL.length > 2){ const Hn = offP(HALL, 1.0);
     wallP(B.p(GL), Hn, 8.2, 11.4); for (const e of edgesF(Hn)){ const n = Math.round(e.L/2.4); for (let k = 1; k < n; k++) fbox(B.p(WD), e.F, k*e.L/n - 0.08, k*e.L/n + 0.08, 8.2, 11.4, 0, 0.35); }

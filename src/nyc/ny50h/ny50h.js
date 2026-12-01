@@ -462,4 +462,69 @@ LANDMARKS.nymetlifestadium = {zh:'大都会人寿体育场', en:'MetLife Stadium
   B.flush(g);
   return g; }};
 place('nymetlifestadium');
+
+// ===== Hudson County Courthouse (Justice William J. Brennan Jr. Courthouse), 583 Newark Avenue, Jersey City (Hugh Roberts, 1906-10):
+// Beaux-Arts, "six-story", granite from Hallowell, Maine; "the front of the building is visually dominated by four Corinthian columns
+// and a frieze above the main entrance"; a glass dome over a three-storey rotunda (enwiki). Photos (Commons, 2020): a rusticated
+// granite ground storey with three round-arched doors behind a broad flight of steps; two main storeys with paired windows in bays
+// between pilasters; the central pavilion with four Corinthian columns in antis between solid end piers, a deep entablature, an attic
+// with corner blocks and a pediment holding a lunette; the wings end in a modillioned cornice and a plain attic. Aerial photo: copper
+// hipped roofs round a flat centre and an octagonal drum with a low copper dome. Plan = OSM w25197377 (pavilions on both long sides).
+// Estimates (no published height; proportions from the photos): belt course 6 m, wing cornice 17.6-18.8 m, attic to 20.5 m, central
+// attic 22.6 m, corner blocks 23.6 m, pediment apex 27.2 m; drum 22.6-26 m, dome to 29.6 m. No lettering on the frieze.
+// Night: floodlit granite (warm), lit windows behind.
+// Frame: rot +43.6 deg; +x = the Newark Avenue front (NE, the steps), -x = the rear pavilion (SW), z = the long axis (NW-SE).
+LANDMARKS.nyhudsoncourthouse = {zh:'哈德逊县法院', en:'Hudson County Courthouse', cat:'old', r:PL.nyhudsoncourthouse.r, h:29.6,
+  lt:{m:0, c:'#ffe1b6', k:0.6}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.nyhudsoncourthouse, Y0 = -PL.nyhudsoncourthouse.dy - 5;
+  const gr = {c:'#d9d3c6', m:0, lk:0.6}, gr2 = {c:'#c8c1b2', m:0, lk:0.5}, win = {c:'#323a42', m:1, fh:5.0, cw:1.6}, spand = {c:'#6f9a8b', m:0, lk:0.2};
+  const cop = {c:'#6e9688', m:0, lk:0.25}, roofF = {c:'#9a968e', m:0, lk:0.1}, door = {c:'#3b3326', glow:'#ffd49a', gk:0.4}, lamp = {c:'#2a2a2a'}, lampG = {c:'#fff0c8', glow:'#ffe2a6', gk:0.9};
+  const R0 = cleanP(D.r, 0.3), YB = 6.0, YC = 17.6, YW = 20.5, YE = 17.2, YA = 22.6;
+  const wing = i => edgeF(R0, i).L > 9;
+  // granite plinth, rusticated ground storey (bands), the belt course, the main storeys, cornice with modillions, the wing attic
+  prismP(B.p(gr2), offP(R0, -0.2), Y0, 0.9, true);
+  prismP(B.p(gr), R0, 0.9, YW, true);
+  bandsP(B.p(gr2), R0, 0.9, YB - 0.4, 0.62, 0.1, 0.05, null);
+  corP(B.p(gr2), R0, YB, 0.8, 0.25);
+  winsP(B.p(win), R0, 2.2, 5.0, 10, 5.4, 1.5, 2.7, 0.07, wing);
+  pairWinP(B.p(win), R0, 7.8, 12.0, 10, 5.4, 1.15, 3.6, 0.42, wing);
+  pairWinP(B.p(spand), R0, 11.4, 12.4, 10, 5.4, 1.15, 0.9, 0.42, wing);
+  pairWinP(B.p(win), R0, 12.4, 16.2, 10, 5.4, 1.15, 3.3, 0.42, wing);
+  mullP(B.p(gr2), R0, YB + 0.8, YC, 5.4, 0.9, 0, wing, 0.25);
+  corP(B.p(gr2), R0, YC, 1.2, 0.85); modP(B.p(gr2), R0, YC + 0.1, 1.1, 0.7);
+  corP(B.p(gr2), R0, YW - 0.35, 0.35, 0.2);
+  // roof: copper hips round the flat centre, the octagonal drum and low copper dome with a skylight lantern
+  const RI = offP(R0, 0.8); loftP(B.p(cop), [ring3(RI, YW), ring3(offP(R0, 8.5), YW + 2.6)], false); flatP(B.p(roofF), offP(R0, 8.5), YW + 2.6);
+  const oc = octR(0, 0, 7.2); prismP(B.p(gr), oc, YW + 2.0, 26.0, true); corP(B.p(gr2), oc, 25.6, 0.5, 0.35);
+  for (let i = 0; i < 8; i++){ const F = edgeF(oc, i, 0.05); archP(B.p(win), F, F.L/2, 23.6, 2.2, 1.0, 0); }
+  domeP(B.p(cop), 0, 0, 26.1, 29.2, 6.8, 16, 5, B.p(gr2), 8); cylP(B.p(gr2), 0, 0, 29.0, 29.6, 1.2, 1.0, 8);
+  // the two central pavilions (front +x with the steps, rear -x): end piers, four Corinthian columns in antis before a recessed loggia,
+  // entablature, attic with corner blocks, pediment with a lunette, three arched doors in the rusticated ground storey
+  for (const s of [1, -1]){
+    const xf = s > 0 ? 24.72 : -25.0, z0 = s > 0 ? -13.4 : -11.2, z1 = s > 0 ? 12.4 : 11.3, L = z1 - z0, zc = (z0 + z1)/2;
+    const F = {L, ux:0, uz:s, nx:s, nz:0, f:(u, y, d) => [xf + s*(d || 0), y, s > 0 ? z0 + u : z1 - u]};
+    // loggia: the shaded wall between the end piers with its windows, the four columns standing proud on a stylobate
+    const shade = {c:'#a8a193', m:0, lk:0.45};
+    quadP(B.p(shade), F.f(3.6, YB + 0.8, 0.03), F.f(L - 3.6, YB + 0.8, 0.03), F.f(L - 3.6, YE, 0.03), F.f(3.6, YE, 0.03));
+    for (let k = 0; k < 3; k++){ const u = 3.6 + (L - 7.2)*(k + 0.5)/3;
+      quadP(B.p(win), F.f(u - 1.2, 7.8, 0.06), F.f(u + 1.2, 7.8, 0.06), F.f(u + 1.2, 11.8, 0.06), F.f(u - 1.2, 11.8, 0.06));
+      quadP(B.p(win), F.f(u - 1.0, 12.8, 0.06), F.f(u + 1.0, 12.8, 0.06), F.f(u + 1.0, 15.6, 0.06), F.f(u - 1.0, 15.6, 0.06));
+      slabF(B.p(gr2), F, u - 1.5, u + 1.5, YB + 0.8, YB + 1.6, 0, 0.5); }
+    slabF(B.p(gr2), F, 3.0, L - 3.0, YB + 0.4, YB + 0.8, 0, 2.0);
+    colsP(B.p(gr), B.p(gr2), F, 4.8, L - 4.8, 4, 1.0, YB + 0.8, YE, 0.72, 12);
+    for (const u of [1.8, L - 1.8]) for (let y = YB + 1.6; y < YE - 1; y += 3.4){ const p = F.f(u, y, 0.08); boxP(B.p(gr2), 1.6, 1.4, 0.2, p[0], y, p[2], HP); }
+    slabF(B.p(gr2), F, -0.4, L + 0.4, YE, YE + 0.5, -0.2, 2.0); slabF(B.p(gr), F, -0.2, L + 0.2, YE + 0.5, YW - 0.6, -0.1, 1.9);
+    slabF(B.p(gr2), F, -0.6, L + 0.6, YW - 0.6, YW + 0.4, -0.3, 2.6);
+    slabF(B.p(gr), F, 0, L, YW + 0.4, YA, -2.2, 0.1); slabF(B.p(gr2), F, -0.2, L + 0.2, YA - 0.3, YA, -2.3, 0.3);
+    slabF(B.p(gr), F, 0, 3.0, YA, YA + 1.0, -2.2, 0.2); slabF(B.p(gr), F, L - 3.0, L, YA, YA + 1.0, -2.2, 0.2);
+    pedP(B.p(gr), F, 3.4, L - 3.4, YA, 27.2 - YA, -2.2, 0.15); pedP(B.p(gr2), F, 3.0, L - 3.0, YA - 0.05, 27.6 - YA, 0.15, 0.55);
+    archP(B.p(win), F, L/2, YA + 0.4, 3.0, 0.3, 0.17);
+    for (const du of [-3.3, 0, 3.3]){ archP(B.p(door), F, L/2 + du, 1.0, 2.3, 3.0, 0.07); archP(B.p(gr2), F, L/2 + du, 0.85, 2.9, 3.0, 0.03); }
+    // the broad flight of steps (front only) with its cheek blocks and lanterns
+    if (s > 0){ for (let k = 0; k < 6; k++) slabF(B.p(gr2), F, 2.4, L - 2.4, -1.5, 0.15*(k + 1), 0.02, 5.4 - k*0.75);
+      for (const u of [1.6, L - 1.6]){ slabF(B.p(gr), F, u - 1.4, u + 1.4, -1.5, 2.0, 0.02, 5.6); const p = F.f(u, 0, 4.6); lanternP(B, lamp, lampG, [p[0], 2.0, p[2]], 1.6); } }
+  }
+  B.flush(g);
+  return g; }};
+place('nyhudsoncourthouse');
 }

@@ -513,7 +513,7 @@ LANDMARKS.hkzenith_b = {zh:'尚翘峰第一座', en:'The Zenith Block 1', cat:'n
     znTower(B, P, y0 + 6, y1, LMCTX.rng);
     B.flush(g); return g; }};
 placeSub('hkzenith_b', 'hkzenith', cenA(D.hkzenith.b1));
-LANDMARKS.hkzenith_c = {zh:'旧湾仔街市（壹环）', en:'Old Wan Chai Market (One Wanchai)', cat:'old', r:33, h:152, label:false, lt:{m:1, c:'#ffe8c8', k:0.6},
+LANDMARKS.hkzenith_c = {zh:'旧湾仔街市（壹环）', en:'Old Wan Chai Market (One Wanchai)', cat:'old', r:33, h:152, lt:{m:1, c:'#ffe8c8', k:0.6},
   build(){
     const g = new THREE.Group(), B = mkB(), c = cenA(D.hkzenith.owp), Z = mkZ('hkzenith', 'owp', c), P = shiftP(D.hkzenith.owp, -c[0], -c[1]), Pt = shiftP(D.hkzenith.owt, -c[0], -c[1]);
     const y0 = Z.g0, yM = y0 + 12, yp = Z.top('owp'), yt0 = Z.base('owt'), y1 = Z.top('owt'), MW = '#efeadc', MW2 = '#ddd6c4', FIN = '#f7f4ea';

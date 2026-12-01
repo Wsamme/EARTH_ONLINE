@@ -1,18 +1,29 @@
 // ================= Alexandra, Labrador, Telok Blangah, Queenstown and Redhill (medium detail) =================
 
 // ---- Labrador Tower, Pasir Panjang Road (sglabradortower): 183 m, 34 floors, 2024 (Wikipedia list). Plan: OSM w1180610989 "Labrador Tower"
-// (a 61 x 40 m rectangle; the app's 52.7 m top is the old data). Estimates: lobby height, storey rhythm (34 floors in ~165 m of shaft),
-// the vertical fin rhythm, the open crown frame. Night: lit windows + crown.
+// (a 61 x 40 m rectangle; the app's 52.7 m top is the old data). The satellite view (oblique) shows dark bronze-tinted glass crossed by light
+// horizontal louvre bands on every storey, a recessed vertical slot dividing the long faces, a light grid-framed end face to the north-east
+// and planted terraces at that corner. Estimates: lobby height, storey rhythm (34 floors in ~165 m of shaft), slot position, terrace levels,
+// the crown. Night: lit windows + crown.
 {
 const C0 = pcen(D.lt.B[0].r), [M] = PD('lt', C0);
 K50('sglabradortower', '拉柏多大厦', 'Labrador Tower', D.lt.A, C0, {r:rOf([M.r]) + 2, h:183, lt:{m:1, c:'#f4f7ff', k:0.5}, build(){
   const g = new THREE.Group(), B = mkB(), P = M.r;
-  const GL = GLs('#4d6573', 4.8, 2.6), FR = STs('#d9dde0', 0.6), MUL = STs('#c8cdd1', 0.55);
-  shaft50(B, P, 172, {sty:'fin', gl:GL, fr:FR, mul:MUL, fh:4.8, bay:3.0, fd:0.7, fw:0.3, lob:12, par:0, plant:false});
-  // double-height lobby glazing with a canopy
-  lobby50(B, P, 0.3, 12, 0.8); bandAtP(B.p(FR), P, 11.4, 1.2, 0.2);
+  const GL = GLs('#3e3a36', 4.85, 2.6), LV = STs('#c9c6bf', 0.6), FR = STs('#d9dde0', 0.6), GLe = GLs('#56656c', 4.85, 2.2), SLOT = STs('#2a2a2a', 0.3);
+  const Y0 = 12, YT = 172, FH = (YT - Y0)/33;
+  baseP(B, P, Y0); lobby50(B, P, 0.3, Y0, 0.8); bandAtP(B.p(FR), P, Y0 - 0.6, 1.2, 0.2);
+  const E = edgesF(P), longI = E.map((e, i) => [e.L, i]).sort((a, b) => b[0] - a[0]).slice(0, 2).map(x => x[1]);
+  E.forEach((e, i) => { const col = longI.includes(i) ? GL : GLe; quadP(B.p(col), [e.a[0], Y0, e.a[1]], [e.b[0], Y0, e.b[1]], [e.b[0], YT, e.b[1]], [e.a[0], YT, e.a[1]]);
+    // louvre band per storey (long faces), a grid frame on the short faces
+    for (let y = Y0 + FH*0.5; y < YT - 0.5; y += FH) slabP(B.p(LV), rectO(0, e.L, y, y + 0.35), e.F, 0, longI.includes(i) ? 0.7 : 0.3);
+    if (!longI.includes(i)) for (let k = 1; k < 8; k++) slabP(B.p(FR), rectO(k*e.L/8 - 0.25, k*e.L/8 + 0.25, Y0, YT), e.F, 0, 0.4);
+    else slabP(B.p(SLOT), rectO(e.L*0.55 - 1.2, e.L*0.55 + 1.2, Y0, YT), e.F, 0.05, 0.2); });
+  capP(B.p(ROOF50), P, YT);
+  // planted corner terraces every ~8 storeys (north-east corner)
+  const ne = P.reduce((m, p) => (p[0] - p[1] > m[0] - m[1] ? p : m), P[0]);
+  for (let y = Y0 + FH*6; y < YT - 10; y += FH*8){ capP(B.p(GRN50), ringPts(ne[0] - Math.sign(ne[0])*3, ne[1] - Math.sign(ne[1])*3, 2.6, 6, 0), y + 0.3); }
   // crown: open frame round a set-back plant storey
-  crown50(B, P, 172, 183, FR, 3.0); blkP(B, scP(P, 0.6), 172, 179, MECH50, ROOF50);
+  crown50(B, P, YT, 183, FR, 3.0); blkP(B, scP(P, 0.6), YT, 179, MECH50, ROOF50);
   lavP(B.p(LAV50), P, 183.2);
   B.flush(g); return g; }});
 }
@@ -49,7 +60,8 @@ K50('sgalkaffmansion', '阿卡夫大厦', 'The Alkaff Mansion', D.akm.A, C0, {r:
   const MAIN = shP([[-27.7, -6.2], [-28.4, 2.8], [-19.4, 3.3], [-19.4, 17], [-6.2, 20.5], [-0.4, 16.5], [0.8, 4], [0.9, -5.3]], C0[0], C0[1]);
   const WING = shP([[11.6, -19.7], [28.3, -19.2], [27.1, -6.7], [21.8, -7.2], [21.0, -3.7], [10.3, -5]], C0[0], C0[1]);
   const TER = shP([[0.9, -5.3], [10.3, -5], [21.0, -3.7], [18.8, 5.8], [0.8, 4]], C0[0], C0[1]);
-  foundP(B.p(FOUND50), MAIN); foundP(B.p(FOUND50), WING); foundP(B.p(FOUND50), TER);
+  const tc = [-9 - C0[0], 11 - C0[1]], TUR0 = ringPts(tc[0], tc[1], 6.4, 8, PI/8);
+  foundP(B.p(FOUND50), MAIN); foundP(B.p(FOUND50), WING); foundP(B.p(FOUND50), TER); deepF(B, MAIN); deepF(B, WING); deepF(B, TER); deepF(B, TUR0);
   wallP(B.p(W), MAIN, 0.3, 8.6); capP(B.p(W), MAIN, 8.6);
   bandAtP(B.p(TR), MAIN, 4.1, 0.45, 0.15); bandAtP(B.p(TR), MAIN, 0.3, 0.8, 0.12);
   // arcaded verandah: round arches on both storeys, every ~3.2 m
@@ -58,7 +70,7 @@ K50('sgalkaffmansion', '阿卡夫大厦', 'The Alkaff Mansion', D.akm.A, C0, {r:
   // hip roof over the main block's west rectangle and a polygonal bay with a pyramidal roof on the south side
   const X = obb50(shP([[-27.7, -6.2], [-28.4, 2.8], [0.8, 4], [0.9, -5.3]], C0[0], C0[1])); hip50(B.p(RF), X.f, X.u0, X.u1, X.v0, X.v1, 8.6, 4.2, 1.0);
   const Y = obb50(shP([[-19.4, 3.3], [-19.4, 17], [-0.4, 16.5], [0.8, 4]], C0[0], C0[1])); hip50(B.p(RF), Y.f, Y.u0, Y.u1, Y.v0, Y.v1, 8.6, 4.0, 0.9);
-  const tc = [-9 - C0[0], 11 - C0[1]], TUR = ringPts(tc[0], tc[1], 6.4, 8, PI/8);
+  const TUR = TUR0;
   wallP(B.p(W), TUR, 0.3, 9.2); capP(B.p(W), TUR, 9.2); bandAtP(B.p(TR), TUR, 4.1, 0.45, 0.15);
   for (const e of edgesF(TUR)) { shapeP(B.p(DK), mv(rArchO(1.2, 3.0, 6), e.L/2, 0.6), e.F, 0.05); shapeP(B.p(GL), mv(rArchO(1.1, 2.8, 6), e.L/2, 4.9), e.F, 0.05); }
   latheP(B.p(RF), [[7.6, 9.2], [0.05, 14.0]], tc[0], tc[1], 8, PI/8);
@@ -78,7 +90,7 @@ const C0 = pcen(D.srt.B[0].r), [M] = PD('srt', C0);
 K50('sgsriruthra', '斯里鲁特拉卡里阿曼庙', 'Sri Ruthra Kaliamman Temple', D.srt.A, C0, {r:rOf([M.r]) + 2, h:16, lt:{m:0, c:'#ffe9c8', k:0.65, anim:'breathe'}, build(){
   const g = new THREE.Group(), B = mkB(), P = M.r;
   const W = STs('#efe4cf', 0.55), T = STs('#d8b98a', 0.5), RD = STs('#a8473a', 0.35), FIN = {c:'#c9a24a', m:0, lk:0.6}, DR = STs('#5a3f2a', 0.3);
-  foundP(B.p(FOUND50), P); wallP(B.p(W), P, 0.3, 6.5); capP(B.p(ROOF50), P, 6.5);
+  foundP(B.p(FOUND50), P); deepF(B, P); wallP(B.p(W), P, 0.3, 6.5); capP(B.p(ROOF50), P, 6.5);
   // parapet with small pavilion-like merlons, red and white bands
   bandAtP(B.p(RD), P, 0.3, 0.9, 0.1); bandAtP(B.p(T), P, 5.6, 0.5, 0.15);
   for (const [x, z, a] of alongP(P, 2.2)) boxP(B.p(T), 0.7, 1.0, 0.7, x, 6.5, z, -a);
@@ -136,16 +148,20 @@ K50('sgechelon', 'Echelon', 'Echelon', D.ech.A, C0, {r:rOf([MID.r, T1.r, T2.r, X
 // Night: warm interior glow.
 {
 const C0 = pcen(D.abc.B[0].r), [M] = PD('abc', C0);
-K50('sgabcmarket', 'ABC红砖巴刹', 'ABC Brickworks Market & Food Centre', D.abc.A, C0, {r:rOf([M.r]) + 3, h:9, lt:{m:0, c:'#ffe6b8', k:0.5}, build(){
+K50('sgabcmarket', 'ABC红砖巴刹', 'ABC Brickworks Market & Food Centre', D.abc.A, C0, {r:rOf([M.r]) + 6, h:9, lt:{m:0, c:'#ffe6b8', k:0.5}, build(){
   const g = new THREE.Group(), B = mkB(), P = M.r;
   const COL = STs('#d9d2c2', 0.5), RF = {c:'#8f877c', m:0, lk:0.3}, RF2 = {c:'#b9a27f', m:0, lk:0.3}, IN = {c:'#4a4740', m:0, glow:'#ffd9a0', gk:0.6}, FL = STs('#bdb5a7', 0.4);
   foundP(B.p(FOUND50), P); capP(B.p(FL), P, 0.35);
-  const X = obb50(P), f = X.f;
+  // the plan: a near-rectangular main hall and a triangular north wing
+  const Q = shP([[-43.3, -7.8], [45.7, -16], [39.2, 29], [-49.8, 19]], C0[0], C0[1]), TRI = shP([[-43.3, -7.8], [0.9, -41], [15.2, -18.5]], C0[0], C0[1]);
+  const X = obb50(Q), f = X.f;
   // columns on a grid, a low back-of-house core along the long axis
-  for (let u = X.u0 + 2; u <= X.u1 - 1.9; u += 6) for (let v = X.v0 + 2; v <= X.v1 - 1.9; v += 6){ const p = f.P(u, v); if (inPolyS(P, p[0], p[1])) boxP(B.p(COL), 0.5, 4.6, 0.5, p[0], 0.3, p[1], -X.ang); }
-  bxF(B.p(IN), f, X.u0 + 6, X.u1 - 6, 0.3, 3.2, -2.5, 2.5);
-  // roof: double-pitched over the whole rectangle (clipped to the plan by eaves), clerestory along the ridge
-  hipF(B.p(RF), f, X.u0, X.u1, X.v0, X.v1, 4.6, 2.4, 0.9, true);
-  bxF(B.p(IN), f, X.u0 + 1, X.u1 - 1, 7.0, 7.9, -1.6, 1.6); hipF(B.p(RF2), f, X.u0 + 1, X.u1 - 1, -1.6, 1.6, 7.9, 0.8, 0.5, true);
+  for (let u = X.u0 + 2; u <= X.u1 - 1.9; u += 6) for (let v = X.v0 + 2; v <= X.v1 - 1.9; v += 6){ const p = f.P(u, v); if (inPolyS(offP(P, 1), p[0], p[1])) boxP(B.p(COL), 0.5, 4.6, 0.5, p[0], 0.3, p[1], -X.ang); }
+  bxF(B.p(IN), f, X.u0 + 8, X.u1 - 8, 0.3, 3.2, -2.5, 2.5);
+  // roofs: a hip over the main hall with a clerestory along the ridge; a low flat roof with a parapet over the north wing
+  hipQ(B.p(RF), Q, 4.6, 2.4, 0.6);
+  const Qc = [[0.3, -0.06], [0.7, -0.06], [0.7, 0.06], [0.3, 0.06]].map(([a, c]) => { const lerp2 = (p, q, t) => [lerp(p[0], q[0], t), lerp(p[1], q[1], t)]; const top = lerp2(Q[0], Q[1], a), bot = lerp2(Q[3], Q[2], a); return lerp2(top, bot, 0.5 + c*2.5); });
+  wallP(B.p(IN), Qc, 5.6, 7.2); hipQ(B.p(RF2), Qc, 7.2, 0.9, 0.5);
+  wallP(B.p(COL), TRI, 0.3, 4.6); capP(B.p(RF), TRI, 4.6); wallP(B.p(COL), offP(TRI, -0.1), 4.6, 5.3);
   B.flush(g); return g; }});
 }

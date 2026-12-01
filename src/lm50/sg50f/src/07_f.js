@@ -45,3 +45,14 @@ const hip50 = (o, f, u0, u1, v0, v1, y, h, ov) => hipF(o, f, u0, u1, v0, v1, y, 
 // plan polygon reduced to its oriented bounding rectangle: returns {f, u0, u1, v0, v1, ang} (angle of its longest edge)
 function obb50(P){ let best = 0, bi = 0; for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i + 1) % P.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L > best){ best = L; bi = i; } }
   const ang = edgeAng(P, bi), c = pcen(P), X = uvBox([P], c[0], c[1], ang); X.ang = ang; return X; }
+// a horizontal bar from p to q at height y, kept only where it lies inside plan P (2 m pieces)
+function clipSeg(o, P, p, q, y, r){ const L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.ceil(L/2)); let s0 = -1;
+  for (let k = 0; k <= n; k++){ const t = k/n, x = lerp(p[0], q[0], t), z = lerp(p[1], q[1], t), ins = k < n && inPolyS(P, lerp(p[0], q[0], (k + 0.5)/n), lerp(p[1], q[1], (k + 0.5)/n));
+    if (ins && s0 < 0) s0 = t; if (!ins && s0 >= 0){ segP(o, [lerp(p[0], q[0], s0), y, lerp(p[1], q[1], s0)], [x, y, z], r, 4); s0 = -1; } } }
+// hip roof over an arbitrary quadrilateral Q (corners in order; Q[0]-Q[1] and Q[2]-Q[3] the long sides), eaves at y, rise h, overhang ov
+function hipQ(o, Q, y, h, ov){ const P = ov ? offP(Q, -ov) : Q, [A, B2, C, Dd] = P.map(p => [p[0], y, p[1]]);
+  const m1 = [(A[0] + Dd[0])/2, (A[2] + Dd[2])/2], m2 = [(B2[0] + C[0])/2, (B2[2] + C[2])/2], L = Math.hypot(m2[0] - m1[0], m2[1] - m1[1]), w = (Math.hypot(Dd[0] - A[0], Dd[2] - A[2]) + Math.hypot(C[0] - B2[0], C[2] - B2[2]))/4, t = Math.min(0.45, w/L);
+  const r1 = [lerp(m1[0], m2[0], t), y + h, lerp(m1[1], m2[1], t)], r2 = [lerp(m1[0], m2[0], 1 - t), y + h, lerp(m1[1], m2[1], 1 - t)];
+  quadP(o, A, r1, r2, B2); quadP(o, C, r2, r1, Dd); triP(o, Dd, r1, A); triP(o, B2, r2, C); }
+// deeper foundation skirt for buildings on sloping ground (hill sites): down to y = -14
+const deepF = (B, P) => wallP(B.p(FOUND50), P, -14, -4.9);

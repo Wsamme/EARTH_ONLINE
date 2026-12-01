@@ -11,7 +11,7 @@
 // number and placement of the corner kiosks and bay windows, granite and mosaic tones. Buildings only, no figures. Night: warm floodlight.
 {
 const C0 = pcen(D.sikh.B[0].r), [M] = PD('sikh', C0), MB = PO(M.p, 'w439336839').r, AN = PO(M.p, 'w700265593').r, DR = PO(M.p, 'w700265592').r;
-K50('sgcentralsikh', '中央锡克庙', 'Central Sikh Temple', D.sikh.A, C0, {r:rOf([M.r]), h:24, lt:{m:0, c:'#fff1dc', k:0.75, anim:'breathe'}, build(){
+K50('sgcentralsikh', '中央锡克庙', 'Central Sikh Temple', D.sikh.A, C0, {r:rOf([M.r]) + 2, h:24, lt:{m:0, c:'#fff1dc', k:0.75, anim:'breathe'}, build(){
   const g = new THREE.Group(), B = mkB();
   const GRAN = {c:'#d8b2a6', m:0, lk:0.6}, GRAN2 = {c:'#c99f93', m:0, lk:0.55}, TRIM = {c:'#f1e8e0', m:0, lk:0.65}, MOS = {c:'#f4f3ef', m:0, lk:0.8},
     GOLD = {c:'#d6b04c', m:0, glow:'#ffd27a', gk:0.35}, WIN = {c:'#3b3f48', m:0, glow:'#ffdca6', gk:0.85}, GLA = GLs('#3d4a55', 3.4, 2.0), ROOF = '#b7b1aa', STEP = '#d9d3ca';
@@ -34,7 +34,9 @@ K50('sgcentralsikh', '中央锡克庙', 'Central Sikh Temple', D.sikh.A, C0, {r:
       if (long && (k === 2 || k === n - 3)) continue;                      // bay windows sit there
       shapeP(B.p(WIN), rectO(um - 0.8, um + 0.8, 1.6, 3.4), e.F, 0.05);
       shapeP(B.p(WIN), mv(ogArchO(0.85, 3.4, 6), um, 4.6), e.F, 0.05);
-      slabP(B.p(TRIM), mv(ogArchO(1.1, 3.75, 6), um, 4.45), e.F, 0.0, 0.03); } }
+      slabP(B.p(TRIM), mv(ogArchO(1.1, 3.75, 6), um, 4.45), e.F, 0.0, 0.03);
+      // canopies (chajja): thin sloping hoods over the ground-floor windows
+      { const a = e.F(um - 1.05, 3.65, 0), b = e.F(um + 1.05, 3.65, 0), c2 = e.F(um + 1.05, 3.45, 0.75), d2 = e.F(um - 1.05, 3.45, 0.75); quadP(B.p(TRIM), a, b, c2, d2); } } }
   // ---- ornamented bay windows (jharokha) on the two long faces: projecting box on brackets, cusped openings, small dome ----
   for (const e of edgesF(MB)){ if (e.L < 30) continue; const n = Math.max(2, Math.round(e.L/4.2)), bw = e.L/n;
     for (const k of [2, n - 3]){ const um = (k + 0.5)*bw, F = e.F;

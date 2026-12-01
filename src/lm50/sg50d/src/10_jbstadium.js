@@ -7,6 +7,7 @@
 // unnamed footprint 30 m from the anchor that the row's `unc` points to), the gallery stand OSM w407288206 (building=stadium) on the
 // north-east side, the pitch OSM w433784770 between them; the block behind the north-west goal (OSM w420392225, app 17.5 m) and the
 // low structure behind the south-east goal (app 6.3 m) stand inside the stadium hull and are modelled plainly at their data heights.
+// The pitch: OSM w433784770 outline, markings to the Laws of the Game, mowing stripes (estimate).
 // Estimates (not published): stand section (rake, 11 m top row, 14.9 m back block = app height), roof height ~18 m, the arch's rise
 // (~34 m) and hanger spacing, the open (unroofed) gallery terrace, seat and steel colours, floodlight rows on the roof edge. The screens
 // and scoreboard show plain dark panels (no text).
@@ -75,6 +76,21 @@ K50('sgjbstadium', '惹兰勿刹体育场', 'Jalan Besar Stadium', D.jbs.A, C0, 
     const m = P(0.5, 1.02, 0), ang = Math.atan2(fb[1] - fa[1], fb[0] - fa[0]);
     for (const d of [-4.5, 4.5]) boxP(B.p(CAB), 0.5, 13, 0.5, m[0] + Math.cos(ang)*d, 0.3, m[2] + Math.sin(ang)*d);
     boxP(B.p(SCR), 11, 5.2, 0.6, m[0], 8.2, m[2], -ang); boxP(B.p(CAB), 11.6, 0.4, 0.8, m[0], 13.4, m[2], -ang); }
+  // ---- the pitch (OSM w433784770 field, 115 x 74 m with run-offs; the playing area 98 x 63.5 m, natural grass since 2025): turf with
+  // mowing stripes and the standard white markings, on a thin skirt so it never floats over lower ground ----
+  { const pc = [12.9, -4.0], pa = Math.atan2(62.7 - -19.0, 26.9 - -54.1), f = frame(pc[0], pc[1], pa), GR = {c:'#5f8f48', m:0, lk:0.15}, GR2 = {c:'#6a9a52', m:0, lk:0.15}, LN = {c:'#f4f4ee', m:0, lk:0.3}, Y = 0.08;
+    const FLD = polyF(f, rectO(-57, 57, -36.5, 36.5)); capP(B.p(GR), FLD, Y - 0.01); wallP(B.p(GR), FLD, -2, Y - 0.01);
+    for (let i = 0; i < 14; i += 2){ const u = -49 + i*7; capP(B.p(GR2), polyF(f, rectO(u, u + 7, -31.75, 31.75)), Y); }
+    const ln = (u0, u1, v0, v1) => capP(B.p(LN), polyF(f, rectO(u0, u1, v0, v1)), Y + 0.01), w = 0.12;
+    ln(-49, 49, -31.75, -31.75 + w); ln(-49, 49, 31.75 - w, 31.75); ln(-49, -49 + w, -31.75, 31.75); ln(49 - w, 49, -31.75, 31.75); ln(-w/2, w/2, -31.75, 31.75);
+    for (const s of [-1, 1]){ const ug = s*49; ln(Math.min(ug, ug - s*16.5), Math.max(ug, ug - s*16.5), -20.16, -20.16 + w); ln(Math.min(ug, ug - s*16.5), Math.max(ug, ug - s*16.5), 20.16 - w, 20.16);
+      ln(Math.min(ug - s*16.5, ug - s*16.5 + s*w), Math.max(ug - s*16.5, ug - s*16.5 + s*w), -20.16, 20.16);
+      ln(Math.min(ug, ug - s*5.5), Math.max(ug, ug - s*5.5), -9.16, -9.16 + w); ln(Math.min(ug, ug - s*5.5), Math.max(ug, ug - s*5.5), 9.16 - w, 9.16);
+      ln(Math.min(ug - s*5.5, ug - s*5.5 + s*w), Math.max(ug - s*5.5, ug - s*5.5 + s*w), -9.16, 9.16);
+      // goals: posts and crossbar 7.32 x 2.44 m
+      for (const v of [-3.66, 3.66]){ const p = f(ug + s*0.1, 0, v); segP(B.p(LN), [p[0], Y, p[2]], [p[0], Y + 2.44, p[2]], 0.06, 6); }
+      segP(B.p(LN), f(ug + s*0.1, Y + 2.44, -3.66), f(ug + s*0.1, Y + 2.44, 3.66), 0.06, 6); }
+    { const C = []; for (let i = 0; i <= 32; i++){ const a = i/32*TAU; C.push(f(Math.cos(a)*9.15, Y + 0.012, Math.sin(a)*9.15)); } for (let i = 0; i < 32; i++){ const a = C[i], b = C[i+1], ia = f(Math.cos(i/32*TAU)*9.03, Y + 0.012, Math.sin(i/32*TAU)*9.03), ib = f(Math.cos((i+1)/32*TAU)*9.03, Y + 0.012, Math.sin((i+1)/32*TAU)*9.03); quadP(B.p(LN), ia, a, b, ib); } } }
   // ---- the block behind the north-west goal (OSM w420392225, app 17.5 m) and the low structure behind the south-east goal (app 6.3 m) ----
   foundP(B.p(FOUND50), NB.r, 0.3); wallP(B.p(CON), NB.r, 0.3, 17.5); capP(B.p(ROOF50), NB.r, 17.5); winP(B, NB.r, 1.0, 17, 3.6, 3.0, 1.8, 1.6, GLA, {minL:5}); wallP(B.p(CON), offP(NB.r, -0.1), 17.5, 18.4);
   { const S = [[69.4, 26.6], [67.2, 23.6], [25.9, 65.1], [28.4, 67.4]]; foundP(B.p(FOUND50), S, 0.3); wallP(B.p(CON2), S, 0.3, 6.3); capP(B.p(ROOF50), S, 6.3);

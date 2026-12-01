@@ -370,6 +370,7 @@ D.mdk = {"A":[1.30421,103.86837],"L":[[2,"Nicoll Highway",[[-220.4,135.9,7.2],[-
 // unnamed footprint 30 m from the anchor that the row's `unc` points to), the gallery stand OSM w407288206 (building=stadium) on the
 // north-east side, the pitch OSM w433784770 between them; the block behind the north-west goal (OSM w420392225, app 17.5 m) and the
 // low structure behind the south-east goal (app 6.3 m) stand inside the stadium hull and are modelled plainly at their data heights.
+// The pitch: OSM w433784770 outline, markings to the Laws of the Game, mowing stripes (estimate).
 // Estimates (not published): stand section (rake, 11 m top row, 14.9 m back block = app height), roof height ~18 m, the arch's rise
 // (~34 m) and hanger spacing, the open (unroofed) gallery terrace, seat and steel colours, floodlight rows on the roof edge. The screens
 // and scoreboard show plain dark panels (no text).
@@ -438,6 +439,21 @@ K50('sgjbstadium', '惹兰勿刹体育场', 'Jalan Besar Stadium', D.jbs.A, C0, 
     const m = P(0.5, 1.02, 0), ang = Math.atan2(fb[1] - fa[1], fb[0] - fa[0]);
     for (const d of [-4.5, 4.5]) boxP(B.p(CAB), 0.5, 13, 0.5, m[0] + Math.cos(ang)*d, 0.3, m[2] + Math.sin(ang)*d);
     boxP(B.p(SCR), 11, 5.2, 0.6, m[0], 8.2, m[2], -ang); boxP(B.p(CAB), 11.6, 0.4, 0.8, m[0], 13.4, m[2], -ang); }
+  // ---- the pitch (OSM w433784770 field, 115 x 74 m with run-offs; the playing area 98 x 63.5 m, natural grass since 2025): turf with
+  // mowing stripes and the standard white markings, on a thin skirt so it never floats over lower ground ----
+  { const pc = [12.9, -4.0], pa = Math.atan2(62.7 - -19.0, 26.9 - -54.1), f = frame(pc[0], pc[1], pa), GR = {c:'#5f8f48', m:0, lk:0.15}, GR2 = {c:'#6a9a52', m:0, lk:0.15}, LN = {c:'#f4f4ee', m:0, lk:0.3}, Y = 0.08;
+    const FLD = polyF(f, rectO(-57, 57, -36.5, 36.5)); capP(B.p(GR), FLD, Y - 0.01); wallP(B.p(GR), FLD, -2, Y - 0.01);
+    for (let i = 0; i < 14; i += 2){ const u = -49 + i*7; capP(B.p(GR2), polyF(f, rectO(u, u + 7, -31.75, 31.75)), Y); }
+    const ln = (u0, u1, v0, v1) => capP(B.p(LN), polyF(f, rectO(u0, u1, v0, v1)), Y + 0.01), w = 0.12;
+    ln(-49, 49, -31.75, -31.75 + w); ln(-49, 49, 31.75 - w, 31.75); ln(-49, -49 + w, -31.75, 31.75); ln(49 - w, 49, -31.75, 31.75); ln(-w/2, w/2, -31.75, 31.75);
+    for (const s of [-1, 1]){ const ug = s*49; ln(Math.min(ug, ug - s*16.5), Math.max(ug, ug - s*16.5), -20.16, -20.16 + w); ln(Math.min(ug, ug - s*16.5), Math.max(ug, ug - s*16.5), 20.16 - w, 20.16);
+      ln(Math.min(ug - s*16.5, ug - s*16.5 + s*w), Math.max(ug - s*16.5, ug - s*16.5 + s*w), -20.16, 20.16);
+      ln(Math.min(ug, ug - s*5.5), Math.max(ug, ug - s*5.5), -9.16, -9.16 + w); ln(Math.min(ug, ug - s*5.5), Math.max(ug, ug - s*5.5), 9.16 - w, 9.16);
+      ln(Math.min(ug - s*5.5, ug - s*5.5 + s*w), Math.max(ug - s*5.5, ug - s*5.5 + s*w), -9.16, 9.16);
+      // goals: posts and crossbar 7.32 x 2.44 m
+      for (const v of [-3.66, 3.66]){ const p = f(ug + s*0.1, 0, v); segP(B.p(LN), [p[0], Y, p[2]], [p[0], Y + 2.44, p[2]], 0.06, 6); }
+      segP(B.p(LN), f(ug + s*0.1, Y + 2.44, -3.66), f(ug + s*0.1, Y + 2.44, 3.66), 0.06, 6); }
+    { const C = []; for (let i = 0; i <= 32; i++){ const a = i/32*TAU; C.push(f(Math.cos(a)*9.15, Y + 0.012, Math.sin(a)*9.15)); } for (let i = 0; i < 32; i++){ const a = C[i], b = C[i+1], ia = f(Math.cos(i/32*TAU)*9.03, Y + 0.012, Math.sin(i/32*TAU)*9.03), ib = f(Math.cos((i+1)/32*TAU)*9.03, Y + 0.012, Math.sin((i+1)/32*TAU)*9.03); quadP(B.p(LN), ia, a, b, ib); } } }
   // ---- the block behind the north-west goal (OSM w420392225, app 17.5 m) and the low structure behind the south-east goal (app 6.3 m) ----
   foundP(B.p(FOUND50), NB.r, 0.3); wallP(B.p(CON), NB.r, 0.3, 17.5); capP(B.p(ROOF50), NB.r, 17.5); winP(B, NB.r, 1.0, 17, 3.6, 3.0, 1.8, 1.6, GLA, {minL:5}); wallP(B.p(CON), offP(NB.r, -0.1), 17.5, 18.4);
   { const S = [[69.4, 26.6], [67.2, 23.6], [25.9, 65.1], [28.4, 67.4]]; foundP(B.p(FOUND50), S, 0.3); wallP(B.p(CON2), S, 0.3, 6.3); capP(B.p(ROOF50), S, 6.3);
@@ -457,7 +473,7 @@ K50('sgjbstadium', '惹兰勿刹体育场', 'Jalan Besar Stadium', D.jbs.A, C0, 
 // number and placement of the corner kiosks and bay windows, granite and mosaic tones. Buildings only, no figures. Night: warm floodlight.
 {
 const C0 = pcen(D.sikh.B[0].r), [M] = PD('sikh', C0), MB = PO(M.p, 'w439336839').r, AN = PO(M.p, 'w700265593').r, DR = PO(M.p, 'w700265592').r;
-K50('sgcentralsikh', '中央锡克庙', 'Central Sikh Temple', D.sikh.A, C0, {r:rOf([M.r]), h:24, lt:{m:0, c:'#fff1dc', k:0.75, anim:'breathe'}, build(){
+K50('sgcentralsikh', '中央锡克庙', 'Central Sikh Temple', D.sikh.A, C0, {r:rOf([M.r]) + 2, h:24, lt:{m:0, c:'#fff1dc', k:0.75, anim:'breathe'}, build(){
   const g = new THREE.Group(), B = mkB();
   const GRAN = {c:'#d8b2a6', m:0, lk:0.6}, GRAN2 = {c:'#c99f93', m:0, lk:0.55}, TRIM = {c:'#f1e8e0', m:0, lk:0.65}, MOS = {c:'#f4f3ef', m:0, lk:0.8},
     GOLD = {c:'#d6b04c', m:0, glow:'#ffd27a', gk:0.35}, WIN = {c:'#3b3f48', m:0, glow:'#ffdca6', gk:0.85}, GLA = GLs('#3d4a55', 3.4, 2.0), ROOF = '#b7b1aa', STEP = '#d9d3ca';
@@ -480,7 +496,9 @@ K50('sgcentralsikh', '中央锡克庙', 'Central Sikh Temple', D.sikh.A, C0, {r:
       if (long && (k === 2 || k === n - 3)) continue;                      // bay windows sit there
       shapeP(B.p(WIN), rectO(um - 0.8, um + 0.8, 1.6, 3.4), e.F, 0.05);
       shapeP(B.p(WIN), mv(ogArchO(0.85, 3.4, 6), um, 4.6), e.F, 0.05);
-      slabP(B.p(TRIM), mv(ogArchO(1.1, 3.75, 6), um, 4.45), e.F, 0.0, 0.03); } }
+      slabP(B.p(TRIM), mv(ogArchO(1.1, 3.75, 6), um, 4.45), e.F, 0.0, 0.03);
+      // canopies (chajja): thin sloping hoods over the ground-floor windows
+      { const a = e.F(um - 1.05, 3.65, 0), b = e.F(um + 1.05, 3.65, 0), c2 = e.F(um + 1.05, 3.45, 0.75), d2 = e.F(um - 1.05, 3.45, 0.75); quadP(B.p(TRIM), a, b, c2, d2); } } }
   // ---- ornamented bay windows (jharokha) on the two long faces: projecting box on brackets, cusped openings, small dome ----
   for (const e of edgesF(MB)){ if (e.L < 30) continue; const n = Math.max(2, Math.round(e.L/4.2)), bw = e.L/n;
     for (const k of [2, n - 3]){ const um = (k + 0.5)*bw, F = e.F;
@@ -1009,7 +1027,7 @@ K50('sgrevenue', '税务局大厦', 'Revenue House', D.rev.A, C0, {r:rOf([M.r]),
 // 4-level podium w679446341.
 {
 const C0 = pcen(D.hdb.B[0].r), [M] = PD('hdb', C0);
-K50('sghdbhub', '建屋发展局大厦', 'HDB Hub', D.hdb.A, C0, {r:rOf([M.r]), h:96, lt:{m:1, c:'#eef6ff', k:0.5}, build(){
+K50('sghdbhub', '建屋发展局大厦', 'HDB Hub', D.hdb.A, C0, {r:rOf([M.r]) + 2, h:96, lt:{m:1, c:'#eef6ff', k:0.5}, build(){
   const g = new THREE.Group(), B = mkB();
   const CON = STs('#e9e0e1', 0.35), CONW = STs('#f5f5f1', 0.35), GLB = GLs('#b4dce8', 3.3, 1.8), GL = GLs('#4f6470', 3.3, 2.0), MUL = STs('#d9dcdc', 0.3);
   const st = {w320899807:'core', w320899577:'core', w679446338:'glass', w679446340:'glass', w679446337:'side', w679446339:'side', w679446342:'glass', w320899808:'glass', w320899806:'crown', w320899576:'crown', w679446341:'pod'};
@@ -1055,7 +1073,7 @@ K50('sgshawplaza_b', '邵氏广场', 'Shaw Plaza (Balestier)', D.shaw.A, C0, {r:
 // upper block with a planted roof; the unnamed podium parts to 27 m, one raised from 4.2 m).
 {
 const C0 = pcen(D.sq2.B[0].r), [M] = PD('sq2', C0);
-K50('sgsquare2', 'Square 2', 'Square 2', D.sq2.A, C0, {r:rOf([M.r]), h:43, lt:{m:1, c:'#e6efff', k:0.5}, build(){
+K50('sgsquare2', 'Square 2', 'Square 2', D.sq2.A, C0, {r:rOf([M.r]) + 2, h:43, lt:{m:1, c:'#e6efff', k:0.5}, build(){
   const g = new THREE.Group(), B = mkB();
   const MET = STs('#ced4e2', 0.35), MET2 = STs('#aeb5c2', 0.3), GL = GLs('#4c5f70', 4.0, 2.4), GRN = {c:'#2b5926', m:0, lk:0.1};
   for (const q of M.p){

@@ -93,7 +93,7 @@ K50('sgrevenue', '税务局大厦', 'Revenue House', D.rev.A, C0, {r:rOf([M.r]),
 // 4-level podium w679446341.
 {
 const C0 = pcen(D.hdb.B[0].r), [M] = PD('hdb', C0);
-K50('sghdbhub', '建屋发展局大厦', 'HDB Hub', D.hdb.A, C0, {r:rOf([M.r]), h:96, lt:{m:1, c:'#eef6ff', k:0.5}, build(){
+K50('sghdbhub', '建屋发展局大厦', 'HDB Hub', D.hdb.A, C0, {r:rOf([M.r]) + 2, h:96, lt:{m:1, c:'#eef6ff', k:0.5}, build(){
   const g = new THREE.Group(), B = mkB();
   const CON = STs('#e9e0e1', 0.35), CONW = STs('#f5f5f1', 0.35), GLB = GLs('#b4dce8', 3.3, 1.8), GL = GLs('#4f6470', 3.3, 2.0), MUL = STs('#d9dcdc', 0.3);
   const st = {w320899807:'core', w320899577:'core', w679446338:'glass', w679446340:'glass', w679446337:'side', w679446339:'side', w679446342:'glass', w320899808:'glass', w320899806:'crown', w320899576:'crown', w679446341:'pod'};
@@ -139,7 +139,7 @@ K50('sgshawplaza_b', '邵氏广场', 'Shaw Plaza (Balestier)', D.shaw.A, C0, {r:
 // upper block with a planted roof; the unnamed podium parts to 27 m, one raised from 4.2 m).
 {
 const C0 = pcen(D.sq2.B[0].r), [M] = PD('sq2', C0);
-K50('sgsquare2', 'Square 2', 'Square 2', D.sq2.A, C0, {r:rOf([M.r]), h:43, lt:{m:1, c:'#e6efff', k:0.5}, build(){
+K50('sgsquare2', 'Square 2', 'Square 2', D.sq2.A, C0, {r:rOf([M.r]) + 2, h:43, lt:{m:1, c:'#e6efff', k:0.5}, build(){
   const g = new THREE.Group(), B = mkB();
   const MET = STs('#ced4e2', 0.35), MET2 = STs('#aeb5c2', 0.3), GL = GLs('#4c5f70', 4.0, 2.4), GRN = {c:'#2b5926', m:0, lk:0.1};
   for (const q of M.p){

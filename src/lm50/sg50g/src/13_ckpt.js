@@ -27,6 +27,7 @@ function ckptBuild(k, C0, L){ return function(){
       if (A > 900) solarP(B.p(PV), P, b.h, HA, 3.4, 2.8, 0); continue; }
     foundP(B.p(FOUND50), P); wallP(B.p(A > 5000 ? W2 : W), P, 0.3, b.h); capP(B.p(RF), P, b.h); wallP(B.p(W), P, b.h, b.h + 1.0);
     if (b.h > 6) for (let y = 4.2; y < b.h - 1.5; y += 4.2) bandAtP(B.p(GL), P, y - 2.8, 2.4, 0.06);
+    if (b.h > 6) facadeP(B, P, 0.3, b.h, {mul:W2, bay:4.5, fd:0.3, fw:0.12, fh:4.2, bands:false});
     if (A > 5000){ // long vehicle hall: open lane bays along the sides at ground, clerestory band, solar rows on the roof
       for (const e of edgesF(P)){ if (e.L < 60) continue; const n = Math.round(e.L/12); for (let i = 0; i < n; i++) fbox(B.p(SOF), e.F, i*e.L/n + 1.2, (i + 1)*e.L/n - 1.2, 0.3, 5.6, 0.02, 0.06); }
       solarP(B.p(PV), P, b.h + 0.05, HA, 3.4, 2.8, 0); }

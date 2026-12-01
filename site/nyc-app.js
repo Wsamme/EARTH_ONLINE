@@ -33045,6 +33045,11 @@ if (typeof HOOKS !== 'undefined') HOOKS.frame.push((t, dt) => { try { SGPhys.ste
 // city, leave the car), the escape mission through 4-6 checkpoints on real roads (beacons, rings, the HUD arrow, SGNav destination and
 // markers), the creature cutting the player off on the route ahead (18_block.js: block points, waiting at junctions, crossing the road,
 // a tower toppled onto it; the flyer swoops in from ahead), a difficulty ramp per checkpoint.
+// v48 (lm50mech): the mech mode (lm50mech/mech/mech.js, window.SGMech) fights the creature. Only in a game started with start({mech:
+// {hp}}) (goal 'mech') the creature can be hurt (SGKaiju.damage) and defeated (it topples over, crushing the blocks it lands on);
+// every other mode is unchanged. Added: damage(h), onEvent(cb), status().mech, setTargets keeps hl / hw / h (the target's box),
+// the 机甲 Mech choice next to Drive / Fly / Watch (shown only when window.SGMech exists; Play hands over to SGMech.play), #mech is
+// left to the mech module. The hand-edited block is marked [v48 mech] (the src/*.js copies of mk.sh are not on this machine).
 // Integration: lm25/kaiju/kaiju.js is built from src/*.js (lm25/kaiju/mk.sh; v31: lm28/kaiju3/mk.sh lists the new files in order).
 {
 
@@ -38550,7 +38555,7 @@ const KG = (() => {
     nyc:[{zh:'乔治·华盛顿大桥', en:'George Washington Bridge', ll:[40.8517, -73.9527]}, {zh:'韦拉扎诺海峡大桥', en:'Verrazzano-Narrows Bridge', ll:[40.6066, -74.0447]}, {zh:'肯尼迪机场', en:'JFK Airport', ll:[40.6413, -73.7781]}, {zh:'拉瓜迪亚机场', en:'LaGuardia Airport', ll:[40.7769, -73.8740]}]};
   // v31: survive 10 minutes on every difficulty (the difficulty sets how fast and how often it strikes)
   const DIFFN = [['简单', 'Easy'], ['普通', 'Normal'], ['困难', 'Hard']], SURV = [600, 600, 600];
-  const G = {on:false, remote:false, diff:1, goal:'survive', veh:'drive', seed:1, t:0, sim:null, O:KC.mkOut(), P:null, buf:[], rt:null, targets:null, localId:'local',
+  const G = {cbE:[], mech:null, dead:null, knock:null, on:false, remote:false, diff:1, goal:'survive', veh:'drive', seed:1, t:0, sim:null, O:KC.mkOut(), P:null, buf:[], rt:null, targets:null, localId:'local',
     cbD:[], cbC:[], destroyedN:0, clock:0, clockSet:false, dist:0, lastP:null, exit:null, result:null, caught:null, catchT:0, tint:0, tintGoal:0, wxPrev:null, trfPrev:null, shakeT:0, nearN:0, throwN:0,
     feetPh:[0, 0], lastK:0, lastP2:0, dripAcc:0, built:false, root:null, ms:0, msMax:0, frames:0, events:[], proxy:null, savedCam:null, hud:null, stateOut:null, lastFoot:[0, 0],
     sp:'cthulhu', SP:null, spReq:'cthulhu', ctx:null, models:{}, put:null, cpSkips:0};
@@ -38608,6 +38613,7 @@ const KG = (() => {
     const P = G.P, fl = G.on && P && P.fl > 0 ? P.fl : 0;
     if (fl > 0){ const u = 1 - fl, a = 0.045*Math.sin(PI*Math.min(1, u*2.4))*fl + 0.005*Math.sin(G.t*29)*fl;
       _fa.set(-(P.fly || 0), 0, -(P.flx || 0)); if (_fa.lengthSq() > 1e-6){ _fa.normalize(); _fq.setFromAxisAngle(_fa, a); K.root.quaternion.premultiply(_fq); } }
+    if (G.dead) deadTilt(K);     // [v48 mech]
     K.root.updateMatrixWorld(true);
     if (K.place) K.place(O, P);
   }
@@ -38620,6 +38626,8 @@ const KG = (() => {
     G.spReq = o.species || (o.remote ? G.sp : 'cthulhu'); useSp(resolveSp(G.spReq, G.seed));
     ensureModel(G.sp); KW.wrapSkip();
     G.remote = !!o.remote; G.localId = o.localId || G.localId || 'local'; G.targets = null; G.buf.length = 0; G.rt = null;
+    // [v48 mech] a mech fight: the creature has hit points (only here)
+    G.dead = null; G.knock = null; G.mech = o.mech && !G.remote ? {hp:Math.max(1, +o.mech.hp || 6000), max:Math.max(1, +o.mech.hp || 6000), hits:0, lastT:-9} : null;
     G.t = 0; G.dist = 0; G.lastP = null; G.result = null; G.caught = null; G.catchT = 0; G.destroyedN = 0; G.events.length = 0; G.lastK = 0; G.lastP2 = 0; G.feetPh = [0.5, 0.5]; G.shake = 0; G.nearN = 0; G.throwN = 0; G.obHits = 0; TCM.tc = null; obsReg();
     SHK.rum = SHK.jol = SHK.rumS = SHK.jolS = 0; if (!TR.loaded) loadTR(); SHK.lv = TR.shake; G.hindN = 0; G.armyHits = 0;
     if (o.keep !== true && !G.remote) KW.restore();
@@ -38638,7 +38646,7 @@ const KG = (() => {
     KFX.siren(true); G.sirenT = 32;
     // v33: the escape route through checkpoints (falls back to the single extraction point when the map has no roads for it)
     const cpOk = cpStart(T); if (!cpOk && G.exit && G.exit.cp) G.exit = null; navOn(true);
-    hudShow(true); hudTitle(); textSync(); toast(cpOk ? `它从水下醒来……穿过 ${CP.list.length - 1} 个检查点逃出去！ · It wakes… Escape through ${CP.list.length - 1} checkpoints!` : '它从水下醒来…… · It wakes beneath the water…', 4);
+    hudShow(!G.mech); hudTitle(); textSync(); toast(cpOk ? `它从水下醒来……穿过 ${CP.list.length - 1} 个检查点逃出去！ · It wakes… Escape through ${CP.list.length - 1} checkpoints!` : '它从水下醒来…… · It wakes beneath the water…', 4);
     return true;
   }
   function stop(quiet){
@@ -38648,7 +38656,7 @@ const KG = (() => {
     SHK.rum = SHK.jol = SHK.rumS = SHK.jolS = 0;
     try { if (G.wxPrev && window.SGWx && SGWx.set) SGWx.set(G.wxPrev, false); } catch (e){ /* */ } G.wxPrev = null;
     try { if (G.trfPrev && window.SGTraffic && SGTraffic.setDensity) SGTraffic.setDensity(1); } catch (e){ /* */ } G.trfPrev = null;
-    caughtEnd(); hudShow(false); resultHide(); cpEnd(); askHide();
+    caughtEnd(); hudShow(false); resultHide(); cpEnd(); askHide(); G.dead = null; G.knock = null; G.mech = null;
     return true;
   }
   // ---- contract helpers
@@ -38677,7 +38685,7 @@ const KG = (() => {
     if (G.rt > b.t){ const ex = Math.min(0.6, G.rt - b.t), tr = G.SP.travel ? G.SP.travel(b) : b.hdg; RS.x = b.x + Math.sin(tr)*b.v*ex; RS.y = b.y + Math.cos(tr)*b.v*ex; RS.g = (b.g + ex*b.v/G.SP.strideOf(b.v, b)) % 1; RS.t = b.t + ex; }
     return RS;
   }
-  function setTargets(L){ G.targets = Array.isArray(L) && L.length ? L.filter(t => t && isFinite(t.x) && isFinite(t.y)).map(t => { const o = {id:t.id == null ? 'p' : t.id, x:+t.x, y:+t.y, z:+t.z || 0, nocatch:!!t.nocatch}; if (isFinite(t.psi)) o.psi = +t.psi; if (t.kind) o.kind = String(t.kind); return o; }) : null; return G.targets ? G.targets.length : 0; }
+  function setTargets(L){ G.targets = Array.isArray(L) && L.length ? L.filter(t => t && isFinite(t.x) && isFinite(t.y)).map(t => { const o = {id:t.id == null ? 'p' : t.id, x:+t.x, y:+t.y, z:+t.z || 0, nocatch:!!t.nocatch}; if (isFinite(t.psi)) o.psi = +t.psi; if (t.kind) o.kind = String(t.kind); for (const k of ['hl', 'hw', 'h']) if (isFinite(t[k]) && t[k] > 0) o[k] = +t[k]; return o; }) : null; return G.targets ? G.targets.length : 0; }
   function onDestroy(cb){ if (typeof cb === 'function') G.cbD.push(cb); return () => { const i = G.cbD.indexOf(cb); if (i >= 0) G.cbD.splice(i, 1); }; }
   function onCatch(cb){ if (typeof cb === 'function') G.cbC.push(cb); return () => { const i = G.cbC.indexOf(cb); if (i >= 0) G.cbC.splice(i, 1); }; }
   function destroy(L){
@@ -38689,17 +38697,57 @@ const KG = (() => {
     if (P){ for (const T of targets()){ const dd = Math.hypot(T.x - P.x, T.y - P.y); if (d === null || dd < d) d = dd; } }
     return {on:G.on, phase:P ? P.phase : 'off', dist:d === null ? null : Math.round(d), timer:+G.t.toFixed(1), remaining:G.goal === 'survive' ? Math.max(0, Math.round(SURV[G.diff] - G.t)) : null,
       caught:G.caught ? G.caught.id : null, crushed:!!(G.caught && G.caught.crush), nearMisses:G.nearN || 0, throws:G.throwN || 0, obstacleHits:G.obHits || 0, result:G.result ? G.result.kind : null, goal:G.goal, exit:G.exit ? {zh:G.exit.zh, en:G.exit.en, dist:Math.round(Math.hypot(G.exit.x - localTarget().x, G.exit.y - localTarget().y))} : null,
-      destroyed:G.destroyedN, difficulty:G.diff, remote:G.remote, species:G.sp,
+      destroyed:G.destroyedN, difficulty:G.diff, remote:G.remote, species:G.sp, mech:G.mech ? {hp:Math.round(G.mech.hp), max:G.mech.max, hits:G.mech.hits, dead:!!G.dead, landed:!!(G.dead && G.dead.landed)} : null,
       // v33: the checkpoints {n, passed, next:{n, x, y, dist}}, the creature's block {mode 0-3, x, y, n, dodged, toppled}, text on / off
       checkpoints:CP.on || CP.list.length ? {n:Math.max(0, CP.list.length - 1), passed:CP.list.filter(c => c.passed && !c.exit).length, skips:G.cpSkips || 0, next:CP.list[CP.idx] ? {n:CP.list[CP.idx].n, exit:!!CP.list[CP.idx].exit, x:Math.round(CP.list[CP.idx].x), y:Math.round(CP.list[CP.idx].y), dist:Math.round(Math.hypot(CP.list[CP.idx].x - localTarget().x, CP.list[CP.idx].y - localTarget().y))} : null} : null,
       block:G.on && !G.remote && G.sim && G.sim.S && G.sim.S.bInit ? {mode:G.sim.S.bm, x:Math.round(G.sim.S.bx), y:Math.round(G.sim.S.by), n:G.sim.S.bN, dodged:G.sim.S.bPass, gaveUp:G.sim.S.bGive, toppled:G.sim.S.bTopN} : null, text:textOn()};
   }
   // ---- v31: the army's side of the contract: hinder (a hit on the creature: it slows, flinches, turns on the shooter; never damage)
   // and body (where shells can hit: <= 24 spheres in world metres, [] without a creature; the objects are reused every frame)
-  function hinder(h){ if (!G.on || G.remote || !G.sim || !G.sim.hinder || !h || typeof h !== 'object') return false; const ok = G.sim.hinder(h); if (ok) G.hindN = (G.hindN || 0) + 1; return ok; }
+  // ================= [v48 mech] the mech fight (lm50mech): damage, a knock-back, the fall =================
+  // damage({k, x, y, z, src, push, px, py}): k hit points off (start({mech:{hp}}) games only); k >= 6 also flinches / slows it like an
+  // army hit; push (m) with the unit direction (px, py) shoves it back over ~1.2 s (it stumbles; its feet keep stepping). At 0 hp it
+  // falls: a shudder, then it topples in the push direction about its feet, the blocks under the fall line collapse (KW.blast), a dust
+  // wave, a rumble; it stays lying there (status().mech.dead / landed; events 'defeated', 'fallen' to onEvent listeners).
+  function damage(h){
+    if (!G.on || G.remote || !G.mech || G.dead || !G.sim || !h || typeof h !== 'object') return false;
+    const k = Math.max(0, +h.k || 0); if (!(k > 0)) return false;
+    const M = G.mech, S = G.sim.S; M.hp = Math.max(0, M.hp - k); M.hits++; M.lastT = G.t;
+    let px = +h.px || 0, py = +h.py || 0; if (!(Math.hypot(px, py) > 0.1) && isFinite(+h.x)){ px = S.x - +h.x; py = S.y - +h.y; } const pl = Math.hypot(px, py); if (pl > 1e-3){ px /= pl; py /= pl; } else { px = -Math.sin(S.hdg); py = -Math.cos(S.hdg); }
+    if (k >= 6 && G.sim.hinder) try { G.sim.hinder({x:isFinite(+h.x) ? +h.x : S.x, y:isFinite(+h.y) ? +h.y : S.y, z:+h.z || 0, k:Math.min(1, k/30), src:h.src === undefined ? 'mech' : h.src}); } catch (e){ /* */ }
+    if (+h.push > 0){ const d = Math.min(80, +h.push); G.knock = {vx:px*d/0.8, vy:py*d/0.8, t:0, dur:1.2}; }
+    if (M.hp <= 0){ G.dead = {t0:G.t, fx:px, fy:py, landed:false, a:0}; S.k = 0; S.p = 0; S.v = 0; G.knock = null;
+      const e = {e:'defeated', x:S.x, y:S.y}; for (const cb of G.cbE){ try { cb(e); } catch (er){ console.error('[kaiju] onEvent', er); } }
+      try { if (G.sp === 'cthulhu') KFX.roar(G.O.mouth[0], G.O.mouth[1], G.O.mouth[2], 0.8); else if (KSX.ROAR[G.sp]) KSX.ROAR[G.sp](G.O.mouth[0], G.O.mouth[1], G.O.mouth[2], 0.8); } catch (er){ /* */ } }
+    return {hp:Math.round(M.hp), max:M.max, dead:!!G.dead};
+  }
+  // the shove: eases out over dur; the gait advances with the distance (it stumbles back)
+  function knockStep(P, dt){
+    const N = G.knock; N.t += dt; const u = N.t/N.dur; if (u >= 1){ G.knock = null; return; }
+    const f = 2*(1 - u)*dt/N.dur*0.8, dx = N.vx*f, dy = N.vy*f; P.x += dx; P.y += dy;
+    if (G.SP.strideOf) P.g = (P.g + Math.hypot(dx, dy)/G.SP.strideOf(Math.max(4, P.v || 0), P)) % 1;
+  }
+  // the fallen creature: posed standing still, shuddering, then tipped over about its feet (deadTilt in placeModel)
+  function deadStep(P, dt){
+    const D = G.dead, t = G.t - D.t0; P.v = 0; P.k = 0; P.p = 0; P.t += dt;
+    if (G.SP.ctxStep) G.SP.ctxStep(G.ctx, P, ENV); G.SP.pose(P, ENV, G.O, G.ctx);
+    const u = Math.max(0, Math.min(1, (t - 1.1)/2.7)); D.a = 1.42*u*u;
+    if (u >= 1 && !D.landed){ D.landed = true; const L = 300*(G.SP.fallLen || 1), gz0 = KW.ground(P.x, P.y);
+      for (const d of [40, 95, 150, 205, 260].map(v => v*L/300)){ const x = P.x + D.fx*d, y = P.y + D.fy*d; try { const acc = KW.blast(x, y, KW.ground(x, y), 58, 0.95); if (Array.isArray(acc) && acc.length) forwardDestroyed(acc); } catch (e){ /* */ } }
+      try { const mx = P.x + D.fx*L*0.5, my = P.y + D.fy*L*0.5, gz = KW.ground(mx, my); KFX.dustWave(mx, my, gz, 90, 1.4); KFX.rumble(mx, my, gz, 7, 1); KFX.sfx('crunch', mx, my, gz + 10, 1); shakeEv(1, mx, my, gz, 600, 5); } catch (e){ /* */ }
+      void gz0; const e = {e:'fallen', x:P.x + D.fx*L*0.5, y:P.y + D.fy*L*0.5}; for (const cb of G.cbE){ try { cb(e); } catch (er){ console.error('[kaiju] onEvent', er); } } }
+    G.dripAcc = 0;
+  }
+  const _dq = new THREE.Quaternion(), _da = new THREE.Vector3();
+  function deadTilt(K){
+    const D = G.dead, t = G.t - D.t0, sh = t < 1.3 ? 0.012*Math.sin(t*23)*(1 - t/1.3) : 0, b = D.landed ? 0.02*Math.exp(-(t - 3.8)*2.5)*Math.sin((t - 3.8)*9) : 0;
+    _da.set(-D.fy, 0, -D.fx); if (_da.lengthSq() < 1e-6) return; _da.normalize(); _dq.setFromAxisAngle(_da, D.a + sh + b); K.root.quaternion.premultiply(_dq);
+    if (D.landed) K.root.position.y -= Math.min(10, (t - 3.8)*1.5);
+  }
+  function hinder(h){ if (!G.on || G.remote || G.dead || !G.sim || !G.sim.hinder || !h || typeof h !== 'object') return false; const ok = G.sim.hinder(h); if (ok) G.hindN = (G.hindN || 0) + 1; return ok; }
   const BODY = {out:[], f:-1, list:[]};
   function body(){
-    if (!G.on || !G.P || !G.O || !G.SP || !G.SP.body || (G.P.r || 0) < 0.3){ BODY.list.length = 0; return BODY.list; }
+    if (!G.on || G.dead || !G.P || !G.O || !G.SP || !G.SP.body || (G.P.r || 0) < 0.3){ BODY.list.length = 0; return BODY.list; }
     if (BODY.f !== G.frames){ BODY.f = G.frames; G.SP.body(G.O, G.P, BODY.out); BODY.list.length = 0; for (let i = 0; i < BODY.out.length && i < 24; i++) BODY.list.push(BODY.out[i]); }
     return BODY.list;
   }
@@ -38738,7 +38786,8 @@ const KG = (() => {
     let P;
     if (CP.on && !G.remote) routeUpdate(localTarget(), dt);
     if (G.remote){ P = remoteStep(dt); if (!P) return; G.P = P; if (G.SP.ctxStep) G.SP.ctxStep(G.ctx, P, ENV); G.SP.pose(P, ENV, G.O, G.ctx); mirrorTouch(P, dt); }
-    else { const out = G.sim.step(dt); P = G.P = G.sim.S; G.O = G.sim.O; for (const e of out.events) onEvent(e); }
+    else if (G.dead){ P = G.P = G.sim.S; deadStep(P, dt); }     // [v48 mech]
+    else { const out = G.sim.step(dt); P = G.P = G.sim.S; G.O = G.sim.O; for (const e of out.events) onEvent(e); if (G.knock) knockStep(P, dt); }
     G.partsClock = G.clock; G.partsWall = performance.now();
     const O = G.O; placeModel(O);
     // effects driven by the pose state (identical on host and mirror)
@@ -38769,6 +38818,7 @@ const KG = (() => {
     const ms = performance.now() - t0; G.ms = G.ms*0.95 + ms*0.05; G.msMax = Math.max(G.msMax*0.995, ms);
   }
   function onEvent(e){
+    for (const cb of G.cbE){ try { cb(e); } catch (er){ console.error('[kaiju] onEvent', er); } }     // [v48 mech]
     G.events.push(e.e === 'destroy' ? {t:+G.t.toFixed(2), e:'destroy', n:e.list.length} : Object.assign({t:+G.t.toFixed(2)}, e)); if (G.events.length > 60) G.events.shift();
     if (e.e === 'catch'){ for (const cb of G.cbC){ try { cb(e.id); } catch (er){ console.error('[kaiju] onCatch', er); } } if (String(e.id) === String(G.localId)) caughtBegin({id:e.id, x:G.sim.S.ax, y:G.sim.S.ay, z:G.sim.S.az}); }
     // v31: the car is touched only by real contact (KB.Touch): crushed under a foot, thrown by a slam / a sweep / a gust, near misses
@@ -38829,7 +38879,7 @@ const KG = (() => {
     // eyes: a dim glow by day, burning at night (and while it roars)
     const ek = (0.35 + 1.4*night + (P.k === 6 ? 0.8 : 0))*(sp === 'shoggoth' ? 0.55 : 1);
     KM.U.uEye.value = 0.8 + 2.2*night + (P.k === 6 ? 1 : 0);
-    KFX.eyes(O.eye, ek, P.r > 0.35);
+    KFX.eyes(O.eye, G.dead ? 0 : ek, P.r > 0.35 && !G.dead);
   }
   const DRIP_B = ['root', 'sp1', 'sp2', 'chest', 'head', 'head', 'uarmL', 'uarmR', 'farmL', 'farmR', 'handL', 'handR', 'wf1L', 'wf1R', 'warmL', 'warmR', 'f3_2', 'f9_1', 'tL_6', 'tR_6', 'tL_9', 'tR_9'].map(n => KC.BI[n]);
   function dripOne(O){
@@ -39433,9 +39483,9 @@ body.f1on .kjhud{top:60px}body.f1on .kjtoast{top:auto;bottom:150px}
   const spLabel = id => id === 'random' ? ['巨怪', 'creature', '随机', 'Random'] : [spOf(id).zh, spOf(id).en, spOf(id).zh, spOf(id).en];
   const ICON = '<svg width="%s" height="%s" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1c4 0 6 3 6 6.5 0 2-1 3.5-2 4.5l1 6-2-1-1 2-1-3-1 3-1-2-2 1 1-6c-1-1-2-2.5-2-4.5C4 4 6 1 10 1z" fill="currentColor"/></svg>';
   const icon = n => ICON.replace('%s', n).replace('%s', n);
-  function loadTR(){ try { const s = JSON.parse(localStorage.getItem('cb_kaiju') || 'null'); if (s){ TR.diff = Math.max(0, Math.min(2, s.diff | 0)); TR.goal = s.goal === 'extract' ? 'extract' : 'survive'; TR.veh = ['drive', 'fly', 'watch'].includes(s.veh) ? s.veh : 'drive'; TR.sp = s.sp === 'random' || KB.get(s.sp) ? s.sp : 'cthulhu'; TR.shake = [0, 1, 2].includes(s.shake) ? s.shake : 1; TR.txt = s.txt !== false; } } catch (e){ /* */ } TR.loaded = true; SHK.lv = TR.shake; }
+  function loadTR(){ try { const s = JSON.parse(localStorage.getItem('cb_kaiju') || 'null'); if (s){ TR.diff = Math.max(0, Math.min(2, s.diff | 0)); TR.goal = s.goal === 'extract' ? 'extract' : 'survive'; TR.veh = ['drive', 'fly', 'watch'].concat(window.SGMech ? ['mech'] : []).includes(s.veh) ? s.veh : 'drive'; TR.sp = s.sp === 'random' || KB.get(s.sp) ? s.sp : 'cthulhu'; TR.shake = [0, 1, 2].includes(s.shake) ? s.shake : 1; TR.txt = s.txt !== false; } } catch (e){ /* */ } TR.loaded = true; SHK.lv = TR.shake; }
   function saveTR(){ try { localStorage.setItem('cb_kaiju', JSON.stringify({diff:TR.diff, goal:TR.goal, veh:TR.veh, sp:TR.sp, shake:TR.shake, txt:TR.txt !== false})); } catch (e){ /* */ } }
-  const VEHN = {drive:['驾车', 'Drive'], fly:['飞行', 'Fly'], watch:['观看', 'Watch']};
+  const VEHN = {drive:['驾车', 'Drive'], fly:['飞行', 'Fly'], watch:['观看', 'Watch'], mech:['机甲', 'Mech']};     // [v48 mech] mech: lm50mech
   function summary(){ const L = spLabel(TR.sp), n = CPN[TR.diff]; return `${L[2]} · ${VEHN[TR.veh][0]} · ${DIFFN[TR.diff][0]} · ${TR.goal === 'extract' ? '过 ' + n + ' 个检查点再撤离' : '坚持 ' + fmt(SURV[TR.diff])}  ·  ${L[3]} · ${VEHN[TR.veh][1]} · ${DIFFN[TR.diff][1]} · ${TR.goal === 'extract' ? n + ' checkpoints, then the exit' : 'survive ' + fmt(SURV[TR.diff])}`; }
   function openTab(){ const b = document.getElementById('kjTab'); if (b && typeof showCat === 'function'){ showCat('kj', true); const br = document.getElementById('brushRow'); if (br) br.hidden = true; } }
   function fixCols(){ const tabs = document.querySelector('.dock-tabs'); if (!tabs) return; if (document.documentElement.classList.contains('cb-phone')){ tabs.style.setProperty('grid-template-columns', '1fr 1fr', 'important'); return; } const n = tabs.querySelectorAll('.dtab').length; if (n > 6) tabs.style.setProperty('grid-template-columns', `repeat(${n},minmax(0,1fr))`, 'important'); }
@@ -39457,7 +39507,7 @@ body.f1on .kjhud{top:60px}body.f1on .kjtoast{top:auto;bottom:150px}
 <div class="kjlab">怪兽 · CREATURE</div><div class="seg kjsp" role="group" aria-label="怪兽 Creature">${SPPICK().map(d => `<button type="button" data-ks="${d[0]}" aria-pressed="false">${d[1]}<small>${d[2]}</small></button>`).join('')}</div>
 <div class="kjlab">难度 · DIFFICULTY</div><div class="seg" role="group" aria-label="难度 Difficulty">${DIFFN.map((d, i) => `<button type="button" data-kd="${i}" aria-pressed="false">${d[0]}<small>${d[1]}</small></button>`).join('')}</div>
 <div class="kjlab">目标 · GOAL</div><div class="seg" role="group" aria-label="目标 Goal"><button type="button" data-kg="survive" aria-pressed="false">生存<small>Survive 10:00</small></button><button type="button" data-kg="extract" aria-pressed="false">逃离任务<small>Checkpoints → exit</small></button></div>
-<div class="kjlab">方式 · AS</div><div class="seg" role="group" aria-label="方式 Vehicle"><button type="button" data-kv="drive" aria-pressed="false">驾车<small>Drive</small></button><button type="button" data-kv="fly" aria-pressed="false">飞行<small>Fly</small></button><button type="button" data-kv="watch" aria-pressed="false">观看<small>Watch</small></button></div>
+<div class="kjlab">方式 · AS</div><div class="seg" role="group" aria-label="方式 Vehicle"><button type="button" data-kv="drive" aria-pressed="false">驾车<small>Drive</small></button><button type="button" data-kv="fly" aria-pressed="false">飞行<small>Fly</small></button><button type="button" data-kv="watch" aria-pressed="false">观看<small>Watch</small></button>${window.SGMech ? '<button type="button" data-kv="mech" aria-pressed="false" title="机甲 · Pilot a giant mech and fight it">机甲<small>Mech</small></button>' : ''}</div>
 <div class="kjlab">镜头震动 · CAMERA SHAKE</div><div class="seg" role="group" aria-label="镜头震动 Camera shake"><button type="button" data-kk="0" aria-pressed="false">关<small>Off</small></button><button type="button" data-kk="1" aria-pressed="false">弱<small>Low</small></button><button type="button" data-kk="2" aria-pressed="false">中<small>Medium</small></button></div>
 <div class="kjlab">屏幕文字 · ON-SCREEN TEXT (T)</div><div class="seg" role="group" aria-label="屏幕文字 On-screen text"><button type="button" data-kt="1" aria-pressed="false">显示<small>Show</small></button><button type="button" data-kt="0" aria-pressed="false">隐藏<small>Hide (icons only)</small></button></div>
 </div>
@@ -39506,6 +39556,7 @@ body.f1on .kjhud{top:60px}body.f1on .kjtoast{top:auto;bottom:150px}
     let spw = null;
     try { const h = decodeURIComponent((location.hash || '').toLowerCase()), q = new URLSearchParams(location.search), pm = (q.get('play') || q.get('mode') || '').toLowerCase();
       want = /cthulhu|kaiju|克苏鲁/.test(h) || /cthulhu|kaiju/.test(pm);
+      if (/mech/.test(h) || /mech/.test(pm)) return;     // [v48 mech] #mech: the mech module starts it
       for (const id of spIds().concat(['random'])) if (h.includes(id) || pm === id || (q.get('creature') || '').toLowerCase() === id){ want = true; spw = id; } } catch (e){ /* */ }
     if (!want) return;
     const t0 = performance.now();
@@ -39520,6 +39571,7 @@ body.f1on .kjhud{top:60px}body.f1on .kjtoast{top:auto;bottom:150px}
   function uiStart(o){
     loadTR(); if (o && typeof o === 'object'){ if (o.difficulty !== undefined) TR.diff = Math.max(0, Math.min(2, o.difficulty | 0)); if (o.goal) TR.goal = o.goal === 'extract' ? 'extract' : 'survive'; if (o.veh && VEHN[o.veh]) TR.veh = o.veh; if (o.species && (o.species === 'random' || KB.get(o.species))) TR.sp = o.species; }
     if (!(typeof SGR !== 'undefined' && SGR.on)){ toast('需要真实城市地图 · Needs the real city map', 3); return false; }
+    if (TR.veh === 'mech'){ if (window.SGMech && typeof SGMech.play === 'function'){ const tr = document.getElementById('tray'); if (tr) tr.classList.add('closed'); return SGMech.play({difficulty:TR.diff, species:TR.sp}); } TR.veh = 'drive'; }     // [v48 mech]
     let put = null;
     try {
       if (TR.veh === 'drive' && window.SGF1 && !(SGF1.F1 && SGF1.F1.on)){ if (SGF1.enter(KW.isBay() || KW.isNyc() ? 'car' : 'free', {place:'here'}) !== false && SGF1.F1 && SGF1.F1.on) put = 'car'; }
@@ -39533,7 +39585,7 @@ body.f1on .kjhud{top:60px}body.f1on .kjtoast{top:auto;bottom:150px}
     return ok;
   }
   return {G, uiStart, start, stop, state, applyState, setTargets, onDestroy, onCatch, destroy, status, frame, prerender, postrender, uiInit, ENV, EXITS, SURV, showResult, localTarget, spawnPoint, pickExit, ensureModel, placeModel, caughtEnd,
-    hinder, body, shakeEv, shakeIn, shakeSet, shakeStats, SHK, carView, obsFn, OBX, TCM, throwCar, caughtBegin, UI,
+    hinder, body, damage, deadStep, shakeEv, shakeIn, shakeSet, shakeStats, SHK, carView, obsFn, OBX, TCM, throwCar, caughtBegin, UI,
     species:() => spIds().map(id => ({id, zh:spOf(id).zh, en:spOf(id).en})), useSp, paneSync, TR,
     // v33
     CP, cpPlan, roadSnap, roadIdx, routeUpdate, routeNow, cpStep, cpPass, quit, quitAsk, textSet, textOn, kjKey, keyHook, markers, CPN, CPR};
@@ -39583,7 +39635,10 @@ const SGKaiju = {
   state:() => KG.state(), applyState:s => KG.applyState(s), setTargets:L => KG.setTargets(L),
   onDestroy:cb => KG.onDestroy(cb), destroy:L => KG.destroy(L), onCatch:cb => KG.onCatch(cb), status:() => KG.status(),
   restore:() => KW.restore(),
-  hinder:h => KG.hinder(h), body:() => KG.body(), shake:lv => KG.shakeSet(lv), shakeStats:reset => KG.shakeStats(reset),
+  hinder:h => KG.hinder(h), body:() => KG.body(),
+  // [v48 mech] (lm50mech): the creature's hit points in a mech game, and every core event ({e:'hit', k, x, y, z}, {e:'throw', id, ...},
+  // {e:'near'}, {e:'act', k}, {e:'defeated'}, {e:'fallen'} ...) for the mech module; onEvent returns an unsubscribe function
+  damage:h => KG.damage(h), onEvent:cb => { if (typeof cb !== 'function') return () => {}; KG.G.cbE.push(cb); return () => { const i = KG.G.cbE.indexOf(cb); if (i >= 0) KG.G.cbE.splice(i, 1); }; }, shake:lv => KG.shakeSet(lv), shakeStats:reset => KG.shakeStats(reset),
   play:o => KG.uiStart(o),
   quit:() => KG.quit(), text:on => KG.textSet(on), checkpoints:() => KG.CP.list.map(c => ({n:c.n, exit:!!c.exit, x:Math.round(c.x), y:Math.round(c.y), passed:!!c.passed, zh:c.zh, en:c.en, road:c.road ? c.road[0] || c.road[1] : null})),        // single player in one call: enter the car / aircraft from the saved (or given) options and start
   sim(sec, dt){ dt = dt || 1/30; const n = Math.round(sec/dt), t0 = performance.now(); for (let i = 0; i < n; i++) KG.frame(KG.G.t + dt, dt); return {steps:n, msPerStep:+((performance.now() - t0)/Math.max(1, n)).toFixed(3), status:KG.status()}; },
@@ -44552,6 +44607,1483 @@ if (typeof HOOKS !== 'undefined'){
 }
 }
 
+
+// ===== City Brush v48 · lm50mech/mech — 机甲 · Mech mode: pilot a giant mech and fight the creature (owner's request 28 Nov 2026) =====
+// The mech: an original design built procedurally here (no franchise look, no logos, no text): a ~71 m heavy engineering walker in
+// bone-white armour over a charcoal frame with safety-orange accents - a low, wide sensor head with a recessed visor band and an
+// asymmetric antenna / dish, a deep chest with a crew hatch, heat vents, a back-mounted power pack with radiator fins and two exhaust
+// stacks, rounded shoulder blocks carrying six-cell missile pods and floodlights, a beam emitter barrel on the right forearm, an
+// armour plate on the left, orange knee caps, wide feet with heel spurs and toe caps. 24 rigid bones in one skinned mesh per level of
+// detail (LOD 0 / 1 / 2, one draw call each + shadow; ~40 k / ~7 k / ~1.6 k triangles), a second small unlit mesh for the lamps, glow
+// sprites and floodlight pools on the ground at night.
+// Animation (procedural, every frame): world-space foot planting - each foot stays where it landed on the terrain (KW.ground: the
+// street, or the bed where it wades) and steps to a target ahead of the body (cadence from the speed; idle shuffles when it turns),
+// two-bone leg IK with the knee forward, pelvis height from the legs' reach plus a bob and a landing dip, lean / sway / twist, arms
+// by two-bone IK (swinging against the legs, guard, punches, grabbing, aiming the beam), head look, finger open / close; heavy
+// footfalls shake the camera (the creature mode's calm shake, KG.shakeEv) and throw up dust.
+// The mode (window.SGMech; from the creature tab's 方式 AS row: 机甲 Mech, or #mech in the URL, #mech-<species> for another creature):
+// the mech drops in at the camera's target (a road nearby), the creature rises (SGKaiju.start({mech:{hp}}): it hunts the mech, the
+// army comes in and keeps hindering it). Third-person camera (mouse / drag / right stick; ground- and building-aware). Weapons:
+// punches (alternating fists, hit test against SGKaiju.body() spheres), grab (wrench the creature and throw it off balance; next to a
+// building: rip a chunk out and carry it, then throw it), the arm beam (hold; overheats), a 12-missile salvo from the shoulder pods
+// (homing on the part under the crosshair), a stomp shockwave. The creature takes damage only in this mode (kaiju.js [v48 mech]
+// hook: damage, onEvent) and falls when its hit points are gone; its strikes, stomps, sweeps and body hit the mech (shield first, then
+// armour). Win / lose card. The mech's feet, legs, body, fists and every miss bring buildings down through the creature mode's own
+// destruction (KW.apply / KW.blast: bld.js collapses, debris, dust, fires), throw traffic aside and hit landmarks.
+// Sound synthesised on window.SGAudio's context ('fx' bus; nothing when the sound is off) plus its fx() one-shots.
+// Lazy: nothing is built until the first game (model, HUD, listeners); the frame hook returns at once while the mode is off.
+// Contract: window.SGMech {play(o), stop(), on, status(), input(o), act(name, on), sim(sec, dt), stats(), _}.
+// Built from lm50mech/mech/src/*.js by lm50mech/mech/mk.sh (load after lm25/kaiju and lm28/army).
+{
+const SGMECH_ = (() => {
+const PI = Math.PI, TAU = PI*2;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a)*t;
+const sstep = (a, b, x) => { const t = clamp((x - a)/(b - a), 0, 1); return t*t*(3 - 2*t); };
+const wrapA = a => { a = (a + PI) % TAU; if (a < 0) a += TAU; return a - PI; };
+function mulb(a){ return function(){ a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0)/4294967296; }; }
+// the creature mode's internals (lm25/kaiju): world (KW), effects (KFX), game (KG), presentation (KSX); guarded
+const KJ = () => window.SGKaiju || null;
+const KW_ = () => { const K = KJ(); return K && K._ ? K._.KW : null; };
+const KFX_ = () => { const K = KJ(); return K && K._ ? K._.KFX : null; };
+const KG_ = () => { const K = KJ(); return K && K._ ? K._.KG : null; };
+const gnd = (x, y) => { const W = KW_(); try { return W ? Math.max(-18, W.ground(x, y)) : hC(x, y); } catch (e){ return 0; } };
+const wet = (x, y) => { const W = KW_(); try { return W ? W.isWater(x, y) : false; } catch (e){ return false; } };
+const night = () => typeof nightF !== 'undefined' ? nightF : 0;
+
+// ---- 10_model.js ----
+/* ================= the mech's model: skeleton, a small hard-surface mesh builder, the parts, LODs, lamps =================
+   Model space: metres, y up, z forward, x = the mech's LEFT, origin on the ground between the feet (as the creature's model).
+   Placed in the world by the group: position (X, ground, -Y), rotation.y = PI - hdg (hdg = compass heading). Rest pose: standing,
+   arms hanging. Every bone rests at the identity rotation; geometry is authored in rest model space and bound rigidly (one bone per
+   vertex) to a THREE.Skeleton shared by the three LOD meshes and the lamp mesh. */
+const MK = (() => {
+  // ---- the skeleton: [name, parent, rest x, y, z]
+  const BS = [['root', null, 0, 37, 0], ['waist', 'root', 0, 41.5, 0], ['chest', 'waist', 0, 50, 0.5], ['head', 'chest', 0, 62.6, 2.2]];
+  for (const [s, n] of [[1, 'L'], [-1, 'R']]){
+    BS.push(['clav' + n, 'chest', s*9, 58, 0], ['uarm' + n, 'clav' + n, s*15.5, 57.5, 0], ['farm' + n, 'uarm' + n, s*16.5, 42.5, 0.3], ['hand' + n, 'farm' + n, s*17, 29.8, 0.8],
+      ['fing' + n, 'hand' + n, s*17.6, 25.3, 0.9], ['thumb' + n, 'hand' + n, s*16.2, 28.6, 2.6]);
+  }
+  for (const [s, n] of [[1, 'L'], [-1, 'R']]) BS.push(['thigh' + n, 'root', s*7.5, 35, 0], ['shin' + n, 'thigh' + n, s*8, 20, 0.6], ['foot' + n, 'shin' + n, s*8.5, 5.5, -1], ['toe' + n, 'foot' + n, s*8.5, 2.2, 6.2]);
+  const BI = {}; BS.forEach((b, i) => { BI[b[0]] = i; });
+  const NB = BS.length, PAR = BS.map(b => b[1] === null ? -1 : BI[b[1]]), REST = BS.map(b => [b[2], b[3], b[4]]);
+  const OFF = REST.map((r, i) => PAR[i] < 0 ? r.slice() : [r[0] - REST[PAR[i]][0], r[1] - REST[PAR[i]][1], r[2] - REST[PAR[i]][2]]);
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], len = a => Math.hypot(a[0], a[1], a[2]);
+  const L_TH = len(sub(REST[BI.shinL], REST[BI.thighL])), L_SH = len(sub(REST[BI.footL], REST[BI.shinL]));
+  const L_UA = len(sub(REST[BI.farmL], REST[BI.uarmL])), L_FA = len(sub(REST[BI.handL], REST[BI.farmL]));
+  const ANK = REST[BI.footL][1];          // ankle height above the sole
+  // ---- colours (linear-ish sRGB 0-1); lamps
+  const C = {WHITE:[0.80, 0.78, 0.72], WHITE2:[0.70, 0.68, 0.62], DARK:[0.13, 0.14, 0.15], GUN:[0.30, 0.31, 0.33], STEEL:[0.52, 0.53, 0.54], ORANGE:[0.90, 0.40, 0.09], GLASS:[0.05, 0.10, 0.12], RUB:[0.07, 0.07, 0.07]};
+  const LC = {LAMP:[1.0, 0.96, 0.86], CYAN:[0.55, 0.95, 1.0], AMBER:[1.0, 0.62, 0.18], RED:[1.0, 0.2, 0.14], VENT:[1.0, 0.42, 0.12]};
+  // ---------------- the mesh builder ----------------
+  const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _u = new THREE.Vector3(0, 1, 0), _d = new THREE.Vector3();
+  function mat(x, y, z, rx, ry, rz){ _e.set(rx || 0, ry || 0, rz || 0, 'XYZ'); _q.setFromEuler(_e); _p.set(x, y, z); _s.set(1, 1, 1); return _m.compose(_p, _q, _s).elements.slice(); }
+  function matAB(p, q){ _d.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]); const L = _d.length(); _d.normalize(); _q.setFromUnitVectors(_u, _d); _p.set((p[0] + q[0])/2, (p[1] + q[1])/2, (p[2] + q[2])/2); _s.set(1, 1, 1); return {M:_m.compose(_p, _q, _s).elements.slice(), L}; }
+  const tp = (e, v) => [e[0]*v[0] + e[4]*v[1] + e[8]*v[2] + e[12], e[1]*v[0] + e[5]*v[1] + e[9]*v[2] + e[13], e[2]*v[0] + e[6]*v[1] + e[10]*v[2] + e[14]];
+  const tn = (e, v) => { const x = e[0]*v[0] + e[4]*v[1] + e[8]*v[2], y = e[1]*v[0] + e[5]*v[1] + e[9]*v[2], z = e[2]*v[0] + e[6]*v[1] + e[10]*v[2], l = Math.hypot(x, y, z) || 1; return [x/l, y/l, z/l]; };
+  function Bld(seed){ return {p:[], n:[], c:[], s:[], tris:0, rng:mulb(seed)}; }
+  // convex faces [{v:[[x,y,z]...], n:[[...]] | null}] -> triangles (outward by the centroid test; flat normals unless given)
+  function add(B, faces, e, col, bone, lit){
+    let cx = 0, cy = 0, cz = 0, cn = 0; for (const f of faces) for (const v of f.v){ cx += v[0]; cy += v[1]; cz += v[2]; cn++; }
+    const Cw = tp(e, [cx/cn, cy/cn, cz/cn]), jit = lit ? 1 : 1 + (B.rng() - 0.5)*0.07;
+    for (const f of faces){
+      const V = f.v.map(v => tp(e, v)), n = V.length; let nx = 0, ny = 0, nz = 0, fx = 0, fy = 0, fz = 0;
+      for (let i = 0; i < n; i++){ const a = V[i], b = V[(i + 1) % n]; nx += (a[1] - b[1])*(a[2] + b[2]); ny += (a[2] - b[2])*(a[0] + b[0]); nz += (a[0] - b[0])*(a[1] + b[1]); fx += a[0]; fy += a[1]; fz += a[2]; }
+      const l = Math.hypot(nx, ny, nz); if (l < 1e-9) continue; nx /= l; ny /= l; nz /= l;
+      let N = f.n ? f.n.map(q => tn(e, q)) : null;
+      if ((fx/n - Cw[0])*nx + (fy/n - Cw[1])*ny + (fz/n - Cw[2])*nz < 0){ V.reverse(); if (N) N.reverse(); nx = -nx; ny = -ny; nz = -nz; }
+      for (let i = 1; i + 1 < n; i++) for (const k of [0, i, i + 1]){ const v = V[k]; B.p.push(v[0], v[1], v[2]);
+        if (N) B.n.push(N[k][0], N[k][1], N[k][2]); else B.n.push(nx, ny, nz);
+        const g = lit ? 1 : (0.74 + 0.26*sstep(0, 24, v[1]))*jit; B.c.push(Math.min(255, col[0]*g*255) | 0, Math.min(255, col[1]*g*255) | 0, Math.min(255, col[2]*g*255) | 0); B.s.push(bone); }
+      B.tris += n - 2;
+    }
+  }
+  // shapes (local space)
+  function boxF(hx, hy, hz, b, tx, tz, zo){
+    tx = tx || 1; tz = tz || 1; zo = zo || 0; b = Math.min(b || 0, hx*0.9, hy*0.9, hz*0.9);
+    const T = (x, y, z) => { const f = (y + hy)/(2*hy); return [x*lerp(1, tx, f), y, z*lerp(1, tz, f) + zo*f]; };
+    const F = [];
+    if (b <= 1e-4){ const c = (sx, sy, sz) => T(sx*hx, sy*hy, sz*hz);
+      for (const s of [-1, 1]){ F.push({v:[c(s, -1, -1), c(s, 1, -1), c(s, 1, 1), c(s, -1, 1)]}, {v:[c(-1, s, -1), c(1, s, -1), c(1, s, 1), c(-1, s, 1)]}, {v:[c(-1, -1, s), c(1, -1, s), c(1, 1, s), c(-1, 1, s)]}); }
+      return F; }
+    const V = (sx, sy, sz, a) => a === 0 ? T(sx*hx, sy*(hy - b), sz*(hz - b)) : a === 1 ? T(sx*(hx - b), sy*hy, sz*(hz - b)) : T(sx*(hx - b), sy*(hy - b), sz*hz);
+    for (const s of [-1, 1]){
+      F.push({v:[V(s, -1, -1, 0), V(s, 1, -1, 0), V(s, 1, 1, 0), V(s, -1, 1, 0)]}, {v:[V(-1, s, -1, 1), V(1, s, -1, 1), V(1, s, 1, 1), V(-1, s, 1, 1)]}, {v:[V(-1, -1, s, 2), V(1, -1, s, 2), V(1, 1, s, 2), V(-1, 1, s, 2)]});
+    }
+    // edges: along z (x/y signs), along y (x/z signs), along x (y/z signs)
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) F.push({v:[V(sx, sy, -1, 0), V(sx, sy, 1, 0), V(sx, sy, 1, 1), V(sx, sy, -1, 1)]});
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) F.push({v:[V(sx, -1, sz, 0), V(sx, 1, sz, 0), V(sx, 1, sz, 2), V(sx, -1, sz, 2)]});
+    for (const sy of [-1, 1]) for (const sz of [-1, 1]) F.push({v:[V(-1, sy, sz, 1), V(1, sy, sz, 1), V(1, sy, sz, 2), V(-1, sy, sz, 2)]});
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) F.push({v:[V(sx, sy, sz, 0), V(sx, sy, sz, 1), V(sx, sy, sz, 2)]});
+    return F;
+  }
+  function cylF(r0, r1, h, seg, smooth, caps){
+    const F = [], sl = (r0 - r1)/h, P = (r, y, a) => [Math.cos(a)*r, y, Math.sin(a)*r], Nn = a => { const l = Math.hypot(1, sl); return [Math.cos(a)/l, sl/l, Math.sin(a)/l]; };
+    const bot = [], top = [];
+    for (let i = 0; i < seg; i++){ const a0 = i/seg*TAU, a1 = (i + 1)/seg*TAU;
+      F.push({v:[P(r0, -h/2, a0), P(r0, -h/2, a1), P(r1, h/2, a1), P(r1, h/2, a0)], n:smooth ? [Nn(a0), Nn(a1), Nn(a1), Nn(a0)] : null});
+      bot.push(P(r0, -h/2, a0)); top.push(P(r1, h/2, a0)); }
+    if (caps !== false){ if (r0 > 1e-3) F.push({v:bot}); if (r1 > 1e-3) F.push({v:top}); }
+    return F;
+  }
+  function sphF(r, seg){
+    const F = [], rs = Math.max(3, seg >> 1), P = (i, j) => { const th = j/rs*PI, ph = i/seg*TAU; return [Math.sin(th)*Math.cos(ph), Math.cos(th), Math.sin(th)*Math.sin(ph)]; };
+    for (let j = 0; j < rs; j++) for (let i = 0; i < seg; i++){
+      const a = P(i, j), b = P(i + 1, j), c = P(i + 1, j + 1), d = P(i, j + 1), sc = v => [v[0]*r, v[1]*r, v[2]*r];
+      if (j === 0) F.push({v:[sc(a), sc(c), sc(d)], n:[a, c, d]}); else if (j === rs - 1) F.push({v:[sc(a), sc(b), sc(c)], n:[a, b, c]}); else F.push({v:[sc(a), sc(b), sc(c), sc(d)], n:[a, b, c, d]}); }
+    return F;
+  }
+  // ---------------- the parts ----------------
+  // L: level of detail 0 (full) / 1 / 2. Returns {B (body), LB (lamps), lamps: [{bone, p:[x,y,z], col, s}] (glow sprites, rest space)}
+  function parts(L){
+    const B = Bld(7), LB = Bld(9), lamps = [];
+    const sg = n => L === 0 ? n : L === 1 ? Math.max(6, Math.round(n*0.5)) : Math.max(5, Math.round(n*0.3));
+    const bv = b => L === 2 ? 0 : b;
+    const box = (bn, col, x, y, z, hx, hy, hz, o, T) => { o = o || {}; add(T || B, boxF(hx, hy, hz, bv(o.b || 0), o.tx, o.tz, o.zo), mat(x, y, z, o.rx, o.ry, o.rz), col, BI[bn], T === LB); };
+    const cyl = (bn, col, x, y, z, r0, r1, h, seg, o, T) => { o = o || {}; add(T || B, cylF(r0, r1, h, sg(seg), !!o.sm, o.caps), mat(x, y, z, o.rx, o.ry, o.rz), col, BI[bn], T === LB); };
+    const cab = (bn, col, p, q, r0, r1, seg, sm) => { const m = matAB(p, q); add(B, cylF(r0, r1, m.L, sg(seg), !!sm), m.M, col, BI[bn]); };
+    const sph = (bn, col, x, y, z, r, seg) => add(B, sphF(r, sg(seg)), mat(x, y, z), col, BI[bn]);
+    const lamp = (bn, col, x, y, z, hx, hy, hz, s, o) => { box(bn, col, x, y, z, hx, hy, hz, o, LB); lamps.push({bone:BI[bn], p:[x, y, z], col, s:s || 4}); };
+    const D0 = L === 0, D1 = L <= 1;
+    const rivets = (bn, pts, ax) => { if (!D0) return; for (const p of pts) cyl(bn, C.STEEL, p[0], p[1], p[2], 0.22, 0.22, 0.3, 6, ax === 'x' ? {rz:PI/2} : ax === 'y' ? {} : {rx:PI/2}); };
+    // ===== pelvis (root) and waist
+    box('root', C.GUN, 0, 36.6, 0, 7.4, 3.0, 5.4, {b:1.0});
+    box('root', C.WHITE, 0, 34.6, 4.7, 3.2, 3.4, 1.3, {b:0.5, tx:1.3});
+    for (const s of [1, -1]){ box('root', C.WHITE, s*5.2, 35.2, 5.5, 2.4, 3.2, 0.7, {b:0.35, rx:-0.14}); if (D1) box('root', C.ORANGE, s*5.2, 37.6, 6.05, 2.0, 0.28, 0.12, {rx:-0.14}); }
+    box('root', C.WHITE2, 0, 36.2, -5.7, 5.6, 2.8, 0.9, {b:0.4, rx:0.12});
+    if (D0) for (let i = 0; i < 4; i++) box('root', C.DARK, -3 + i*2, 33.4, -5.2, 0.35, 0.8, 0.5);
+    cyl('waist', C.GUN, 0, 40.6, 0, 5.3, 5.7, 4.6, 28, {sm:true});
+    if (D1) for (const y of [39.0, 42.3]) cyl('waist', C.DARK, 0, y, 0, 5.95, 5.95, 0.5, 20, {sm:true});
+    for (let i = 0; i < 3; i++) box('waist', C.WHITE, 0, 39.0 + i*1.75, 5.2 - i*0.05, 3.4 - i*0.2, 0.75, 0.9, {b:0.3});
+    if (D0) for (const s of [1, -1]){ cab('waist', C.STEEL, [s*4.2, 38.0, 3.2], [s*4.6, 44.5, 3.4], 0.35, 0.35, 8); cab('waist', C.DARK, [s*4.2, 38.0, 3.2], [s*4.35, 41.0, 3.3], 0.6, 0.6, 8); cab('waist', C.STEEL, [s*4.0, 38.2, -3.6], [s*4.4, 44.5, -3.8], 0.35, 0.35, 8); }
+    // ===== chest
+    box('chest', C.WHITE, 0, 51.2, -0.2, 10.4, 6.4, 6.8, {b:1.4, tx:1.14, zo:0.6});
+    box('chest', C.GUN, 0, 45.3, 0.2, 8.7, 1.5, 6.0, {b:0.6});
+    box('chest', C.WHITE, 0, 51.6, 6.4, 8.2, 5.0, 1.3, {b:0.6, tx:1.1, rx:-0.12});
+    box('chest', C.WHITE2, 0, 50.0, 7.5, 1.0, 3.6, 0.5, {b:0.2, rx:-0.12});
+    for (const s of [1, -1]){ box('chest', C.ORANGE, s*7.3, 55.4, 6.75, 1.5, 0.22, 0.14, {rz:s*0.5, rx:-0.12}); box('chest', C.ORANGE, s*8.1, 54.5, 6.85, 1.2, 0.22, 0.14, {rz:s*0.5, rx:-0.12}); }
+    box('chest', C.DARK, 0, 53.7, 7.75, 3.6, 1.9, 0.45, {b:0.3, rx:-0.12});
+    lamp('chest', LC.CYAN, 0, 54.25, 8.2, 2.7, 0.32, 0.1, 3, {rx:-0.12});
+    if (D0) for (const x of [-3.0, 3.0]) for (const y of [52.2, 55.2]) cyl('chest', C.STEEL, x, y, 8.15, 0.3, 0.3, 0.35, 8, {rx:PI/2 - 0.12});
+    // heat vents (grilles; glow at night)
+    for (const s of [1, -1]){
+      box('chest', C.DARK, s*7.9, 48.6, 6.35, 1.9, 2.8, 0.5, {b:0.2, rx:-0.1});
+      lamp('chest', LC.VENT, s*7.9, 48.6, 6.55, 1.5, 2.4, 0.08, 0, {rx:-0.1});
+      if (D1) for (let i = 0; i < (D0 ? 6 : 3); i++){ const n = D0 ? 6 : 3; box('chest', C.GUN, s*7.9, 46.4 + (i + 0.5)*4.4/n, 6.85 - (i/n)*0.4, 1.8, 0.16, 0.25, {rx:-0.55}); }
+      // chest floodlights
+      box('chest', C.DARK, s*7.0, 55.9, 7.0, 1.2, 0.8, 0.6, {b:0.2});
+      lamp('chest', LC.LAMP, s*7.0, 55.9, 7.62, 0.95, 0.55, 0.06, 5);
+    }
+    // collar, shoulder sockets
+    cyl('chest', C.GUN, 0, 58.2, 0.6, 4.3, 3.9, 1.8, 18, {sm:true});
+    box('chest', C.WHITE, 0, 58.6, 4.3, 5.0, 1.5, 1.2, {b:0.5, rx:-0.2});
+    for (const s of [1, -1]){ box('chest', C.WHITE, s*5.7, 59.2, 1.0, 1.0, 2.2, 3.5, {b:0.4, rz:-s*0.12}); cyl('chest', C.GUN, s*12.4, 57.5, 0, 3.4, 3.4, 3.2, 24, {rz:PI/2, sm:true}); }
+    // power pack with radiator fins and two exhaust stacks
+    box('chest', C.GUN, 0, 52.2, -8.4, 7.4, 6.4, 2.4, {b:0.8});
+    box('chest', C.WHITE2, 0, 57.0, -6.4, 6.0, 1.8, 2.0, {b:0.5});
+    if (D1) for (let i = 0; i < (D0 ? 9 : 4); i++){ const n = D0 ? 9 : 4; box('chest', C.DARK, -6 + (i + 0.5)*12/n, 51.6, -11.2, 0.22, 4.6, 0.85); }
+    for (const s of [1, -1]){ cyl('chest', C.GUN, s*4.6, 57.8, -9.3, 1.9, 1.7, 3.0, 12); cyl('chest', C.STEEL, s*4.6, 62.6, -9.6, 1.05, 1.0, 7.6, 14, {sm:true}); if (D1) cyl('chest', C.DARK, s*4.6, 66.5, -9.6, 1.25, 1.25, 0.45, 14); if (D0) box('chest', C.DARK, s*4.6, 66.95, -9.95, 0.9, 0.08, 0.75, {rx:-0.4}); }
+    lamp('chest', LC.AMBER, 0, 59.2, -10.6, 0.55, 0.45, 0.4, 4);
+    if (D0){ const pts = []; for (const x of [-8.6, -4.3, 0, 4.3, 8.6]) pts.push([x, 56.4, 6.85]); for (const x of [-7.6, 7.6]) for (const y of [47.0, 50.0, 53.0]) pts.push([x*0.94, y, 7.5 - (y - 47)*0.12]); rivets('chest', pts, 'z');
+      for (const s of [1, -1]) box('chest', C.DARK, s*10.6, 51.2, 0, 0.08, 4.8, 5.4); box('chest', C.DARK, 0, 46.9, 6.95, 7.0, 0.1, 0.12); }
+    // ===== head
+    cyl('head', C.DARK, 0, 61.4, 1.6, 1.9, 1.9, 2.6, 12);
+    box('head', C.WHITE, 0, 64.4, 2.4, 3.6, 2.2, 3.4, {b:0.6, tx:0.86, tz:0.9, zo:-0.4});
+    box('head', C.DARK, 0, 64.6, 5.65, 3.05, 0.92, 0.4, {b:0.15});
+    box('head', C.GLASS, 0, 64.6, 5.95, 2.8, 0.62, 0.16);
+    for (const x of [-1.7, 0, 1.7]) lamp('head', LC.CYAN, x, 64.6, 6.12, x ? 0.42 : 0.6, 0.28, 0.06, x ? 3 : 4);
+    box('head', C.GUN, 0, 62.9, 5.2, 2.6, 0.7, 0.9, {b:0.25, tx:0.8});
+    box('head', C.WHITE2, 0, 65.85, 5.2, 3.3, 0.45, 1.0, {b:0.2});
+    cyl('head', C.GUN, 0, 66.75, 0.9, 1.4, 1.2, 0.55, 12);
+    for (const s of [1, -1]){ cyl('head', C.GUN, s*3.75, 64.2, 2.2, 1.1, 1.1, 1.2, 12, {rz:PI/2}); lamp('head', LC.AMBER, s*4.38, 64.2, 2.2, 0.06, 0.3, 0.3, 2); }
+    cyl('head', C.DARK, 2.8, 68.6, 0.0, 0.12, 0.08, 4.6, 4); if (D1) cyl('head', C.DARK, 3.3, 67.7, -0.6, 0.1, 0.07, 3.0, 4);
+    if (D1){ cyl('head', C.DARK, -3.6, 66.6, 1.0, 0.18, 0.18, 1.6, 6); cyl('head', C.GUN, -3.9, 67.6, 1.3, 0.2, 1.5, 0.55, 14, {rx:-0.6, rz:0.35}); }
+    // ===== arms (s = +1 left, -1 right)
+    for (const [s, n] of [[1, 'L'], [-1, 'R']]){
+      const cl = 'clav' + n, ua = 'uarm' + n, fa = 'farm' + n, ha = 'hand' + n, fi = 'fing' + n, th = 'thumb' + n;
+      // shoulder block with the missile pod and a floodlight
+      box(cl, C.WHITE, s*16.4, 61.0, 0, 4.8, 3.3, 5.5, {b:1.2, tx:0.84, tz:0.86, rz:s*0.1});
+      box(cl, C.WHITE2, s*20.9, 58.4, 0, 0.9, 3.7, 5.0, {b:0.4, rz:s*0.22});
+      if (D1) for (const z of [-2.2, 2.2]) box(cl, C.ORANGE, s*16.4, 64.32, z, 3.9, 0.08, 0.45, {rz:s*0.1});
+      box(cl, C.GUN, s*15.2, 65.4, -2.0, 3.0, 1.6, 3.2, {b:0.4});
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) cyl(cl, C.DARK, s*15.2 + (j - 0.5)*2.6, 67.05, -2.0 + (i - 1)*2.05, 0.82, 0.82, 0.3, 6);
+      lamp(cl, LC.RED, s*17.9, 65.9, 1.0, 0.18, 0.18, 0.18, 1.5);
+      box(cl, C.DARK, s*17.3, 59.3, 5.7, 1.3, 0.9, 0.6, {b:0.2});
+      lamp(cl, LC.LAMP, s*17.3, 59.3, 6.32, 1.0, 0.62, 0.06, 6);
+      if (D0) rivets(cl, [[s*13.0, 63.0, 4.7], [s*16.4, 63.4, 4.65], [s*19.6, 62.6, 4.4]], 'z');
+      // upper arm
+      sph(ua, C.GUN, s*15.5, 57.5, 0, 3.3, 22);
+      box(ua, C.GUN, s*16.0, 50.0, 0, 2.6, 6.0, 2.7, {b:0.5});
+      box(ua, C.WHITE, s*16.3, 50.8, 0.5, 3.0, 4.6, 3.2, {b:0.9, tx:1.12, tz:1.08});
+      if (D0){ cab(ua, C.STEEL, [s*16.0, 54.5, -3.0], [s*16.4, 44.5, -2.6], 0.4, 0.4, 8); cab(ua, C.DARK, [s*16.0, 54.5, -3.0], [s*16.2, 49.5, -2.8], 0.7, 0.7, 8); }
+      cyl(ua, C.GUN, s*16.5, 42.5, 0.3, 2.6, 2.6, 5.4, 24, {rz:PI/2, sm:true});
+      if (D0) for (const sx of [1, -1]) cyl(ua, C.STEEL, s*16.5 + sx*2.75, 42.5, 0.3, 1.0, 1.0, 0.3, 6, {rz:PI/2});
+      // forearm (gauntlet: wider at the wrist)
+      box(fa, C.WHITE2, s*16.5, 43.0, -2.6, 2.4, 2.3, 0.7, {b:0.3});
+      box(fa, C.WHITE, s*16.8, 35.8, 0.6, 3.3, 6.0, 3.5, {b:0.9, tx:0.84, tz:0.88});
+      box(fa, C.GUN, s*16.8, 30.6, 0.8, 3.65, 0.7, 3.85, {b:0.25});
+      if (D1) box(fa, C.ORANGE, s*16.8, 33.6, 4.2, 2.2, 0.28, 0.12);
+      if (D0){ cab(fa, C.STEEL, [s*14.0, 41.0, 2.2], [s*14.1, 32.0, 2.6], 0.42, 0.42, 8); cab(fa, C.DARK, [s*14.0, 41.0, 2.2], [s*14.05, 36.5, 2.4], 0.75, 0.75, 8); }
+      if (s < 0){
+        // the beam emitter (right forearm): barrel, coils, muzzle; glow strips
+        cyl(fa, C.DARK, s*16.8, 34.6, 4.75, 1.3, 1.3, 9.0, 16, {sm:true});
+        for (let i = 0; i < (D0 ? 4 : D1 ? 2 : 0); i++) cyl(fa, C.GUN, s*16.8, 37.6 - i*(D0 ? 2.0 : 4.0), 4.75, 1.65, 1.65, 0.55, 16);
+        cyl(fa, C.STEEL, s*16.8, 29.7, 4.75, 1.15, 1.5, 1.2, 16);
+        lamp(fa, LC.CYAN, s*16.8, 29.05, 4.75, 0.75, 0.08, 0.75, 5);
+        lamp(fa, LC.CYAN, s*16.8, 35.0, 6.08, 0.14, 3.0, 0.06, 0);
+        box(fa, C.GUN, s*16.8, 39.6, 3.4, 1.5, 1.0, 1.4, {b:0.2});
+      } else {
+        // the armour plate (left forearm) with marker lamps
+        box(fa, C.WHITE2, s*20.6, 36.4, 0.6, 0.7, 7.2, 4.5, {b:0.4});
+        if (D1) box(fa, C.ORANGE, s*21.32, 36.4, 4.75, 0.08, 6.6, 0.3);
+        lamp(fa, LC.AMBER, s*21.36, 42.0, 3.6, 0.06, 0.32, 0.32, 2); lamp(fa, LC.AMBER, s*21.36, 31.0, 3.6, 0.06, 0.32, 0.32, 2);
+      }
+      // hand: palm, back plate, the finger block (a closed fist; opens for a grab), thumb
+      box(ha, C.GUN, s*17.0, 27.6, 0.9, 2.9, 2.3, 2.5, {b:0.5});
+      box(ha, C.WHITE2, s*19.85, 27.8, 0.9, 0.5, 2.1, 2.4, {b:0.2});
+      box(fi, C.GUN, s*15.9, 25.0, 0.9, 1.7, 1.8, 2.45, {b:0.45});
+      if (D1) for (const z of [-0.75, 0.9, 2.55]) box(fi, C.DARK, s*15.15, 25.0, z, 0.95, 1.85, 0.12);
+      if (D0) for (const z of [-0.75, 0.9, 2.55]) box(fi, C.STEEL, s*17.1, 23.35, z, 0.55, 0.3, 0.55, {b:0.1});
+      box(th, C.GUN, s*15.7, 27.5, 3.0, 0.75, 1.6, 0.75, {b:0.2, rz:-s*0.3});
+    }
+    // ===== legs
+    for (const [s, n] of [[1, 'L'], [-1, 'R']]){
+      const tg = 'thigh' + n, sh = 'shin' + n, ft = 'foot' + n, to = 'toe' + n;
+      sph(tg, C.GUN, s*7.5, 35, 0, 3.3, 22);
+      box(tg, C.GUN, s*7.8, 28.0, 0.2, 3.3, 6.4, 3.5, {b:0.7, tx:1.1, tz:1.08});
+      box(tg, C.WHITE, s*7.9, 28.6, 2.4, 3.5, 5.4, 1.9, {b:0.8, tx:1.08});
+      box(tg, C.WHITE2, s*11.4, 29.4, 0.3, 0.8, 4.8, 3.3, {b:0.3});
+      if (D1) box(tg, C.ORANGE, s*12.22, 29.4, 0.3, 0.08, 3.8, 0.4);
+      box(tg, C.WHITE, s*11.7, 35.4, 0, 1.1, 2.9, 4.0, {b:0.4, rz:s*0.1});
+      if (D0){ cab(tg, C.STEEL, [s*7.4, 33.0, -3.2], [s*7.9, 22.0, -2.6], 0.5, 0.5, 8); cab(tg, C.DARK, [s*7.4, 33.0, -3.2], [s*7.6, 28.0, -2.9], 0.85, 0.85, 8); rivets(tg, [[s*6.0, 33.0, 4.0], [s*9.8, 33.0, 4.0], [s*6.2, 24.5, 4.1], [s*9.6, 24.5, 4.1]], 'z'); }
+      cyl(sh, C.GUN, s*8.0, 20.0, 0.6, 2.7, 2.7, 6.3, 24, {rz:PI/2, sm:true});
+      if (D0) for (const sx of [1, -1]) cyl(sh, C.STEEL, s*8.0 + sx*3.2, 20.0, 0.6, 1.1, 1.1, 0.3, 6, {rz:PI/2});
+      box(sh, C.ORANGE, s*8.0, 21.0, 3.6, 3.0, 2.7, 1.4, {b:0.7, tx:0.8});
+      box(sh, C.GUN, s*8.3, 13.0, -0.2, 3.3, 6.9, 3.4, {b:0.7, tx:0.95});
+      box(sh, C.WHITE, s*8.3, 13.6, 2.55, 3.5, 5.9, 1.5, {b:0.6, tx:1.08});
+      box(sh, C.WHITE2, s*8.3, 14.6, -3.4, 2.8, 4.4, 1.5, {b:0.6, tx:1.1});
+      for (const dx of [1.4, -1.4]){ cab(sh, C.STEEL, [s*8.3 + dx, 18.5, -2.4], [s*8.4 + dx, 8.2, -3.2], 0.55, 0.55, 8); if (D1) cab(sh, C.DARK, [s*8.3 + dx, 18.5, -2.4], [s*8.35 + dx, 13.0, -2.8], 0.85, 0.85, 8); }
+      lamp(sh, LC.AMBER, s*8.3, 17.6, 4.12, 0.5, 0.22, 0.06, 2);
+      if (D0) rivets(sh, [[s*6.0, 18.8, 4.05], [s*10.6, 18.8, 4.05], [s*6.2, 8.4, 3.9], [s*10.4, 8.4, 3.9]], 'z');
+      // ankle, foot, toe
+      cyl(ft, C.DARK, s*8.5, 5.5, -1, 2.3, 2.3, 5.2, 14, {rz:PI/2, sm:true});
+      for (const dx of [3.05, -3.05]) box(ft, C.WHITE2, s*8.5 + dx, 6.0, -1, 0.55, 2.2, 2.6, {b:0.25});
+      box(ft, C.WHITE, s*8.5, 2.6, 0.0, 4.4, 2.2, 5.6, {b:0.7, tx:0.78, tz:0.82, zo:-0.6});
+      box(ft, C.RUB, s*8.5, 0.4, 0.2, 4.7, 0.4, 6.0, {b:0.15});
+      box(ft, C.GUN, s*8.5, 1.6, -6.3, 2.6, 1.6, 1.4, {b:0.4, tz:0.7});
+      box(to, C.WHITE2, s*8.5, 1.65, 8.3, 4.3, 1.55, 2.1, {b:0.5, tx:0.86, tz:0.8, zo:-0.4});
+      if (D1) box(to, C.ORANGE, s*8.5, 3.18, 7.7, 3.4, 0.08, 0.45);
+      box(to, C.RUB, s*8.5, 0.4, 8.4, 4.5, 0.4, 2.3, {b:0.12});
+      if (D0) for (const dx of [-2.6, 0, 2.6]) box(to, C.DARK, s*8.5 + dx, 1.0, 10.45, 0.7, 0.6, 0.25, {b:0.1});
+    }
+    // ===== detail pass (LOD 0, some LOD 1): panel grooves, bolt rows and rings, hoses, pipes, handles, louvres
+    if (D1){
+      const groove = (bn, x, y, z, hx, hy, hz, o) => box(bn, C.DARK, x, y, z, hx, hy, hz, o);
+      const row = (bn, p0, p1, n, ax) => { const pts = []; for (let i = 0; i < n; i++){ const t = n > 1 ? i/(n - 1) : 0.5; pts.push([lerp(p0[0], p1[0], t), lerp(p0[1], p1[1], t), lerp(p0[2], p1[2], t)]); } rivets(bn, pts, ax); };
+      const ring = (bn, c, r, n, ax) => { const pts = []; for (let i = 0; i < n; i++){ const a = i/n*TAU; pts.push(ax === 'x' ? [c[0], c[1] + Math.cos(a)*r, c[2] + Math.sin(a)*r] : ax === 'y' ? [c[0] + Math.cos(a)*r, c[1], c[2] + Math.sin(a)*r] : [c[0] + Math.cos(a)*r, c[1] + Math.sin(a)*r, c[2]]); } rivets(bn, pts, ax); };
+      const hose = (bn, p, q, sag, r, n) => { if (!D0) return; n = n || 6; let prev = p; for (let i = 1; i <= n; i++){ const t = i/n, m = [lerp(p[0], q[0], t) + sag[0]*4*t*(1 - t), lerp(p[1], q[1], t) + sag[1]*4*t*(1 - t), lerp(p[2], q[2], t) + sag[2]*4*t*(1 - t)]; cab(bn, C.RUB, prev, m, r, r, 6); prev = m; } };
+      // chest: grooves across the plate, side seams, louvres on the pack, pipes to the stacks, handles, a small mast
+      for (const y of [48.2, 53.0]) groove('chest', 0, y, 7.95 - (y - 51.6)*0.12, 7.6, 0.09, 0.1, {rx:-0.12});
+      for (const s of [1, -1]){ groove('chest', s*4.2, 50.6, 7.85, 0.09, 4.2, 0.1, {rx:-0.12}); groove('chest', s*11.5, 54.5, 2.0, 0.1, 2.4, 3.2, {rz:-s*0.14}); }
+      if (D0){
+        for (const s of [1, -1]){ for (let i = 0; i < 5; i++) box('chest', C.DARK, s*7.45, 49.0 + i*1.3, -8.4, 0.12, 0.35, 1.8, {rz:s*0.6});
+          cab('chest', C.STEEL, [s*2.2, 57.4, -10.2], [s*4.0, 58.9, -9.6], 0.45, 0.45, 8); cab('chest', C.STEEL, [s*6.2, 47.0, -10.6], [s*6.2, 56.5, -10.6], 0.35, 0.35, 8);
+          cab('chest', C.GUN, [s*9.6, 46.6, 3.8], [s*9.6, 46.6, 6.0], 0.22, 0.22, 6); cab('chest', C.GUN, [s*9.6, 46.6, 6.0], [s*9.6, 49.0, 6.0], 0.22, 0.22, 6); cab('chest', C.GUN, [s*9.6, 49.0, 6.0], [s*9.6, 49.0, 3.8], 0.22, 0.22, 6);
+          hose('chest', [s*3.0, 45.5, -6.4], [s*5.6, 57.2, -8.3], [s*1.5, 0, -1.2], 0.38, 7); }
+        row('chest', [-7.2, 57.2, 6.9], [7.2, 57.2, 6.9], 9, 'z'); row('chest', [-6.8, 45.9, 6.5], [6.8, 45.9, 6.5], 9, 'z');
+        row('chest', [-6.4, 58.0, -10.85], [6.4, 58.0, -10.85], 8, 'z'); row('chest', [-6.4, 46.0, -10.85], [6.4, 46.0, -10.85], 8, 'z');
+        cyl('chest', C.DARK, -6.6, 61.5, -9.8, 0.1, 0.06, 6.5, 4); cyl('chest', C.GUN, -6.6, 58.6, -9.8, 0.45, 0.45, 0.9, 8);
+        // waist: bolt ring, belt plates
+        ring('waist', [0, 42.6, 0], 5.9, 16, 'y'); for (const s of [1, -1]) box('waist', C.WHITE2, s*5.6, 40.4, 0, 0.6, 1.8, 2.4, {b:0.2});
+        row('root', [-6.2, 38.9, 5.45], [6.2, 38.9, 5.45], 7, 'z'); row('root', [-4.5, 36.3, -6.65], [4.5, 36.3, -6.65], 5, 'z');
+        // head: brow bolts, vents on the cheeks
+        row('head', [-2.6, 66.35, 5.9], [2.6, 66.35, 5.9], 5, 'z'); for (const s of [1, -1]) for (let i = 0; i < 3; i++) box('head', C.DARK, s*3.15, 63.5 + i*0.55, 4.2, 0.1, 0.12, 1.2, {rz:-s*0.14});
+      }
+      for (const [s, n] of [[1, 'L'], [-1, 'R']]){
+        const cl = 'clav' + n, ua = 'uarm' + n, fa = 'farm' + n, ha = 'hand' + n, tg = 'thigh' + n, sh = 'shin' + n, ft = 'foot' + n, to = 'toe' + n;
+        // shoulder block: seams, a vent, the pod's hatch rails
+        groove(cl, s*16.4, 61.2, 5.0, 4.0, 0.09, 0.1, {rz:s*0.1}); groove(cl, s*12.2, 61.0, 0, 0.1, 2.6, 4.6);
+        if (D0){ for (let i = 0; i < 4; i++) box(cl, C.DARK, s*19.4, 60.3 - i*0.8, -3.6, 0.6, 0.12, 1.4, {rz:s*0.22});
+          for (const x of [-1.9, 1.9]) box(cl, C.STEEL, s*15.2 + x, 67.15, -2.0, 0.12, 0.08, 3.1); row(cl, [s*12.6, 63.1, -3.4], [s*12.6, 63.1, 3.4], 4, 'x');
+          ring(cl, [s*12.4 - s*1.7, 57.5, 0], 2.7, 10, 'x'); }
+        // upper arm: seams, elbow hoses, the elbow's bolt circles
+        groove(ua, s*16.3, 51.0, 3.85, 2.6, 0.09, 0.1); groove(ua, s*19.45, 51.0, 0.5, 0.1, 4.0, 2.6);
+        if (D0){ ring(ua, [s*16.5 + s*2.8, 42.5, 0.3], 1.8, 8, 'x'); ring(ua, [s*16.5 - s*2.8, 42.5, 0.3], 1.8, 8, 'x');
+          hose(ua, [s*14.2, 46.0, -2.4], [s*14.6, 39.0, -1.6], [-s*0.6, -0.6, -2.2], 0.32, 6); row(ua, [s*13.6, 54.6, 3.6], [s*19.0, 54.6, 3.6], 4, 'z'); }
+        // forearm: seams, wrist ring, knuckle studs
+        groove(fa, s*16.8, 36.0, 4.05, 2.7, 0.09, 0.1); groove(fa, s*16.8, 38.5, 3.9, 0.09, 2.2, 0.1);
+        if (D0){ ring(fa, [s*16.9, 31.3, 0.8], 3.9, 12, 'y'); row(fa, [s*14.0, 40.6, 3.6], [s*19.6, 40.6, 3.6], 4, 'z'); hose(fa, [s*19.0, 41.0, -1.8], [s*19.6, 31.4, -1.2], [s*1.0, 0, -0.8], 0.3, 6);
+          for (const z of [-0.75, 0.9, 2.55]) cyl('fing' + n, C.STEEL, s*14.25, 25.3, z, 0.35, 0.35, 0.3, 6, {rz:PI/2}); row(ha, [s*20.4, 26.6, -0.6], [s*20.4, 26.6, 2.4], 3, 'x'); }
+        // thigh: seams, the hip's bolt ring, knee hoses
+        groove(tg, s*7.9, 28.6, 4.35, 3.0, 0.09, 0.1); groove(tg, s*7.9, 31.4, 4.3, 0.09, 2.4, 0.1); groove(tg, s*12.25, 29.4, -2.0, 0.1, 4.2, 0.08);
+        if (D0){ hose(tg, [s*5.2, 24.0, -3.0], [s*5.4, 17.0, -2.6], [-s*0.8, -0.2, -1.6], 0.36, 6); hose(tg, [s*10.8, 24.0, -2.6], [s*10.9, 17.0, -2.4], [s*0.8, -0.2, -1.6], 0.36, 6);
+          ring(sh, [s*8.0 + s*3.2, 20.0, 0.6], 2.0, 8, 'x'); ring(sh, [s*8.0 - s*3.2, 20.0, 0.6], 2.0, 8, 'x'); }
+        // shin: side plates, seams, ankle pistons; foot: side panels, toe claws, heel bolts
+        box(sh, C.WHITE2, s*11.85, 12.0, -0.4, 0.45, 4.6, 2.6, {b:0.2}); box(sh, C.WHITE2, s*4.75, 12.0, -0.4, 0.45, 4.6, 2.6, {b:0.2});
+        groove(sh, s*8.3, 15.4, 4.1, 3.1, 0.09, 0.1); groove(sh, s*8.3, 11.0, 4.05, 0.09, 3.2, 0.1);
+        if (D0){ row(sh, [s*12.35, 15.5, -2.4], [s*12.35, 8.5, -2.4], 4, 'x'); row(sh, [s*4.25, 15.5, -2.4], [s*4.25, 8.5, -2.4], 4, 'x');
+          for (const dx of [2.2, -2.2]){ cab(sh, C.STEEL, [s*8.3 + dx, 9.5, 3.4], [s*8.4 + dx, 6.6, 2.4], 0.4, 0.4, 8); cab(sh, C.DARK, [s*8.3 + dx, 9.5, 3.4], [s*8.35 + dx, 8.3, 3.0], 0.6, 0.6, 8); }
+          for (const sx of [1, -1]) box(ft, C.WHITE2, s*8.5 + sx*4.05, 2.4, 0.6, 0.35, 1.4, 3.6, {b:0.15}); row(ft, [s*8.5 - 2.0, 1.6, -7.75], [s*8.5 + 2.0, 1.6, -7.75], 3, 'z');
+          for (const dx of [-2.6, 0, 2.6]) box(to, C.GUN, s*8.5 + dx, 0.9, 11.0, 0.55, 0.45, 0.6, {b:0.15, tz:0.5}); groove(to, s*8.5, 2.2, 10.3, 3.2, 0.08, 0.1, {rx:-0.6}); }
+      }
+    }
+    return {B, LB, lamps};
+  }
+  // ---------------- the THREE objects ----------------
+  function geo(B, smoothSkin){
+    const n = B.s.length, g = new THREE.BufferGeometry(), si = new Uint8Array(n*4), sw = new Uint8Array(n*4);
+    for (let i = 0; i < n; i++){ si[i*4] = B.s[i]; sw[i*4] = 255; }
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(B.p), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(B.n), 3));
+    g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(B.c), 3, true));
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
+    g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4, true));
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 36, 0), 62); g.boundingBox = new THREE.Box3(new THREE.Vector3(-40, -10, -40), new THREE.Vector3(40, 80, 40));
+    void smoothSkin; return g;
+  }
+  const GLOW_VS = 'attribute vec3 col; attribute float sz; uniform float uK; uniform float uScale; varying vec3 vC; void main(){ vC = col; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = clamp(sz * uK * uScale / max(1.0, -mv.z), 0.0, 96.0); gl_Position = projectionMatrix * mv; }';
+  const GLOW_FS = 'uniform float uA; varying vec3 vC; void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d) * 2.0; float a = pow(max(0.0, 1.0 - r), 2.2); gl_FragColor = vec4(vC * a * uA, a * uA); }';
+  const POOL_VS = 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+  const POOL_FS = 'uniform float uA; varying vec2 vP; void main(){ vec2 q = vec2(vP.x * 1.4, vP.y); float r = length(q); float a = (1.0 - smoothstep(0.15, 1.0, r)) * uA; gl_FragColor = vec4(vec3(1.0, 0.93, 0.8) * a, a); }';
+  let MOD = null;
+  function build(){
+    if (MOD) return MOD;
+    const t0 = performance.now(), root = new THREE.Group(); root.name = 'sgmech'; root.visible = false;
+    const bones = BS.map((b, i) => { const o = new THREE.Bone(); o.name = 'mech_' + b[0]; o.position.set(OFF[i][0], OFF[i][1], OFF[i][2]); return o; });
+    BS.forEach((b, i) => { if (PAR[i] >= 0) bones[PAR[i]].add(bones[i]); });
+    root.add(bones[0]); root.updateMatrixWorld(true);
+    const skel = new THREE.Skeleton(bones);
+    const mat = new THREE.MeshLambertMaterial({vertexColors:true, skinning:true});
+    const matL = new THREE.MeshBasicMaterial({vertexColors:true, skinning:true, color:0xffffff});
+    const lods = [], tris = [];
+    let lampsRest = null, litMesh = null;
+    for (let L = 0; L < 3; L++){
+      const P = parts(L), m = new THREE.SkinnedMesh(geo(P.B), mat); m.name = 'mech_lod' + L; m.castShadow = true; m.receiveShadow = true; m.visible = L === 0; root.add(m); m.bind(skel); lods.push(m); tris.push(P.B.tris);
+      if (L === 0){ lampsRest = P.lamps; litMesh = new THREE.SkinnedMesh(geo(P.LB), matL); litMesh.name = 'mech_lamps'; root.add(litMesh); litMesh.bind(skel); litMesh.trisN = P.LB.tris; }
+    }
+    // glow sprites at the lamps (world positions written every frame), the floodlight pools on the ground
+    const gl = lampsRest.filter(l => l.s > 0), gg = new THREE.BufferGeometry(), gp = new Float32Array(gl.length*3), gc = new Float32Array(gl.length*3), gs = new Float32Array(gl.length);
+    gl.forEach((l, i) => { gc.set(l.col, i*3); gs[i] = l.s; });
+    gg.setAttribute('position', new THREE.BufferAttribute(gp, 3)); gg.setAttribute('col', new THREE.BufferAttribute(gc, 3)); gg.setAttribute('sz', new THREE.BufferAttribute(gs, 1));
+    const gm = new THREE.ShaderMaterial({uniforms:{uK:{value:1}, uA:{value:0.4}, uScale:{value:600}}, vertexShader:GLOW_VS, fragmentShader:GLOW_FS, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending});
+    const glow = new THREE.Points(gg, gm); glow.frustumCulled = false; glow.name = 'mech_glow'; glow.renderOrder = 9;
+    const pg = new THREE.PlaneGeometry(2, 2); pg.rotateX(-PI/2);
+    const pm = new THREE.ShaderMaterial({uniforms:{uA:{value:0}}, vertexShader:POOL_VS, fragmentShader:POOL_FS, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, polygonOffset:true, polygonOffsetFactor:-4});
+    const pools = [0, 1].map(i => { const q = new THREE.Mesh(pg, pm); q.name = 'mech_pool' + i; q.visible = false; q.renderOrder = 5; return q; });
+    tris.push(litMesh.trisN);     // [LOD 0, LOD 1, LOD 2, lamps]
+    MOD = {root, bones, skel, lods, lit:litMesh, tris, glow, glowL:gl, pools, mat, matL, ms:performance.now() - t0, lod:0};
+    return MOD;
+  }
+  function attach(){ const M = build(); if (M.root.parent !== scene){ scene.add(M.root); scene.add(M.glow); for (const q of M.pools) scene.add(q); } return M; }
+  function detach(){ if (!MOD) return; MOD.root.visible = false; MOD.glow.visible = false; for (const q of MOD.pools) q.visible = false; }
+  // the pose: Q (NB quaternions [x,y,z,w], bone-local) and the root bone's position; group placement; level of detail by distance
+  function setPose(Q, rootP, X, Y, Z, hdg, tilt){
+    const M = MOD; if (!M) return;
+    M.root.position.set(X, Z, -Y); M.root.rotation.set(tilt || 0, PI - hdg, 0, 'YXZ');     // (tilt: a fall forward about the feet)
+    for (let i = 0; i < NB; i++){ const q = Q[i]; M.bones[i].quaternion.set(q[0], q[1], q[2], q[3]); }
+    M.bones[0].position.set(rootP[0], rootP[1], rootP[2]);
+    M.root.visible = true; M.root.updateMatrixWorld(true);
+    const c = camera.position, d = Math.hypot(c.x - X, c.y - Z - 35, c.z + Y), L = d < 520 ? 0 : d < 1700 ? 1 : 2;
+    if (L !== M.lod){ M.lods[M.lod].visible = false; M.lods[L].visible = true; M.lod = L; }
+    M.lit.visible = L < 2;
+  }
+  // world position of a rest-space point carried by bone b (after setPose): out [x east, y north, z up]
+  const _v = new THREE.Vector3(), _mi = new THREE.Matrix4();
+  function boneW(b, p, out){ const M = MOD; _v.set(p[0] - REST[b][0], p[1] - REST[b][1], p[2] - REST[b][2]).applyMatrix4(M.bones[b].matrixWorld); out = out || [0, 0, 0]; out[0] = _v.x; out[1] = -_v.z; out[2] = _v.y; return out; }
+  // lamps: glow sprites (brighter at night), floodlight pools ahead of the shoulders at night, the lamp mesh's brightness
+  const _w = [0, 0, 0];
+  function lights(nt, hdg, X, Y, beamK){
+    const M = MOD; if (!M) return; const L = M.glowL, a = M.glow.geometry.attributes.position, A = a.array;
+    for (let i = 0; i < L.length; i++){ boneW(L[i].bone, L[i].p, _w); A[i*3] = _w[0]; A[i*3 + 1] = _w[2]; A[i*3 + 2] = -_w[1]; }
+    a.needsUpdate = true; M.glow.visible = M.root.visible;
+    M.glow.material.uniforms.uA.value = 0.22 + 1.1*nt; M.glow.material.uniforms.uK.value = (0.8 + 1.2*nt)*(1 + 0.6*(beamK || 0));
+    M.glow.material.uniforms.uScale.value = (renderer.domElement.height || 800)*0.9;
+    const k = 0.55 + 1.1*nt; M.matL.color.setRGB(k, k, k);
+    const on = nt > 0.15 && M.root.visible;
+    for (let i = 0; i < 2; i++){ const q = M.pools[i]; q.visible = on; if (!on) continue; const s = i ? -1 : 1, fx = Math.sin(hdg), fy = Math.cos(hdg), rx = Math.cos(hdg), ry = -Math.sin(hdg);
+      const px = X + fx*58 - rx*s*14, py = Y + fy*58 - ry*s*14; q.position.set(px, gnd(px, py) + 0.6, -py); q.rotation.set(0, PI - hdg, 0); q.scale.set(26, 1, 40); }
+    M.pools[0].material.uniforms.uA.value = 0.34*sstep(0.15, 0.6, nt);
+  }
+  return {BS, BI, NB, PAR, REST, OFF, L_TH, L_SH, L_UA, L_FA, ANK, C, build, attach, detach, setPose, boneW, lights, parts, get M(){ return MOD; }};
+})();
+
+// ---- 20_loco.js ----
+/* ================= walking, turning and the pose solver =================
+   World: x east, y north, z up (metres). S (the mech's state) keeps X, Y, the base height Zb (smoothed ground under the stance
+   feet), the compass heading hdg, the velocity (vx, vy) and two feet that live in the world: a planted foot stays exactly where it
+   landed; a step lifts it and brings it down at a target ahead of where the body will be (the cadence comes from the speed: a step
+   of ~1.1-2.5 s; ~20 m strides when walking at 11 m/s, ~26 m when running at 24 m/s, like a person scaled by the square root of the
+   size); standing still, a foot that is off its place (after a turn) shuffles back. The pelvis rides as high as the legs reach
+   (two-bone IK, knees forward), with a bob, a sway towards the stance foot and a dip on every landing. The arms take hand targets
+   (model space, set by the actions in 30_combat.js; by default they swing against the legs) and solve two-bone IK with the elbow
+   out and back; the head looks at a point. pose(S) fills S.Q (bone-local quaternions) and S.rootP for MK.setPose. */
+const ML = (() => {
+  const {BI, NB, PAR, OFF, L_TH, L_SH, L_UA, L_FA, ANK} = MK;
+  // ---- small vector / quaternion helpers (arrays)
+  const vsub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], vadd = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], vsc = (a, k) => [a[0]*k, a[1]*k, a[2]*k];
+  const vdot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2], vlen = a => Math.hypot(a[0], a[1], a[2]), vnorm = a => { const l = vlen(a) || 1; return [a[0]/l, a[1]/l, a[2]/l]; };
+  const vcross = (a, b) => [a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]];
+  const qmul = (a, b) => [a[3]*b[0] + a[0]*b[3] + a[1]*b[2] - a[2]*b[1], a[3]*b[1] - a[0]*b[2] + a[1]*b[3] + a[2]*b[0], a[3]*b[2] + a[0]*b[1] - a[1]*b[0] + a[2]*b[3], a[3]*b[3] - a[0]*b[0] - a[1]*b[1] - a[2]*b[2]];
+  const qinv = q => [-q[0], -q[1], -q[2], q[3]];
+  const qrot = (q, v) => { const x = q[0], y = q[1], z = q[2], w = q[3], ix = w*v[0] + y*v[2] - z*v[1], iy = w*v[1] + z*v[0] - x*v[2], iz = w*v[2] + x*v[1] - y*v[0], iw = -x*v[0] - y*v[1] - z*v[2];
+    return [ix*w + iw*-x + iy*-z - iz*-y, iy*w + iw*-y + iz*-x - ix*-z, iz*w + iw*-z + ix*-y - iy*-x]; };
+  const qax = (ax, ay, az, a) => { const s = Math.sin(a/2); return [ax*s, ay*s, az*s, Math.cos(a/2)]; };
+  const qX = a => qax(1, 0, 0, a), qY = a => qax(0, 1, 0, a), qZ = a => qax(0, 0, 1, a), QI = () => [0, 0, 0, 1];
+  function qMat(m){
+    const m00 = m[0], m01 = m[1], m02 = m[2], m10 = m[3], m11 = m[4], m12 = m[5], m20 = m[6], m21 = m[7], m22 = m[8], tr = m00 + m11 + m22; let x, y, z, w;
+    if (tr > 0){ const s = 0.5/Math.sqrt(tr + 1); w = 0.25/s; x = (m21 - m12)*s; y = (m02 - m20)*s; z = (m10 - m01)*s; }
+    else if (m00 > m11 && m00 > m22){ const s = 2*Math.sqrt(1 + m00 - m11 - m22); w = (m21 - m12)/s; x = 0.25*s; y = (m01 + m10)/s; z = (m02 + m20)/s; }
+    else if (m11 > m22){ const s = 2*Math.sqrt(1 + m11 - m00 - m22); w = (m02 - m20)/s; x = (m01 + m10)/s; y = 0.25*s; z = (m12 + m21)/s; }
+    else { const s = 2*Math.sqrt(1 + m22 - m00 - m11); w = (m10 - m01)/s; x = (m02 + m20)/s; y = (m12 + m21)/s; z = 0.25*s; }
+    const l = Math.hypot(x, y, z, w) || 1; return [x/l, y/l, z/l, w/l];
+  }
+  // the rotation taking the frame (d0, pole0) to (d1, pole1)
+  function qFrame(d0, p0, d1, p1){
+    const a = vnorm(vsub(p0, vsc(d0, vdot(p0, d0)))), c0 = vcross(d0, a), b = vnorm(vsub(p1, vsc(d1, vdot(p1, d1)))), c1 = vcross(d1, b), m = new Array(9);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) m[i*3 + j] = d1[i]*d0[j] + b[i]*a[j] + c1[i]*c0[j];
+    return qMat(m);
+  }
+  // two-bone IK: from H towards A with lengths L1, L2, the joint bulging towards pole -> [joint, end]
+  function ik2(H, A, L1, L2, pole){
+    let v = vsub(A, H), L = vlen(v); const Lmax = (L1 + L2)*0.999, Lmin = Math.abs(L1 - L2) + 0.5;
+    if (L < 1e-3){ v = [0, -1, 0]; L = 1; }
+    const vh = vsc(v, 1/L); L = clamp(L, Lmin, Lmax);
+    const ca = clamp((L1*L1 + L*L - L2*L2)/(2*L1*L), -1, 1), sa = Math.sqrt(1 - ca*ca);
+    let p = vsub(pole, vsc(vh, vdot(pole, vh))); if (vlen(p) < 1e-4) p = vcross(vh, [1, 0, 0]); p = vnorm(p);
+    return [vadd(H, vadd(vsc(vh, L1*ca), vsc(p, L1*sa))), vadd(H, vsc(vh, L))];
+  }
+  const R_TH = vnorm(OFF[BI.shinL]), R_SH = vnorm(OFF[BI.footL]), R_THr = vnorm(OFF[BI.shinR]), R_SHr = vnorm(OFF[BI.footR]);
+  const R_UA = vnorm(OFF[BI.farmL]), R_FA = vnorm(OFF[BI.handL]), R_UAr = vnorm(OFF[BI.farmR]), R_FAr = vnorm(OFF[BI.handR]);
+  const HIPX = 7.5, FOOTX = 8.5, LEG = (L_TH + L_SH)*0.985;
+  // ---- the state
+  function newFoot(i){ return {i, x:0, y:0, z:0, yaw:0, sw:false, u:0, dur:1, ax:0, ay:0, az:0, ayaw:0, bx:0, by:0, bz:0, byaw:0, lift:0, h:0, pitch:0, lock:null}; }
+  function newState(x, y, hdg){
+    const S = {X:x, Y:y, Zb:gnd(x, y), hdg, hdgWant:hdg, vx:0, vy:0, spd:0, feet:[newFoot(0), newFoot(1)], next:0, stepT:9, ev:[],
+      pel:{y:36, v:0, sway:0, lean:0.03, roll:0, tw:0}, twist:0, cpitch:0, look:[0, 0], arm:[null, null], open:[0, 0], wrist:[0, 0], clav:[0, 0], extra:{lean:0, roll:0, dy:0},
+      Q:Array.from({length:NB}, QI), WQ:new Array(NB), WP:new Array(NB), rootP:[0, 36, 0], t:0, turn:0.9, lockFeet:false, accF:0, swingP:[0, 0]};
+    for (const F of S.feet) placeFoot(S, F);
+    return S;
+  }
+  const yawOf = hdg => PI - hdg;
+  function toM(S, wx, wy, wz){ const a = yawOf(S.hdg), c = Math.cos(a), s = Math.sin(a), dx = wx - S.X, dy = wy - S.Y; return [c*dx + s*dy, wz - S.Zb, s*dx - c*dy]; }
+  function toW(S, m){ const a = yawOf(S.hdg), c = Math.cos(a), s = Math.sin(a); return [S.X + c*m[0] + s*m[2], S.Y + s*m[0] - c*m[2], S.Zb + m[1]]; }
+  function ideal(i, X, Y, hdg){ const s = i ? -1 : 1, a = yawOf(hdg), c = Math.cos(a), sn = Math.sin(a), mx = s*FOOTX, mz = 0.6; return [X + c*mx + sn*mz, Y + sn*mx - c*mz]; }
+  function placeFoot(S, F){ const p = ideal(F.i, S.X, S.Y, S.hdg); F.x = p[0]; F.y = p[1]; F.z = gnd(p[0], p[1]); F.yaw = S.hdg; F.sw = false; F.h = 0; F.pitch = 0; }
+  // where a foot that lifts now should land: ahead of the body's predicted place at landing (the velocity anticipates the wanted one)
+  function landAt(S, F, Trem, lead, turnRate){
+    const vx = lerp(S.vx, S.wvx || 0, 0.5), vy = lerp(S.vy, S.wvy || 0, 0.5), Xb = S.X + vx*Trem, Yb = S.Y + vy*Trem, dh = wrapA(S.hdgWant - S.hdg), hL = S.hdg + clamp(dh, -turnRate*Trem*1.1, turnRate*Trem*1.1);
+    const p = ideal(F.i, Xb, Yb, hL); F.bx = p[0] + vx*lead; F.by = p[1] + vy*lead; F.byaw = hL;
+  }
+  function startStep(S, i, Tsw, lead, turnRate){
+    const F = S.feet[i];
+    F.ax = F.x; F.ay = F.y; F.az = F.z; F.ayaw = F.yaw; F.dur = Tsw; F.u = 0; F.sw = true; F.lead = lead; F.tr = turnRate; landAt(S, F, Tsw, lead, turnRate); F.bz = gnd(F.bx, F.by);
+    const d = Math.hypot(F.bx - F.x, F.by - F.y); F.lift = clamp(2.2 + 0.2*d, 2.2, 8.5) + Math.max(0, F.bz - F.az)*0.6;
+    F.d = d; S.ev.push({e:'lift', i, x:F.x, y:F.y, z:F.z, d});
+  }
+  // how far a planted foot trails its place under the hip (m, horizontal)
+  function lagOf(S, F){ const p = ideal(F.i, S.X, S.Y, S.hdg); return Math.hypot(F.x - p[0], F.y - p[1]); }
+  // one step of the walk: inp {vx, vy (desired world velocity), hdg (desired heading or null), turn (rad/s)}
+  function loco(S, inp, dt){
+    S.t += dt; S.ev.length = 0;
+    // velocity: heavy acceleration
+    const ax = inp.vx - S.vx, ay = inp.vy - S.vy, al = Math.hypot(ax, ay), acc = (Math.hypot(inp.vx, inp.vy) > S.spd ? 7 : 10)*dt;
+    const k = al > acc ? acc/al : 1; S.vx += ax*k; S.vy += ay*k; S.spd = Math.hypot(S.vx, S.vy); S.wvx = inp.vx; S.wvy = inp.vy;
+    // heading
+    if (inp.hdg !== null && inp.hdg !== undefined) S.hdgWant = inp.hdg; else if (S.spd > 1.2) S.hdgWant = Math.atan2(S.vx, S.vy);
+    const tr = (inp.turn || 0.9)*dt, de = wrapA(S.hdgWant - S.hdg); S.hdg = wrapA(S.hdg + clamp(de, -tr, tr)); S.turnV = clamp(de, -tr, tr)/Math.max(dt, 1e-4);
+    S.X += S.vx*dt; S.Y += S.vy*dt;
+    // feet
+    let anySw = false;
+    for (const F of S.feet){
+      if (!F.sw) continue; anySw = true;
+      // a swing hurries when the stance foot trails too far (the body outruns the gait); the landing point follows the speed
+      const O = S.feet[F.i ^ 1], lag = O.sw ? 0 : lagOf(S, O), hurry = 1 + clamp((lag - 9)*0.16, 0, 2.2);
+      F.u += dt/F.dur*hurry;
+      if (F.u < 0.6){ const bx0 = F.bx, by0 = F.by; landAt(S, F, Math.max(0.05, (1 - F.u)*F.dur/hurry), F.lead || 0, F.tr || 0.9); F.bx = lerp(bx0, F.bx, Math.min(1, dt*6)); F.by = lerp(by0, F.by, Math.min(1, dt*6)); F.bz = gnd(F.bx, F.by); }
+      const u = Math.min(1, F.u), e = u*u*u*(u*(u*6 - 15) + 10);
+      F.x = lerp(F.ax, F.bx, e); F.y = lerp(F.ay, F.by, e); F.h = F.lift*Math.pow(Math.sin(PI*u), 0.85); F.z = lerp(F.az, F.bz, e); F.yaw = F.ayaw + wrapA(F.byaw - F.ayaw)*e;
+      F.pitch = 0.34*Math.sin(PI*clamp(u*2.2, 0, 1))*(1 - sstep(0.35, 0.55, u)) - 0.22*sstep(0.5, 0.82, u)*(1 - sstep(0.9, 1, u));
+      if (F.u >= 1){ F.sw = false; F.h = 0; F.pitch = 0; F.x = F.bx; F.y = F.by; F.z = F.bz; F.yaw = F.byaw; S.ev.push({e:'land', i:F.i, x:F.x, y:F.y, z:F.z, k:clamp(0.35 + 0.035*S.spd + 0.04*(F.d || 0), 0.3, 1), water:wet(F.x, F.y)}); S.pel.v -= 1.2 + 0.09*S.spd; }
+    }
+    S.stepT += dt;
+    const swF = S.feet.find(F => F.sw), vgo = Math.max(S.spd, Math.hypot(S.wvx || 0, S.wvy || 0)*0.6);
+    // (running: the next foot may lift as the other comes down - a short flight phase)
+    if (!S.lockFeet && (!swF || (vgo > 15 && swF.u > 0.82 && !S.feet[swF.i ^ 1].sw && swF.i !== S.next))){
+      const tRate = inp.turn || 0.9;
+      if (vgo > 0.7){
+        const Tst = clamp(2.4 - 0.055*vgo, 1.05, 2.4), Tsw = Tst*0.78, lag = lagOf(S, S.feet[S.next]);
+        if (S.stepT >= Tst || lag > 8 + 0.25*vgo){ startStep(S, S.next, Tsw, Tst*0.5, tRate); S.next ^= 1; S.stepT = 0; }
+      } else if (!swF){
+        let bi = -1, be = 0;
+        for (let i = 0; i < 2; i++){ const F = S.feet[i], p = ideal(i, S.X, S.Y, S.hdgWant), e = Math.hypot(F.x - p[0], F.y - p[1]) + 9*Math.abs(wrapA(F.yaw - S.hdgWant)); if (e > be){ be = e; bi = i; } }
+        if (be > 1.8 && S.stepT > 0.3){ startStep(S, bi, 1.35, 0, tRate); S.next = bi ^ 1; S.stepT = 0; }
+      }
+    }
+    void anySw;
+    // the base height follows the stance feet; the pelvis as high as the legs reach (+ bob, landing dip spring)
+    let zs = 0, ns = 0; for (const F of S.feet) if (!F.sw){ zs += F.z; ns++; }
+    const zt = ns ? zs/ns : (S.feet[0].z + S.feet[1].z)/2; S.Zb += (zt - S.Zb)*Math.min(1, dt*3.5);
+    const a = yawOf(S.hdg), c = Math.cos(a), sn = Math.sin(a);
+    let py = 36.2 + S.Zb;
+    for (const F of S.feet){ const s = F.i ? -1 : 1, hx = S.X + c*s*HIPX, hy = S.Y + sn*s*HIPX, dh = Math.hypot(F.x - hx, F.y - hy), top = F.z + ANK + F.h; py = Math.min(py, top + Math.sqrt(Math.max(0, LEG*LEG - dh*dh)) + 2.0); }
+    let bob = 0, sway = 0, roll = 0, tw = 0;
+    for (const F of S.feet) if (F.sw){ const s = F.i ? -1 : 1, w = Math.sin(PI*Math.min(1, F.u)); bob += 0.55*w; sway += -s*0.9*w; roll += -s*0.035*w; tw += s*0.05*Math.sin(PI*Math.min(1, F.u)*2 - PI/2); }
+    const target = py - S.Zb - 0.6 + bob + S.extra.dy;
+    // critically damped spring for the pelvis height (landing dips through pel.v)
+    const kS = 70, dS = 2*Math.sqrt(kS)*0.75; S.pel.v += (kS*(Math.max(target, 27 + S.extra.dy) - S.pel.y) - dS*S.pel.v)*dt; S.pel.y += S.pel.v*dt; S.pel.y = Math.max(Math.min(S.pel.y, py - S.Zb + 0.4), 26 + S.extra.dy);
+    const kk = Math.min(1, dt*5); S.pel.sway += (sway - S.pel.sway)*kk; S.pel.roll += (roll + S.extra.roll - S.pel.roll)*kk; S.pel.tw += (tw - S.pel.tw)*kk;
+    const fwdAcc = ((S.vx - (S.pvx || 0))*Math.sin(S.hdg) + (S.vy - (S.pvy || 0))*Math.cos(S.hdg))/Math.max(dt, 1e-4); S.pvx = S.vx; S.pvy = S.vy;
+    S.accF += (clamp(fwdAcc, -10, 10) - S.accF)*Math.min(1, dt*3);
+    const fs = S.vx*Math.sin(S.hdg) + S.vy*Math.cos(S.hdg);
+    S.pel.lean += (0.03 + 0.0055*clamp(fs, -6, 26) + 0.012*S.accF + S.extra.lean - S.pel.lean)*Math.min(1, dt*3);
+    // default arms: swing against the legs (model-space foot advance), guard when running
+    for (let i = 0; i < 2; i++){ const F = S.feet[i], m = toM(S, F.x, F.y, F.z); S.swingP[i] = clamp(m[2], -14, 14); }
+  }
+  function idleArm(S, i){
+    const s = i ? -1 : 1, run = clamp((S.spd - 12)/10, 0, 1), sw = -0.42*S.swingP[i];
+    return {p:[s*(16.6 + run*-2.5), 30.2 + 0.016*sw*sw + run*7.5, 1.4 + sw*(1 - 0.4*run) + run*6.5], pole:[s*0.55, -0.35, -1], wrist:0.05 + run*0.4, open:0};
+  }
+  // ---- the pose (model space) -> S.Q, S.rootP
+  function fk(S, i, lq){ const p = PAR[i], qp = S.WQ[p]; S.Q[i] = lq; S.WQ[i] = qmul(qp, lq); S.WP[i] = vadd(S.WP[p], qrot(qp, OFF[i])); }
+  function pose(S){
+    const P = S.pel, WQ = S.WQ, WP = S.WP;
+    WP[0] = [P.sway, P.y, 0]; S.rootP = WP[0];
+    const lq0 = qmul(qY(P.tw*0.6), qmul(qX(P.lean), qZ(P.roll))); WQ[0] = lq0; S.Q[0] = lq0;
+    const tw = S.twist;
+    fk(S, BI.waist, qmul(qY(tw*0.35 - P.tw*0.4), qX(-P.lean*0.25)));
+    fk(S, BI.chest, qmul(qY(tw*0.65 - P.tw*0.5), qX(S.cpitch - P.lean*0.2)));
+    // head: look (yaw, pitch) relative to the chest, clamped
+    fk(S, BI.head, qmul(qY(clamp(S.look[0], -0.9, 0.9)), qX(clamp(S.look[1], -0.5, 0.45))));
+    // arms
+    for (let i = 0; i < 2; i++){
+      const s = i ? -1 : 1, n = i ? 'R' : 'L', A = S.arm[i] || idleArm(S, i);
+      fk(S, BI['clav' + n], qmul(qZ(s*(S.clav[i] || 0)), qX(-(S.clav[i] || 0)*0.3)));
+      const ua = BI['uarm' + n], fa = BI['farm' + n], ha = BI['hand' + n];
+      WQ[ua] = WQ[BI['clav' + n]]; WP[ua] = vadd(WP[BI['clav' + n]], qrot(WQ[BI['clav' + n]], OFF[ua]));
+      const sh = WP[ua], r = ik2(sh, A.p, L_UA, L_FA, vnorm(A.pole)), E = r[0], Wr = r[1];
+      const qu = qFrame(i ? R_UAr : R_UA, [0, 0, -1], vnorm(vsub(E, sh)), vnorm(A.pole));
+      S.Q[ua] = qmul(qinv(WQ[BI['clav' + n]]), qu); WQ[ua] = qu;
+      const qf = qFrame(i ? R_FAr : R_FA, [0, 0, -1], vnorm(vsub(Wr, E)), vnorm(A.pole));
+      S.Q[fa] = qmul(qinv(qu), qf); WQ[fa] = qf; WP[fa] = E;
+      fk(S, ha, qmul(qX(-(A.wrist || 0)), qZ(s*(A.roll || 0))));
+      const op = clamp(A.open || 0, 0, 1);
+      fk(S, BI['fing' + n], qZ(s*op*1.25)); fk(S, BI['thumb' + n], qmul(qZ(-s*op*0.5), qX(-op*0.5)));
+    }
+    // legs: IK to the feet (ankle above the foot's ground point, lifted while it swings)
+    for (let i = 0; i < 2; i++){
+      const s = i ? -1 : 1, n = i ? 'R' : 'L', F = S.feet[i], th = BI['thigh' + n], sh = BI['shin' + n], ft = BI['foot' + n], to = BI['toe' + n];
+      WQ[th] = WQ[0]; WP[th] = vadd(WP[0], qrot(WQ[0], OFF[th]));
+      const H = WP[th], am = toM(S, F.x, F.y, F.z + ANK + F.h), dyaw = wrapA(F.yaw - S.hdg);
+      const pole = [s*0.12 + Math.sin(-dyaw)*0.9, 0.05, Math.cos(-dyaw)];
+      const r = ik2(H, am, L_TH, L_SH, pole), K = r[0], A = r[1];
+      const qt = qFrame(i ? R_THr : R_TH, [0, 0, 1], vnorm(vsub(K, H)), pole); S.Q[th] = qmul(qinv(WQ[0]), qt); WQ[th] = qt; WP[sh] = K;
+      const qs = qFrame(i ? R_SHr : R_SH, [0, 0, 1], vnorm(vsub(A, K)), pole); S.Q[sh] = qmul(qinv(qt), qs); WQ[sh] = qs; WP[ft] = A;
+      // the foot: its own yaw, the step's pitch, the slope under a planted foot
+      let pitch = F.pitch;
+      if (!F.sw){ const fx = Math.sin(F.yaw), fy = Math.cos(F.yaw), gT = gnd(F.x + fx*7, F.y + fy*7), gH = gnd(F.x - fx*6, F.y - fy*6); pitch += clamp(Math.atan2(gH - gT, 13), -0.3, 0.3); }
+      const qfw = qmul(qY(-dyaw), qX(pitch)); S.Q[ft] = qmul(qinv(qs), qfw); WQ[ft] = qfw;
+      S.Q[to] = qX(-Math.max(0, F.pitch)*0.9); WQ[to] = qmul(qfw, S.Q[to]);
+    }
+    return S;
+  }
+  // model-space -> world helpers for the bones of the last pose (rest-space point p on bone b)
+  function boneM(S, b, p){ return vadd(S.WP[b], qrot(S.WQ[b], vsub(p, MK.REST[b]))); }
+  return {newState, loco, pose, toM, toW, ideal, placeFoot, idleArm, boneM, ik2, qmul, qrot, qX, qY, qZ, vnorm, vsub, vadd, vsc, vlen, vdot, HIPX, FOOTX, LEG};
+})();
+
+// ---- 30_combat.js ----
+/* ================= the fight: actions, weapons, hits on the creature, its hits on the mech, the city under the mech =================
+   The creature's body is SGKaiju.body() (<= 24 spheres, world metres). Punch: alternating fists (1.15 s: wind-up, strike, recover),
+   aimed at the nearest part of the creature in reach (else the crosshair), a hit when the fist passes within the part's radius + 7 m
+   in the strike window: 34 damage, a shove, sparks. Grab: both hands reach out; a part of the creature in reach -> the mech wrenches it
+   and throws it off balance (140, a 45 m shove sideways); else the building in front: a chunk is ripped out (the building comes
+   down) and carried in the right hand until it is thrown at the crosshair (ballistic; 110 on the creature, a blast where it lands).
+   Beam: from the right forearm's emitter to the crosshair while held, 44 / s on the creature, buildings on its line come down and
+   burn, the ground scorches; it heats up (6.5 s of fire, 3.5 s cool-down when it overheats). Missiles: a salvo of 12 from the
+   shoulder pods, homing on the part under the crosshair at launch (18 each, every 11 s). Stomp: a foot raised and slammed down: a
+   shockwave (70 within 75 m of its feet, everything around falls). The creature's damage is SGKaiju.damage({k, x, y, z, push, px, py})
+   (kaiju.js [v48 mech]). Its strikes reach the mech through SGKaiju.onEvent ('hit' events within the strike's radius, 'throw' events
+   of sweeps / limbs on the mech's box) and the contact of its body spheres (pushed out; a fast-moving part hurts): shield (400,
+   recharging after 4 s) first, then armour (1000). */
+const ST = {on:false, S:null, diff:1, sp:'cthulhu', t:0, hp:1000, hpMax:1000, sh:400, shMax:400, shT:0, heat:0, over:0, mslCool:0, mslQ:[], act:null, beamOn:false, firing:false,
+  carry:null, proj:[], msl:[], aim:{x:0, y:0, z:0, k:'sky', d:1e9, i:-1, dx:0, dy:1, dz:0}, stats:{dealt:0, hits:0, taken:0, bld:0, t0:0}, result:null, down:null, won:null, drop:null,
+  unsub:null, side:0, sphP:[], sphV:[], sphCool:new Map(), dmgAcc:0, beamBld:null, beamBldT:0, frame:0, pending:null, hitMark:0, hurtK:0, resist:1, resistT:0, panicT:0, smokeT:0, mutTake:false};
+const DIFF_HP = [4500, 6500, 9000], DIFF_IN = [0.6, 1.0, 1.4];
+const MC = (() => {
+  const H = ML;
+  const body = () => { try { const K = KJ(); return K && K.on ? K.body() : []; } catch (e){ return []; } };
+  const kjS = () => { try { const G = KG_().G; return G && G.on && G.sim ? G.sim.S : null; } catch (e){ return null; } };
+  const kjT = () => { try { return KG_().G.t; } catch (e){ return ST.t; } };
+  const shake = (e, x, y, z, R) => { try { KG_().shakeEv(e, x, y, z, R || 180, 0); } catch (er){ /* */ } };
+  const KFXc = () => { const F = KFX_(); if (F && F.ensure) F.ensure(); return F; };
+  // ---- the world position of a rest-space point on a bone (from the last pose)
+  const W = (b, p) => H.toW(ST.S, H.boneM(ST.S, b, p));
+  const FIST = [[16.4, 25.6, 0.9], [-16.4, 25.6, 0.9]], MUZZLE = [-16.8, 28.6, 4.75];
+  const fistW = i => W(MK.BI[i ? 'handR' : 'handL'], FIST[i]);
+  const muzzleW = () => W(MK.BI.farmR, MUZZLE);
+  // ---- ray against the creature's spheres -> {t, i} (nearest) or null
+  function raySph(o, d, L, maxT){
+    let best = null; for (let i = 0; i < L.length; i++){ const s = L[i], ox = o[0] - s.x, oy = o[1] - s.y, oz = o[2] - s.z, b = ox*d[0] + oy*d[1] + oz*d[2], c = ox*ox + oy*oy + oz*oz - s.r*s.r, h = b*b - c;
+      if (h < 0) continue; const t = -b - Math.sqrt(h); if (t < 0 || t > maxT) continue; if (!best || t < best.t) best = {t, i}; }
+    return best;
+  }
+  // ---- a building containing the point (x, y, z), standing: the creature mode's index (KW.bldNear)
+  function bldAt(x, y, z, r){
+    const Wd = KW_(); if (!Wd) return null; let hit = null, bd = 1e9;
+    try { Wd.bldNear(x, y, r + 40, b => { if (Wd.destroyed(b.ti, b.idx)) return; const d = Math.hypot(b.cx - x, b.cy - y) - b.r; if (d > r || z < b.z0 - r || z > b.z1 + r) return; if (d < bd){ bd = d; hit = b; } }); } catch (e){ return null; }
+    return hit;
+  }
+  // march a ray through the city: the ground and the buildings (step m) -> {t, k:'ground'|'bld', b}
+  function rayCity(o, d, maxT, step){
+    step = step || 20; let tPrev = 0;
+    for (let t = step; t <= maxT; t += step){
+      const x = o[0] + d[0]*t, y = o[1] + d[1]*t, z = o[2] + d[2]*t;
+      if (z < gnd(x, y)){ let a = tPrev, b = t; for (let k = 0; k < 6; k++){ const m = (a + b)/2; if (o[2] + d[2]*m < gnd(o[0] + d[0]*m, o[1] + d[1]*m)) b = m; else a = m; } return {t:b, k:'ground'}; }
+      if (z < 650){ const B = bldAt(x, y, z, 2); if (B) return {t, k:'bld', b:B}; }
+      tPrev = t;
+    }
+    return null;
+  }
+  // ---- the crosshair: the camera's centre ray against the creature, the city
+  const _f = new THREE.Vector3();
+  function aimUpdate(){
+    const c = camera.position; camera.getWorldDirection(_f);
+    const o = [c.x, -c.z, c.y], d = [_f.x, -_f.z, _f.y], A = ST.aim;
+    A.dx = d[0]; A.dy = d[1]; A.dz = d[2];
+    const L = body(), s = raySph(o, d, L, 3000), cty = rayCity(o, d, s ? s.t : 2400, 24);
+    let t = 2400, k = 'sky', i = -1;
+    if (s){ t = s.t; k = 'kaiju'; i = s.i; }
+    if (cty && cty.t < t){ t = cty.t; k = cty.k; i = -1; }
+    A.x = o[0] + d[0]*t; A.y = o[1] + d[1]*t; A.z = o[2] + d[2]*t; A.k = k; A.d = t; A.i = i;
+    // aim assist for the weapons: the part nearest the ray (angle) within ~4 deg
+    let bi = -1, ba = 0.07; for (let j = 0; j < L.length; j++){ const S = L[j], vx = S.x - o[0], vy = S.y - o[1], vz = S.z - o[2], l = Math.hypot(vx, vy, vz) || 1, ang = Math.acos(clamp((vx*d[0] + vy*d[1] + vz*d[2])/l, -1, 1)) - Math.atan(S.r/l); if (ang < ba){ ba = ang; bi = j; } }
+    A.lock = bi;
+  }
+  // ---- hurting the creature
+  function hurt(k, x, y, z, push, src){
+    const K = KJ(); if (!K || !K.damage) return null; const S = ST.S; let px = x - S.X, py = y - S.Y; const l = Math.hypot(px, py) || 1; px /= l; py /= l;
+    const r = K.damage({k, x, y, z, push:push || 0, px, py, src:'mech'}); if (!r) return null;
+    ST.stats.dealt += k; ST.stats.hits++; ST.hitMark = 0.35; return r;
+  }
+  function sparks(x, y, z, n, sp){ try { if (window.SGFX && SGFX.sparks) SGFX.sparks(x, y, z, n || 30, sp || 22); } catch (e){ /* */ } const F = KFXc(); if (F) try { F.blastFlash(x, y, z, 0.5); } catch (e){ /* */ } }
+  // ---- buildings: bring down everything touching the sphere (x, y, z, r); push direction (fx, fy) blended with radial; energy e
+  function crushAt(x, y, z, r, fx, fy, e, out){
+    const Wd = KW_(); if (!Wd) return 0; const L = [];
+    try { Wd.bldNear(x, y, r + 60, b => { if (Wd.destroyed(b.ti, b.idx)) return; const d = Math.hypot(b.cx - x, b.cy - y) - b.r; if (d > r) return; if (z + r < b.z0 || z - r > b.z1) return;
+      let ux = b.cx - x, uy = b.cy - y; const l = Math.hypot(ux, uy); if (l > 1){ ux /= l; uy /= l; } if (fx || fy){ ux = ux*0.4 + fx*0.6; uy = uy*0.4 + fy*0.6; const m = Math.hypot(ux, uy) || 1; ux /= m; uy /= m; }
+      L.push({tile:b.ti, idx:b.idx, b, fx:Math.round(ux*1000)/1000, fy:Math.round(uy*1000)/1000, e:Math.round(clamp(e, 0, 1)*100)/100, z:Math.round(clamp(z, b.z0, b.z1))}); }); } catch (er){ return 0; }
+    if (!L.length) return 0;
+    let acc = []; try { acc = Wd.apply(L, x, y, kjT(), false) || []; } catch (er){ console.warn('[mech] apply', er); }
+    ST.stats.bld += acc.filter(a => a.tile !== undefined).length;
+    if (out) for (const it of L) out.push(it.b);
+    return acc.length;
+  }
+  function blast(x, y, z, r, e){ const Wd = KW_(); if (!Wd || !Wd.blast) return 0; try { const L = Wd.blast(x, y, z, r, e) || []; const n = L.filter(a => a && a.tile !== undefined).length; ST.stats.bld += n; return n; } catch (er){ console.warn('[mech] blast', er); return 0; } }
+  // ---- the mech's body against the city (every other frame): feet, shins, knees, pelvis, chest, fists
+  const CR = [];
+  function bodyCity(){
+    const S = ST.S, Wd = KW_(); if (!Wd) return; const BI = MK.BI, sp = S.spd, fx = sp > 0.5 ? S.vx/sp : Math.sin(S.hdg), fy = sp > 0.5 ? S.vy/sp : Math.cos(S.hdg), e = clamp(0.42 + 0.02*sp, 0.42, 0.85);
+    CR.length = 0;
+    const pts = [[BI.footL, [8.5, 3, 1], 6.5], [BI.footR, [-8.5, 3, 1], 6.5], [BI.shinL, [8.3, 12, 0], 5.5], [BI.shinR, [-8.3, 12, 0], 5.5], [BI.thighL, [7.8, 27, 0.5], 5.5], [BI.thighR, [-7.8, 27, 0.5], 5.5],
+      [BI.root, [0, 36, 0], 9.5], [BI.chest, [0, 51, 0], 11.5], [BI.head, [0, 64, 2], 4.5], [BI.handL, [16.5, 26.5, 0.9], 5], [BI.handR, [-16.5, 26.5, 0.9], 5], [BI.clavL, [16.4, 61, 0], 5.5], [BI.clavR, [-16.4, 61, 0], 5.5]];
+    let n = 0;
+    for (const [b, p, r] of pts){ const w = W(b, p); n += crushAt(w[0], w[1], w[2], r, fx, fy, b === BI.handL || b === BI.handR ? 0.8 : e, CR); }
+    if (n){ let tall = 0; for (const b of CR) tall = Math.max(tall, b.h); if (tall > 18){ ST.resist = 0.55; ST.resistT = 0.45; shake(0.25, S.X, S.Y, S.Zb + 30, 200); } }
+  }
+  // ---- the creature's spheres against the mech: pushed out; a fast part hurts
+  function contacts(dt){
+    const S = ST.S, L = body(); if (!L.length){ ST.sphP.length = 0; return; }
+    const z0 = S.Zb + 8, z1 = S.Zb + 62, R = 10;
+    for (let i = 0; i < L.length; i++){
+      const s = L[i], P = ST.sphP[i]; let vx = 0, vy = 0, vz = 0; if (P && dt > 0){ vx = (s.x - P[0])/dt; vy = (s.y - P[1])/dt; vz = (s.z - P[2])/dt; if (Math.hypot(vx, vy, vz) > 400){ vx = vy = vz = 0; } }
+      ST.sphP[i] = [s.x, s.y, s.z];
+      const cz = clamp(s.z, z0, z1), dx = S.X - s.x, dy = S.Y - s.y, dz = cz - s.z, d = Math.hypot(dx, dy, dz), ov = s.r + R - d; if (ov <= 0) continue;
+      const hl = Math.hypot(dx, dy) || 1, nx = dx/hl, ny = dy/hl, push = Math.min(ov, 6);
+      S.X += nx*push; S.Y += ny*push; const vn = S.vx*nx + S.vy*ny; if (vn < 0){ S.vx -= vn*nx; S.vy -= vn*ny; }
+      const vrel = -(vx*nx + vy*ny) + Math.max(0, -vz)*0.5, c = ST.sphCool.get(i) || -9;
+      if (vrel > 20 && ST.t - c > 0.8){ ST.sphCool.set(i, ST.t); take(clamp((vrel - 16)*3.2, 10, 170), s.x, s.y, 'body'); S.vx += nx*Math.min(14, vrel*0.25); S.vy += ny*Math.min(14, vrel*0.25); }
+    }
+  }
+  // ---- the creature's strikes (SGKaiju.onEvent)
+  function hitR(k){ try { const X = KJ()._.KSX.P[ST.sp] || KJ()._.KSX.P.cthulhu, h = X && X.hits && X.hits[k]; return h && h.r ? h.r*0.75 : 40; } catch (e){ return 40; } }
+  function onKj(e){
+    if (!ST.on || !e) return; const S = ST.S;
+    if (e.e === 'defeated'){ MG.defeated(e); return; }
+    if (e.e === 'fallen'){ MG.fallen(e); return; }
+    if (ST.down || ST.won || ST.drop) return;
+    if (e.e === 'hit' && isFinite(e.x)){ const P = kjS(); if (P && Math.hypot(e.x - P.x, e.y - P.y) < 35) return;
+      const d = Math.hypot(e.x - S.X, e.y - S.Y), R = hitR(e.k) + 12, dz = (e.z || 0) - S.Zb; if (d > R || dz > 95) return;
+      const base = {1:150, 2:150, 5:125, 8:70, 9:230}[e.k] || 115; take(base*(1 - 0.55*d/R), e.x, e.y, 'strike');
+      let nx = S.X - e.x, ny = S.Y - e.y; const l = Math.hypot(nx, ny) || 1; S.vx += nx/l*9; S.vy += ny/l*9; }
+    else if (e.e === 'throw' && String(e.id) === 'mech' && e.src !== 'slam'){ take(45 + 110*(+e.k || 0), S.X - (e.vx || 0), S.Y - (e.vy || 0), 'sweep'); S.vx += (e.vx || 0)*0.5; S.vy += (e.vy || 0)*0.5; }
+  }
+  // ---- damage to the mech: shield first, then armour
+  function take(dmg, fx, fy, kind){
+    if (ST.down || ST.won || !(dmg > 0)) return; dmg *= DIFF_IN[ST.diff] || 1; if (ST.mutTake) return;
+    const S = ST.S; ST.stats.taken += dmg; ST.shT = 4; let rest = dmg;
+    if (ST.sh > 0){ const a = Math.min(ST.sh, rest); ST.sh -= a; rest -= a; MF.snd('shield', S.X, S.Y, S.Zb + 50, Math.min(1, dmg/120)); }
+    if (rest > 0){ ST.hp = Math.max(0, ST.hp - rest); MF.snd('clang', S.X, S.Y, S.Zb + 45, Math.min(1, rest/120)); }
+    ST.hurtK = Math.min(1, ST.hurtK + 0.35 + dmg/250);
+    let dx = fx - S.X, dy = fy - S.Y; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+    sparks(S.X + dx*9, S.Y + dy*9, S.Zb + 40 + 14*Math.sin(ST.t*7), Math.round(20 + dmg/6), 20);
+    S.extra.lean -= Math.min(0.12, dmg/1500); shake(Math.min(1, 0.4 + dmg/220), S.X, S.Y, S.Zb + 40, 260);
+    MU.flash(); if (ST.hp <= 0) MG.mechDown();
+  }
+  // ---------------- the actions ----------------
+  // pick the part of the creature to strike: in front, within reach of the fist (from the shoulders), low enough
+  function meleeTarget(reach){
+    const S = ST.S, L = body(); let best = -1, bs = 1e9; const fx = Math.sin(S.hdg), fy = Math.cos(S.hdg);
+    for (let i = 0; i < L.length; i++){ const s = L[i], dx = s.x - S.X, dy = s.y - S.Y, d = Math.hypot(dx, dy) - s.r, dz = s.z - S.Zb; if (d > reach || dz > 78 || dz < -5) continue;
+      const fr = (dx*fx + dy*fy)/Math.max(1, Math.hypot(dx, dy)), sc = d - 25*fr + Math.abs(dz - 45)*0.3; if (sc < bs){ bs = sc; best = i; } }
+    return best;
+  }
+  const aimHdg = () => Math.atan2(ST.aim.x - ST.S.X, ST.aim.y - ST.S.Y);
+  function punch(){
+    if (ST.down || ST.won || ST.drop) return false;
+    if (ST.carry){ return throwRock(); }
+    const A = ST.act; if (A && A.k === 'punch' && A.t < A.dur*0.55){ ST.pending = 'punch'; return true; } if (A && A.k !== 'punch') { ST.pending = 'punch'; return false; }
+    ST.side ^= 1; const tg = meleeTarget(62);
+    ST.act = {k:'punch', t:0, dur:1.15, side:ST.side, tgt:tg, hit:false, bld:false}; MF.snd('whoosh', ST.S.X, ST.S.Y, ST.S.Zb + 45, 0.8); return true;
+  }
+  function grab(){
+    if (ST.down || ST.won || ST.drop) return false;
+    if (ST.carry) return throwRock();
+    if (ST.act){ ST.pending = 'grab'; return false; }
+    ST.act = {k:'grab', t:0, dur:0.7, ph:'reach', tgt:meleeTarget(56), hold:-1}; MF.snd('servo', ST.S.X, ST.S.Y, ST.S.Zb + 40, 0.8); return true;
+  }
+  function stomp(){
+    if (ST.down || ST.won || ST.drop) return false;
+    if (ST.act || ST.S.feet.some(F => F.sw)){ ST.pending = 'stomp'; return false; }
+    const S = ST.S; ST.act = {k:'stomp', t:0, dur:1.7, side:1, x0:S.feet[1].x, y0:S.feet[1].y, done:false}; S.lockFeet = true; MF.snd('servo', S.X, S.Y, S.Zb + 20, 1); return true;
+  }
+  function missiles(){
+    if (ST.down || ST.won || ST.drop || ST.mslCool > 0 || ST.mslQ.length) return false;
+    const lock = ST.aim.lock >= 0 ? ST.aim.lock : ST.aim.k === 'kaiju' ? ST.aim.i : -1, pt = [ST.aim.x, ST.aim.y, ST.aim.z];
+    for (let i = 0; i < 12; i++) ST.mslQ.push({t:i*0.085, side:i & 1, cell:(i >> 1) % 6, lock, pt});
+    ST.mslCool = 11; return true;
+  }
+  function throwRock(){ if (!ST.carry || (ST.act && ST.act.k !== 'carry')) return false; ST.act = {k:'throw', t:0, dur:1.0, rel:false}; MF.snd('servo', ST.S.X, ST.S.Y, ST.S.Zb + 50, 0.7); return true; }
+  // ---- per frame: the actions drive the arms, the torso and the feet; hit tests
+  function actions(dt){
+    const S = ST.S, A = ST.act, BI = MK.BI; S.arm[0] = S.arm[1] = null; let twist = 0, cp = 0, look = null, face = null, vK = 1, lunge = null;
+    S.clav[0] = S.clav[1] = 0; S.extra.dy = 0; const dk = 1 - Math.min(1, dt*3); S.extra.lean *= dk; S.extra.roll *= dk;
+    if (A){ A.t += dt; const u = A.t/A.dur;
+      if (A.k === 'punch'){
+        const i = A.side, s = i ? -1 : 1, L = body(), sh = S.WP[BI[i ? 'uarmR' : 'uarmL']] || [s*15.5, 57.5, 0];
+        let T = A.tgt >= 0 && L[A.tgt] ? [L[A.tgt].x, L[A.tgt].y, L[A.tgt].z] : [S.X + Math.sin(S.hdg)*40, S.Y + Math.cos(S.hdg)*40, S.Zb + 46];
+        if (A.tgt < 0 && ST.aim.d < 120) T = [ST.aim.x, ST.aim.y, ST.aim.z];
+        let E = H.toM(S, T[0], T[1], T[2]); const v = H.vsub(E, sh), vl = H.vlen(v), R = (MK.L_UA + MK.L_FA)*0.97; if (vl > R) E = H.vadd(sh, H.vsc(v, R/vl)); if (E[2] < 6) E[2] = 6;
+        const G = [s*6.5, 51, 9.5], Wd = [s*13, 50.5, 1.5], I = idleP(i);
+        let p; if (u < 0.25) p = lerp3(I, Wd, sstep(0, 1, u/0.25)); else if (u < 0.42) p = lerp3(Wd, E, Math.pow((u - 0.25)/0.17, 1.6)); else if (u < 0.58) p = E; else p = lerp3(E, I, sstep(0, 1, (u - 0.58)/0.42));
+        void G; S.arm[i] = {p, pole:[s*0.7, -0.8, -0.35], wrist:u > 0.25 && u < 0.6 ? 0.05 : 0.2, open:0};
+        twist = u < 0.25 ? s*0.28*sstep(0, 1, u/0.25) : u < 0.5 ? lerp(s*0.28, -s*0.48, sstep(0.25, 0.45, u)) : -s*0.48*(1 - sstep(0.58, 1, u));
+        S.clav[i] = 0.18*Math.sin(PI*clamp(u*1.2, 0, 1)); face = Math.atan2(T[0] - S.X, T[1] - S.Y); look = T; vK = 0.45;
+        if (u > 0.26 && u < 0.45) vK = 1.6;      // the step into the blow
+        if (u < 0.45 && vl > R*0.9){ const dx = T[0] - S.X, dy = T[1] - S.Y, dl = Math.hypot(dx, dy) || 1, k = Math.min(14, (vl - R*0.85)*2.2); lunge = [dx/dl*k, dy/dl*k]; }
+        if (u > 0.36 && u < 0.62 && !A.hit){ const f = fistW(i);
+          for (let j = 0; j < L.length; j++){ const sp = L[j]; if (Math.hypot(f[0] - sp.x, f[1] - sp.y, f[2] - sp.z) < sp.r + 7){ A.hit = true; hurt(34, sp.x, sp.y, sp.z, 7, 'punch'); sparks(f[0], f[1], f[2], 50, 26); MF.snd('punch', f[0], f[1], f[2], 1); shake(0.7, f[0], f[1], f[2], 220); ST.hitStop = 0.07; break; } }
+          if (!A.bld){ const n = crushAt(f[0], f[1], f[2], 7, Math.sin(S.hdg), Math.cos(S.hdg), 0.95); if (n){ A.bld = true; MF.snd('punchB', f[0], f[1], f[2], 0.8); } try { KW_().landmarkHit(f[0], f[1], f[2], 10, kjT(), 0.9); } catch (e){ /* */ } }
+        }
+        if (u >= 1) ST.act = null;
+      } else if (A.k === 'grab'){
+        const L = body(), sp = A.hold >= 0 ? L[A.hold] : A.tgt >= 0 ? L[A.tgt] : null;
+        let T = sp ? [sp.x, sp.y, Math.min(sp.z, S.Zb + 55)] : [S.X + Math.sin(S.hdg)*30, S.Y + Math.cos(S.hdg)*30, S.Zb + 34];
+        let E = H.toM(S, T[0], T[1], T[2]); E[2] = clamp(E[2], 8, 28); E[0] = clamp(E[0], -6, 6); E[1] = clamp(E[1], 18, 56);
+        if (A.ph === 'reach'){ const k = sstep(0, 1, u); for (let i = 0; i < 2; i++){ const s = i ? -1 : 1; S.arm[i] = {p:lerp3(idleP(i), [E[0] + s*6, E[1], E[2]], k), pole:[s*0.9, -0.6, -0.4], wrist:-0.1, open:k}; }
+          vK = 0.25; face = sp ? Math.atan2(T[0] - S.X, T[1] - S.Y) : null; look = T;
+          if (sp){ const dx = T[0] - S.X, dy = T[1] - S.Y, dl = Math.hypot(dx, dy) || 1; if (dl - sp.r > 24) lunge = [dx/dl*12, dy/dl*12]; }
+          if (u >= 1){ const hm = H.toW(S, [E[0], E[1], E[2]]);
+            let hit = -1; for (let j = 0; j < L.length; j++) if (Math.hypot(hm[0] - L[j].x, hm[1] - L[j].y, hm[2] - L[j].z) < L[j].r + 12){ hit = j; break; }
+            if (hit >= 0){ A.ph = 'hold'; A.t = 0; A.dur = 1.5; A.hold = hit; MF.snd('clang', hm[0], hm[1], hm[2], 0.8); sparks(hm[0], hm[1], hm[2], 30, 14); }
+            else { const b = bldAt(hm[0], hm[1], Math.min(hm[2], S.Zb + 20), 22) || bldAt(S.X + Math.sin(S.hdg)*30, S.Y + Math.cos(S.hdg)*30, S.Zb + 12, 26);
+              if (b && b.h > 6){ crushAt(b.cx, b.cy, Math.min(b.z1, S.Zb + 30), 2, Math.sin(S.hdg + PI), Math.cos(S.hdg + PI), 0.75); ST.carry = {col:b.col || [0.6, 0.6, 0.58], s:clamp(b.r*0.45, 6, 12)}; MF.rockMake(ST.carry); A.ph = 'lift'; A.t = 0; A.dur = 0.8; MF.snd('crunch', b.cx, b.cy, S.Zb + 20, 0.9); }
+              else { A.ph = 'miss'; A.t = 0; A.dur = 0.6; } } }
+        } else if (A.ph === 'hold'){
+          const k = sstep(0, 0.6, u), thr = u > 0.62; for (let i = 0; i < 2; i++){ const s = i ? -1 : 1; S.arm[i] = {p:[E[0] + s*5 - (thr ? 8 : 0)*sstep(0.6, 0.8, u), E[1] - 2*k, E[2] - 3*k], pole:[s*0.9, -0.6, -0.4], wrist:-0.2, open:thr ? 1 : 0.25}; }
+          twist = 0.55*k - 1.0*sstep(0.6, 0.8, u); S.extra.lean = -0.06*k; vK = 0; look = T;
+          if (thr && !A.thrown){ A.thrown = true; const fx = Math.sin(S.hdg), fy = Math.cos(S.hdg), rx = -Math.cos(S.hdg), ry = Math.sin(S.hdg);
+            const tx = sp ? sp.x : T[0], ty = sp ? sp.y : T[1], r = KJ() && KJ().damage ? KJ().damage({k:140, x:S.X, y:S.Y, z:T[2], push:45, px:fx*0.5 + rx*0.85, py:fy*0.5 + ry*0.85, src:'mech'}) : null;
+            if (r){ ST.stats.dealt += 140; ST.stats.hits++; ST.hitMark = 0.5; } sparks(tx, ty, T[2], 60, 20); MF.snd('punch', tx, ty, T[2], 1); shake(1, tx, ty, T[2], 300);
+            const P = kjS(); if (P) blast(P.x + (fx*0.5 + rx*0.85)*40, P.y + (fy*0.5 + ry*0.85)*40, gnd(P.x, P.y), 45, 0.85); }
+          if (u >= 1) ST.act = null;
+        } else if (A.ph === 'lift'){
+          const k = sstep(0, 1, u); S.arm[1] = {p:lerp3([E[0] - 4, E[1], E[2]], [-11, 63, -2], k), pole:[-0.9, -0.5, -0.3], wrist:0.4, open:0.6}; S.arm[0] = {p:lerp3([E[0] + 4, E[1], E[2]], idleP(0), k), pole:[0.6, -0.4, -1], wrist:0, open:0}; vK = 0.4;
+          if (u >= 1) ST.act = {k:'carry', t:0, dur:1e9};
+        } else { S.arm[0] = {p:lerp3([E[0] + 6, E[1], E[2]], idleP(0), u), pole:[0.6, -0.4, -1], open:1 - u}; S.arm[1] = {p:lerp3([E[0] - 6, E[1], E[2]], idleP(1), u), pole:[-0.6, -0.4, -1], open:1 - u}; vK = 0.5; if (u >= 1) ST.act = null; }
+      } else if (A.k === 'carry'){
+        S.arm[1] = {p:[-11, 63, -2], pole:[-0.9, -0.5, -0.3], wrist:0.4, open:0.6}; vK = 0.75;
+      } else if (A.k === 'throw'){
+        const back = [-12, 65, -9], fwd = [-6, 52, 24];
+        S.arm[1] = {p:u < 0.35 ? lerp3([-11, 63, -2], back, sstep(0, 0.35, u)) : u < 0.52 ? lerp3(back, fwd, (u - 0.35)/0.17) : lerp3(fwd, idleP(1), sstep(0.52, 1, u)), pole:[-0.9, -0.5, -0.3], wrist:0.3, open:u > 0.46 ? 1 : 0.6};
+        twist = u < 0.35 ? 0.35*sstep(0, 0.35, u) : u < 0.55 ? lerp(0.35, -0.45, (u - 0.35)/0.2) : -0.45*(1 - sstep(0.55, 1, u)); face = aimHdg(); vK = 0.4;
+        if (u >= 0.46 && !A.rel){ A.rel = true; MF.rockThrow(); MF.snd('whoosh', S.X, S.Y, S.Zb + 55, 1); }
+        if (u >= 1) ST.act = null;
+      } else if (A.k === 'stomp'){
+        const F = S.feet[A.side], s = A.side ? -1 : 1; S.lockFeet = true; vK = 0;
+        const up = sstep(0, 0.45, u), down = sstep(0.47, 0.56, u); F.sw = false; F.h = 11*up*(1 - down); F.pitch = -0.25*up*(1 - down);
+        const fx = Math.sin(S.hdg), fy = Math.cos(S.hdg); F.x = A.x0 + fx*4*up; F.y = A.y0 + fy*4*up; F.z = gnd(F.x, F.y);
+        S.extra.lean = -0.05*up*(1 - down) + 0.06*down*(1 - sstep(0.6, 1, u)); S.extra.roll = s*0.05*up*(1 - down); S.extra.dy = -1.5*down*(1 - sstep(0.7, 1, u));
+        for (let i = 0; i < 2; i++){ const sd = i ? -1 : 1, I = idleP(i); S.arm[i] = {p:[I[0] + sd*4*up, I[1] + 8*up*(1 - down), I[2] + 3], pole:[sd*0.6, -0.4, -1], wrist:0.1, open:0}; }
+        if (u >= 0.56 && !A.done){ A.done = true; stompHit(F.x, F.y, F.z); }
+        if (u >= 1){ ST.act = null; S.lockFeet = false; S.extra.roll = 0; }
+      } else if (A.k === 'victory'){
+        const k = sstep(0, 0.3, u)*(1 - sstep(0.85, 1, u)); S.arm[1] = {p:lerp3(idleP(1), [-15, 82, 4], k), pole:[-0.9, 0, -0.4], wrist:0, open:0}; look = null; S.cpitch = -0.1*k; vK = 0;
+        if (u >= 1) ST.act = {k:'victory', t:0, dur:4};
+      } else if (A.k === 'down'){
+        vK = 0; const k1 = sstep(0, 1.4, A.t); S.extra.dy = -15*k1; S.extra.lean = 0.25*k1;
+        for (let i = 0; i < 2; i++){ const s = i ? -1 : 1, I = idleP(i); S.arm[i] = {p:[I[0] + s*2, I[1] - 4*k1, I[2] + 10*k1], pole:[s*0.6, -0.4, -1], wrist:0.4, open:0.4}; }
+      }
+    }
+    // the beam aims the right arm (unless the right arm is busy)
+    const rBusy = A && ((A.k === 'punch' && A.side === 1) || A.k === 'grab' || A.k === 'throw' || A.k === 'carry' || A.k === 'victory' || A.k === 'down');
+    ST.firing = ST.beamOn && !rBusy && ST.over <= 0 && !ST.down && !ST.won && !ST.drop;
+    if (ST.firing){
+      const sh = S.WP[BI.uarmR] || [-15.5, 57.5, 0], tg = H.toM(S, ST.aim.x, ST.aim.y, ST.aim.z), v = H.vsub(tg, sh), vl = H.vlen(v) || 1;
+      let d = H.vsc(v, 1/vl); if (d[2] < 0.25){ d[2] = 0.25; d = H.vnorm(d); }
+      S.arm[1] = {p:H.vadd(sh, H.vsc(d, (MK.L_UA + MK.L_FA)*0.985)), pole:[-0.7, -0.7, -0.2], wrist:0, open:0};
+      S.clav[1] = 0.15; face = aimHdg(); vK = Math.min(vK, 0.6); look = [ST.aim.x, ST.aim.y, ST.aim.z]; cp = clamp(-Math.asin(clamp(d[1], -1, 1))*0.15, -0.12, 0.12);
+    }
+    // smooth the torso twist; the head looks at the creature's head / the target / the crosshair
+    S.twist += (twist - S.twist)*Math.min(1, dt*(A && A.k === 'punch' ? 14 : 6)); S.cpitch += (cp - S.cpitch)*Math.min(1, dt*4);
+    if (!look){ const L = body(); if (L.length){ let hi = L[0]; for (const s of L) if (s.z > hi.z) hi = s; look = [hi.x, hi.y, hi.z]; } }
+    if (look){ const m = H.toM(S, look[0], look[1], look[2]), hd = H.vsub(m, [0, 64, 2]); const ly = Math.atan2(hd[0], hd[2]) - S.twist, lp = -Math.atan2(hd[1], Math.hypot(hd[0], hd[2]));
+      S.look[0] += (clamp(wrapA(ly), -0.9, 0.9) - S.look[0])*Math.min(1, dt*3); S.look[1] += (clamp(lp, -0.5, 0.45) - S.look[1])*Math.min(1, dt*3); }
+    else { S.look[0] *= 1 - Math.min(1, dt*2); S.look[1] *= 1 - Math.min(1, dt*2); }
+    if (!ST.act && ST.pending){ const p = ST.pending; ST.pending = null; if (p === 'punch') punch(); else if (p === 'grab') grab(); else if (p === 'stomp') stomp(); }
+    return {face, vK, lunge};
+  }
+  const lerp3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+  const idleP = i => H.idleArm(ST.S, i).p;
+  function stompHit(x, y, z){
+    const S = ST.S, L = body(); let hit = false;
+    for (const s of L){ const d = Math.hypot(s.x - x, s.y - y) - s.r; if (d < 75 && s.z - z < 60){ hit = true; } }
+    if (hit) hurt(70, x + Math.sin(S.hdg)*20, y + Math.cos(S.hdg)*20, z + 10, 10, 'stomp');
+    blast(x + Math.sin(S.hdg)*12, y + Math.cos(S.hdg)*12, z, 42, 0.85);
+    const F = KFXc(); if (F){ try { F.dustWave(x, y, z, 18, 0.7); F.impact(x, y, z, 30, wet(x, y), 1.1, 6, 0.8); } catch (e){ /* */ } }
+    try { KW_().tossTraffic(x, y, 130, 1.4); KW_().landmarkHit(x, y, z, 40, kjT(), 1); } catch (e){ /* */ }
+    shake(1, x, y, z, 320); MF.snd('stomp', x, y, z, 1); try { if (window.SGAudio && SGAudio.fx) SGAudio.fx('explosion', {x, y, z, k:0.7}); } catch (e){ /* */ }
+  }
+  // ---- the beam (per frame while firing): the line from the muzzle to the crosshair; what it hits
+  function beam(dt){
+    if (!ST.firing){ ST.heat = Math.max(0, ST.heat - dt/4); if (ST.over > 0){ ST.over -= dt; if (ST.over <= 0) ST.heat = Math.min(ST.heat, 0.6); } MF.beamShow(null); ST.dmgAcc = 0; return; }
+    ST.heat += dt/6.5; if (ST.heat >= 1){ ST.heat = 1; ST.over = 3.5; MF.snd('overheat', ST.S.X, ST.S.Y, ST.S.Zb + 40, 1); MU.toast('Beam overheated', 1.6); }
+    const o = muzzleW(); let d = [ST.aim.x - o[0], ST.aim.y - o[1], ST.aim.z - o[2]]; let dl = Math.hypot(d[0], d[1], d[2]);
+    if (dl < 25){ d = [Math.sin(ST.S.hdg), Math.cos(ST.S.hdg), -0.1]; dl = 1; } d = [d[0]/dl, d[1]/dl, d[2]/dl];
+    const L = body(), s = raySph(o, d, L, 2000); let t = s ? s.t : 2000, k = s ? 'kaiju' : 'sky', B = null;
+    if ((ST.frame & 1) === 0 || !ST.beamHit){ const c = rayCity(o, d, t, 14); if (c && c.t < t){ t = c.t; k = c.k; B = c.b || null; } ST.beamHit = {t, k, B}; }
+    else if (ST.beamHit.t < t){ t = ST.beamHit.t; k = ST.beamHit.k; B = ST.beamHit.B; }
+    const hx = o[0] + d[0]*t, hy = o[1] + d[1]*t, hz = o[2] + d[2]*t;
+    if (k === 'kaiju'){ ST.dmgAcc += 44*dt; if (ST.dmgAcc >= 9){ hurt(ST.dmgAcc, hx, hy, hz, 0, 'beam'); ST.dmgAcc = 0; } }
+    else if (k === 'bld' && B){ if (ST.beamBld !== B){ ST.beamBld = B; ST.beamBldT = 0; } ST.beamBldT += dt; if (ST.beamBldT > 0.3){ crushAt(hx, hy, hz, 4, d[0], d[1], 0.9); const F = KFXc(); if (F) try { F.fireAt(hx, hy, hz, 6, 25, true); } catch (e){ /* */ } ST.beamBld = null; ST.beamHit = null; } }
+    else if (k === 'ground' && (ST.scorchT = (ST.scorchT || 0) - dt) <= 0){ ST.scorchT = 0.25; try { if (window.SGFX && SGFX.scorch) SGFX.scorch(hx, hy, 6); } catch (e){ /* */ } try { KW_().tossTraffic(hx, hy, 18, 0.6); } catch (e){ /* */ } }
+    if ((ST.sparkT = (ST.sparkT || 0) - dt) <= 0){ ST.sparkT = 0.09; if (k !== 'sky') sparks(hx, hy, hz, 14, 18); }
+    MF.beamShow(o, [hx, hy, hz], k);
+  }
+  // ---- missiles: launches from the pods, homing, impacts
+  const POD = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) POD.push([(j - 0.5)*2.6, 67.3, -2.0 + (i - 1)*2.05]);
+  function missileStep(dt){
+    const S = ST.S;
+    if (ST.mslCool > 0) ST.mslCool -= dt;
+    for (let q = ST.mslQ.length - 1; q >= 0; q--){ const Q = ST.mslQ[q]; Q.t -= dt; if (Q.t > 0) continue; ST.mslQ.splice(q, 1);
+      const s = Q.side ? -1 : 1, p = POD[Q.cell], o = W(MK.BI[Q.side ? 'clavR' : 'clavL'], [s*15.2 + p[0], p[1], p[2]]), a = S.hdg + s*0.5 + (Q.cell - 2.5)*0.05;
+      ST.msl.push({x:o[0], y:o[1], z:o[2], vx:Math.sin(a)*12 - Math.sin(S.hdg)*8, vy:Math.cos(a)*12 - Math.cos(S.hdg)*8, vz:55, t:0, lock:Q.lock, pt:Q.pt, puff:0, id:(ST.mslN = (ST.mslN || 0) + 1)});
+      MF.snd('launch', o[0], o[1], o[2], 0.7); const F = KFXc(); if (F) try { F.flame(o[0], o[1], o[2], 0, 0, 4, 3, 7, 0.3, 0.9, 0); } catch (e){ /* */ } }
+    const L = body(), F = KFXc();
+    for (let i = ST.msl.length - 1; i >= 0; i--){
+      const m = ST.msl[i]; m.t += dt; let tx, ty, tz;
+      if (m.lock >= 0 && L[m.lock]){ const sp = L[m.lock]; tx = sp.x; ty = sp.y; tz = sp.z; } else { tx = m.pt[0]; ty = m.pt[1]; tz = m.pt[2]; }
+      const sp0 = Math.hypot(m.vx, m.vy, m.vz) || 1, spd = Math.min(250, 60 + 300*m.t);
+      if (m.t > 0.35){ let dx = tx - m.x, dy = ty - m.y, dz = tz - m.z; const dl = Math.hypot(dx, dy, dz) || 1; dx /= dl; dy /= dl; dz /= dl;
+        const k = Math.min(1, dt*(2.2 + 2*m.t)); let ux = m.vx/sp0 + (dx - m.vx/sp0)*k, uy = m.vy/sp0 + (dy - m.vy/sp0)*k, uz = m.vz/sp0 + (dz - m.vz/sp0)*k; const ul = Math.hypot(ux, uy, uz) || 1;
+        m.vx = ux/ul*spd; m.vy = uy/ul*spd; m.vz = uz/ul*spd; }
+      else { m.vz -= 30*dt; }
+      m.x += m.vx*dt; m.y += m.vy*dt; m.z += m.vz*dt;
+      if (F && (m.puff -= dt) <= 0){ m.puff = 0.035; try { F.flame(m.x, m.y, m.z, -m.vx*0.05, -m.vy*0.05, -m.vz*0.05, 1.6, 3.2, 0.18, 0.9, 0); F.dust(m.x, m.y, m.z, 0, 0, 0.6, 2.2, 9, 3.5, [0.62, 0.62, 0.6], 0.5, 0.3); } catch (e){ /* */ } }
+      let boom = null;
+      for (let j = 0; j < L.length; j++){ const s = L[j]; if (Math.hypot(m.x - s.x, m.y - s.y, m.z - s.z) < s.r + 3){ boom = 'kaiju'; break; } }
+      if (!boom){ const g = gnd(m.x, m.y); if (m.z < g + 1) boom = 'ground'; else if (((ST.frame + m.id) & 1) === 0 && m.z < 650 && bldAt(m.x, m.y, m.z, 2)) boom = 'bld'; }
+      if (!boom && m.t > 7) boom = 'air';
+      if (boom){ ST.msl.splice(i, 1);
+        try { if (window.SGFX && SGFX.explosion) SGFX.explosion(m.x, m.y, m.z, boom === 'kaiju' ? 0.9 : 0.75); } catch (e){ /* */ }
+        try { if (window.SGAudio && SGAudio.fx) SGAudio.fx('explosion', {x:m.x, y:m.y, z:m.z, k:0.55}); } catch (e){ /* */ }
+        if (boom === 'kaiju') hurt(18, m.x, m.y, m.z, 1.5, 'missile'); else if (boom !== 'air') blast(m.x, m.y, m.z, 18, 0.75);
+        shake(0.35, m.x, m.y, m.z, 220); }
+    }
+    MF.mslShow(ST.msl);
+  }
+  // ---- the carried rock, thrown
+  function projStep(dt){
+    const L = body();
+    for (let i = ST.proj.length - 1; i >= 0; i--){ const p = ST.proj[i]; p.t += dt; p.vz -= 9.81*dt; p.x += p.vx*dt; p.y += p.vy*dt; p.z += p.vz*dt;
+      let hit = null; for (let j = 0; j < L.length; j++){ const s = L[j]; if (Math.hypot(p.x - s.x, p.y - s.y, p.z - s.z) < s.r + p.s*0.6){ hit = 'kaiju'; break; } }
+      if (!hit){ if (p.z < gnd(p.x, p.y) + p.s*0.3) hit = 'ground'; else if (p.z < 650 && bldAt(p.x, p.y, p.z, p.s*0.5)) hit = 'bld'; }
+      if (!hit && p.t > 12) hit = 'air';
+      if (hit){ ST.proj.splice(i, 1); MF.rockHide(p);
+        if (hit === 'kaiju'){ hurt(110, p.x, p.y, p.z, 14, 'rock'); sparks(p.x, p.y, p.z, 40, 20); }
+        else blast(p.x, p.y, Math.max(p.z, gnd(p.x, p.y)), 30, 0.9);
+        const F = KFXc(); if (F) try { F.impact(p.x, p.y, p.z, 26, wet(p.x, p.y), 1, 8, p.s/6); for (let k = 0; k < 6; k++){ const a = k*1.05; F.chunk(p.x, p.y, p.z + 2, Math.cos(a)*14, Math.sin(a)*14, 10 + k, p.s*0.3, p.col, 40); } } catch (e){ /* */ }
+        try { if (window.SGAudio && SGAudio.fx) SGAudio.fx('crunch', {x:p.x, y:p.y, z:p.z, k:1}); } catch (e){ /* */ }
+        shake(0.8, p.x, p.y, p.z, 260); continue; }
+      MF.rockPose(p, dt);
+    }
+  }
+  return {body, aimUpdate, raySph, rayCity, bldAt, hurt, take, onKj, punch, grab, stomp, missiles, throwRock, actions, beam, missileStep, projStep, bodyCity, contacts, crushAt, blast, muzzleW, fistW, W, shake, kjS, kjT, POD};
+})();
+
+// ---- 40_fx.js ----
+/* ================= effects and sound: the beam, the missiles, the carried rock, the drop's thrusters; own synthesis =================
+   Particles reuse the creature mode's pools (KFX: dust, flames, debris, physics chunks, fires) and the flying mode's SGFX
+   (explosions, sparks, scorch marks). Own meshes (built on first use): the beam (two additive cylinders: core and glow, a flare at
+   the muzzle and at the impact), 24 instanced missiles, the rock. Sound on window.SGAudio's live context and its 'fx' bus (as the
+   creature mode does), delayed and damped by the distance, panned: footfalls (a deep thud, a metal clank, hydraulic hiss), servo
+   whine, punch whoosh / impact, shield zap, armour clang, the beam's hum (a loop while it fires), missile launches, the stomp, an
+   alarm at low armour, a short fanfare. Nothing plays while the sound is off. */
+const MF = (() => {
+  // ---- meshes
+  const BEAM_VS = 'varying vec3 vN; varying vec3 vV; varying float vY; void main(){ vY = position.y + 0.5; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }';
+  const BEAM_FS = 'uniform vec3 uC; uniform float uA; uniform float uT; varying vec3 vN; varying vec3 vV; varying float vY; void main(){ float f = abs(dot(normalize(vN), normalize(vV))); float w = pow(f, 1.6); float n = 0.82 + 0.18 * sin(vY * 140.0 - uT * 60.0); gl_FragColor = vec4(uC * w * n * uA, w * uA); }';
+  let FX = null;
+  function ensure(){
+    if (FX) return FX;
+    const g = new THREE.CylinderGeometry(1, 1, 1, 12, 1, true);
+    const mk = (c, a) => new THREE.ShaderMaterial({uniforms:{uC:{value:new THREE.Color(c)}, uA:{value:a}, uT:{value:0}}, vertexShader:BEAM_VS, fragmentShader:BEAM_FS, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide});
+    const core = new THREE.Mesh(g, mk(0xf2fdff, 1.0)), glow = new THREE.Mesh(g, mk(0x58d8ff, 0.55));
+    for (const m of [core, glow]){ m.frustumCulled = false; m.visible = false; m.renderOrder = 8; scene.add(m); }
+    // flares (muzzle, impact): additive sprites from a radial gradient
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64; const o = cv.getContext('2d'); let tex = null;
+    if (o && o.createRadialGradient){ const gr = o.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(170,240,255,0.85)'); gr.addColorStop(1, 'rgba(60,180,255,0)'); o.fillStyle = gr; o.fillRect(0, 0, 64, 64); tex = new THREE.CanvasTexture(cv); }
+    const fm = () => new THREE.SpriteMaterial({map:tex, color:0xffffff, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, fog:false});
+    const fl0 = new THREE.Sprite(fm()), fl1 = new THREE.Sprite(fm()); for (const s of [fl0, fl1]){ s.visible = false; s.renderOrder = 9; scene.add(s); }
+    // missiles: a body, a nose cone, four fins (merged), instanced
+    const mg = missileGeo(), mm = new THREE.MeshLambertMaterial({color:0xd8d4c8}), msl = new THREE.InstancedMesh(mg, mm, 24); msl.count = 0; msl.frustumCulled = false; msl.name = 'mech_missiles'; scene.add(msl);
+    FX = {core, glow, fl0, fl1, msl, rock:null, t:0}; return FX;
+  }
+  function missileGeo(){
+    const parts = [new THREE.CylinderGeometry(0.5, 0.5, 5, 8), new THREE.ConeGeometry(0.5, 1.6, 8)]; parts[1].translate(0, 3.3, 0);
+    for (let k = 0; k < 4; k++){ const f = new THREE.BoxGeometry(0.08, 1.4, 1.0); f.translate(0, -2.0, 0.75); f.rotateY(k*PI/2); parts.push(f); }
+    const pos = [], nrm = []; for (const p of parts){ const q = p.index ? p.toNonIndexed() : p; pos.push(...q.attributes.position.array); nrm.push(...q.attributes.normal.array); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); g.rotateX(PI/2); return g;   // nose along +z
+  }
+  // the beam from o to h (world [x, y, z]); k what it hits; null hides it
+  const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _dir = new THREE.Vector3(), _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion();
+  function beamShow(o, h, k){
+    const F = ensure(); if (!o){ F.core.visible = F.glow.visible = F.fl0.visible = F.fl1.visible = false; beamSnd(false); return; }
+    F.t += 1/60; _a.set(o[0], o[2], -o[1]); _b.set(h[0], h[2], -h[1]); _dir.subVectors(_b, _a); const L = _dir.length(); _dir.normalize(); _q.setFromUnitVectors(_up, _dir);
+    const fl = 0.85 + 0.15*Math.sin(F.t*53) + 0.08*Math.sin(F.t*91);
+    for (const [m, r] of [[F.core, 2.0*fl], [F.glow, 6.5*fl]]){ m.visible = true; m.position.copy(_a).addScaledVector(_dir, L/2); m.quaternion.copy(_q); m.scale.set(r, L, r); m.material.uniforms.uT.value = F.t; }
+    F.fl0.visible = true; F.fl0.position.copy(_a); F.fl0.scale.setScalar(24*fl); F.fl1.visible = k !== 'sky'; F.fl1.position.copy(_b); F.fl1.scale.setScalar((k === 'kaiju' ? 64 : 46)*fl);
+    beamSnd(true, o, h);
+  }
+  // instanced missiles along their velocity
+  const _o = new THREE.Object3D();
+  function mslShow(L){
+    const F = ensure(), M = F.msl; let n = 0;
+    for (const m of L){ if (n >= 24) break; _o.position.set(m.x, m.z, -m.y); _a.set(m.x + m.vx, m.z + m.vz, -(m.y + m.vy)); _o.lookAt(_a); _o.updateMatrix(); M.setMatrixAt(n++, _o.matrix); }
+    M.count = n; M.instanceMatrix.needsUpdate = true; M.visible = n > 0;
+  }
+  // the rock: an irregular block in the building's colour (in the right hand while carried, then flying and tumbling)
+  function rockMake(C){
+    const F = ensure(); if (F.rock){ scene.remove(F.rock); F.rock.geometry.dispose(); F.rock.material.dispose(); }
+    const g = new THREE.DodecahedronGeometry(C.s*0.6, 0), p = g.attributes.position, sd = (C.s*1000) | 0;
+    // (the polyhedron is not indexed: the same corner gets the same factor from a hash of its position, so the faces stay closed)
+    for (let i = 0; i < p.count; i++){ const x = p.getX(i), y = p.getY(i), z = p.getZ(i), h = mulb((Math.round(x*50)*73856093) ^ (Math.round(y*50)*19349663) ^ (Math.round(z*50)*83492791) ^ sd)(), k = 0.75 + h*0.5; p.setXYZ(i, x*k*1.2, y*k*0.85, z*k); }
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({color:new THREE.Color(C.col[0]*0.9, C.col[1]*0.9, C.col[2]*0.9), flatShading:true})); m.castShadow = true; m.name = 'mech_rock'; scene.add(m); F.rock = m; C.mesh = m; return m;
+  }
+  function rockHold(){ const F = FX; if (!F || !F.rock || !ST.carry) return; const h = MC.W(MK.BI.handR, [-15.6, 24.8, 0.9]); F.rock.visible = true; F.rock.position.set(h[0], h[2] + ST.carry.s*0.25, -h[1]); }
+  function rockThrow(){
+    const C = ST.carry; if (!C) return; ST.carry = null; const S = ST.S, h = MC.W(MK.BI.handR, [-15.6, 24.8, 0.9]), A = ST.aim;
+    let dx = A.x - h[0], dy = A.y - h[1], dz = A.z - h[2]; const dh = Math.hypot(dx, dy) || 1, v = 175, T = Math.max(0.2, Math.hypot(dh, dz)/v);
+    ST.proj.push({x:h[0], y:h[1], z:h[2], vx:dx/T, vy:dy/T, vz:dz/T + 0.5*9.81*T, t:0, s:C.s, col:C.col, mesh:C.mesh, w:[1.3, 0.7, 2.1]}); void S;
+  }
+  function rockPose(p){ if (!p.mesh) return; p.mesh.visible = true; p.mesh.position.set(p.x, p.z, -p.y); p.mesh.rotation.set(p.t*p.w[0], p.t*p.w[1], p.t*p.w[2]); }
+  function rockHide(p){ if (p.mesh){ p.mesh.visible = false; } }
+  function hideAll(){ if (!FX) return; beamShow(null); FX.msl.count = 0; FX.msl.visible = false; if (FX.rock) FX.rock.visible = false; }
+  // ---------------- sound (own synthesis on SGAudio's context) ----------------
+  function au(){ try { const A = window.SGAudio, E = A && A._test && A._test.LIVE; if (!A || !A.on || !E || !E.ctx || E.ctx.state !== 'running') return null; return E; } catch (e){ return null; } }
+  const camD = (x, y, z) => { const c = camera.position; return Math.hypot(c.x - x, c.y - (z || 0), -c.z - y); };
+  function panOf(x, y){ try { const c = camera.position, v = new THREE.Vector3(x - c.x, 0, -y - c.z), r = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion); return v.normalize().dot(r.setY(0).normalize()) || 0; } catch (e){ return 0; } }
+  const NB = {ctx:null, b:null};
+  function noise(c){ if (NB.ctx === c && NB.b) return NB.b; const n = Math.floor(c.sampleRate*2), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0), r = mulb(4242); for (let i = 0; i < n; i++) d[i] = r()*2 - 1; NB.ctx = c; NB.b = b; return b; }
+  function voice(x, y, z, k, reach){
+    const E = au(); if (!E) return null; const c = E.ctx, d = camD(x, y, z), att = Math.min(1, (reach || 1.6)/(1 + d/600))*(k || 1); if (att < 0.015) return null;
+    const g = c.createGain(), dst = (E.bus && (E.bus.fx || E.bus.f1)) || E.out; let n = g;
+    if (c.createStereoPanner){ const p = c.createStereoPanner(); p.pan.value = clamp(panOf(x, y), -0.8, 0.8); g.connect(p); n = p; }
+    n.connect(dst); if (E.rvIn && d > 250){ const s = c.createGain(); s.gain.value = Math.min(0.7, d/2500); g.connect(s); s.connect(E.rvIn); }
+    return {c, g, t0:c.currentTime + Math.min(5, d/343) + 0.01, att};
+  }
+  const env = (g, t0, a, peak, hold, rel) => { g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t0 + a); g.gain.setValueAtTime(Math.max(0.0002, peak), t0 + a + hold); g.gain.exponentialRampToValueAtTime(0.0001, t0 + a + hold + rel); };
+  function osc(c, type, f, t0, dur, dst, gain){ const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0); g.gain.value = gain === undefined ? 1 : gain; o.connect(g); g.connect(dst); o.start(t0); o.stop(t0 + dur + 0.05); return o; }
+  function nz(c, t0, dur, dst, type, f, q, gain){ const s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = noise(c); s.loop = true; b.type = type; b.frequency.value = f; if (q) b.Q.value = q; g.gain.value = gain === undefined ? 1 : gain; s.connect(b); b.connect(g); g.connect(dst); s.start(t0, (t0*7.31) % 1.5); s.stop(t0 + dur + 0.05); return {s, b, g}; }
+  const SND = {
+    step(V, k){ const {c, g, t0, att} = V; env(g, t0, 0.005, 0.95*att*k, 0.05, 0.9); const o = osc(c, 'sine', 62, t0, 1.0, g, 1); o.frequency.exponentialRampToValueAtTime(26, t0 + 0.6);
+      nz(c, t0, 0.5, g, 'lowpass', 300, 0.7, 0.9); const cl = nz(c, t0 + 0.02, 0.25, g, 'bandpass', 1300, 6, 0.35); cl.g.gain.setValueAtTime(0.35, t0 + 0.02); cl.g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.25);
+      const h = nz(c, t0 + 0.12, 0.6, g, 'highpass', 3500, 0.5, 0.0); h.g.gain.setValueAtTime(0.0001, t0 + 0.12); h.g.gain.exponentialRampToValueAtTime(0.16*k, t0 + 0.2); h.g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.7); },
+    servo(V, k){ const {c, g, t0, att} = V; env(g, t0, 0.06, 0.22*att*k, 0.25, 0.3); const o = osc(c, 'sawtooth', 190, t0, 0.7, g, 0.5); o.frequency.linearRampToValueAtTime(310, t0 + 0.45); const b = c.createBiquadFilter(); void b; nz(c, t0, 0.6, g, 'bandpass', 900, 3, 0.4); },
+    whoosh(V, k){ const {c, g, t0, att} = V; env(g, t0, 0.12, 0.45*att*k, 0.08, 0.35); const n = nz(c, t0, 0.6, g, 'bandpass', 300, 1.2, 1); n.b.frequency.exponentialRampToValueAtTime(1400, t0 + 0.3); },
+    punch(V, k){ const {c, g, t0, att} = V; env(g, t0, 0.003, 1.0*att*k, 0.05, 1.2); for (const [f, a] of [[96, 1], [187, 0.45], [413, 0.3], [771, 0.18]]){ const o = osc(c, f > 300 ? 'square' : 'sine', f, t0, 1.3, g, a*0.5); o.frequency.exponentialRampToValueAtTime(f*0.7, t0 + 1.1); } nz(c, t0, 0.4, g, 'lowpass', 900, 0.8, 0.8); },
+    punchB(V, k){ const {c, g, t0, att} = V; env(g, t0, 0.004, 0.7*att*k, 0.05, 0.8); osc(c, 'sine', 70, t0, 0.9, g, 0.8).frequency.exponentialRampToValueAtTime(32, t0 + 0.7); nz(c, t0, 0.7, g, 'lowpass', 600, 0.7, 0.9); },
+    clang(V, k){ const {c, g, t0, att} = V; env(g, t0, 0.002, 0.8*att*k, 0.04, 1.4); for (const [f, a] of [[233, 0.5], [517, 0.35], [1131, 0.22], [1907, 0.12]]) osc(c, 'triangle', f, t0, 1.5, g, a); nz(c, t0, 0.3, g, 'bandpass', 2400, 2, 0.4); },
+    shield(V, k){ const {c, g, t0, att} = V; env(g, t0, 0.004, 0.55*att*k, 0.06, 0.45); const o = osc(c, 'sine', 1500, t0, 0.6, g, 0.6); o.frequency.exponentialRampToValueAtTime(260, t0 + 0.45); const o2 = osc(c, 'square', 760, t0, 0.3, g, 0.12); o2.frequency.exponentialRampToValueAtTime(180, t0 + 0.3); },
+    launch(V, k){ const {c, g, t0, att} = V; env(g, t0, 0.01, 0.5*att*k, 0.1, 0.9); const n = nz(c, t0, 1.1, g, 'bandpass', 500, 0.9, 1); n.b.frequency.exponentialRampToValueAtTime(2600, t0 + 0.8); osc(c, 'sine', 120, t0, 0.25, g, 0.6).frequency.exponentialRampToValueAtTime(50, t0 + 0.2); },
+    stomp(V, k){ const {c, g, t0, att} = V; env(g, t0, 0.004, 1.0*att*k, 0.1, 2.0); osc(c, 'sine', 48, t0, 2.2, g, 1).frequency.exponentialRampToValueAtTime(20, t0 + 1.8); nz(c, t0, 1.6, g, 'lowpass', 220, 0.7, 1); },
+    overheat(V, k){ const {c, g, t0, att} = V; env(g, t0, 0.01, 0.35*att*k, 0.6, 0.4); for (let i = 0; i < 3; i++) osc(c, 'square', 660, t0 + i*0.22, 0.12, g, 0.25); nz(c, t0, 1.0, g, 'highpass', 2500, 0.5, 0.5); },
+    alarm(V, k){ const {c, g, t0, att} = V; env(g, t0, 0.01, 0.22*att*k, 0.75, 0.1); osc(c, 'square', 880, t0, 0.38, g, 0.4); osc(c, 'square', 660, t0 + 0.4, 0.38, g, 0.4); },
+    fanfare(V, k){ const {c, g, t0, att} = V; env(g, t0, 0.01, 0.3*att*k, 1.6, 0.6); [523, 659, 784, 1047].forEach((f, i) => osc(c, 'square', f, t0 + i*0.16, i === 3 ? 0.9 : 0.15, g, 0.3)); },
+    down(V, k){ const {c, g, t0, att} = V; env(g, t0, 0.02, 0.4*att*k, 1.0, 1.0); const o = osc(c, 'sawtooth', 440, t0, 2.0, g, 0.3); o.frequency.exponentialRampToValueAtTime(55, t0 + 1.8); },
+    thrust(V, k){ const {c, g, t0, att} = V; env(g, t0, 0.3, 0.7*att*k, 2.2, 0.8); nz(c, t0, 3.4, g, 'lowpass', 700, 0.6, 1); osc(c, 'sawtooth', 70, t0, 3.4, g, 0.25); }
+  };
+  function snd(name, x, y, z, k){ try { const f = SND[name]; if (!f) return; const V = voice(x, y, z, 1, name === 'alarm' || name === 'fanfare' ? 40 : 1.8); if (V) f(V, k === undefined ? 1 : k); } catch (e){ /* optional */ } }
+  // the beam's hum: a loop while it fires
+  const BS = {on:false, o:null};
+  function beamSnd(on, o, h){
+    try { const E = au(); if (!on || !E){ if (BS.on && BS.n){ const c = BS.n.c, t = c.currentTime; BS.n.g.gain.cancelScheduledValues(t); BS.n.g.gain.setTargetAtTime(0.0001, t, 0.08); const N = BS.n; setTimeout(() => { try { for (const s of N.src) s.stop(); N.g.disconnect(); } catch (e){ /* */ } }, 600); } BS.on = false; BS.n = null; return; }
+      const c = E.ctx, x = o ? o[0] : 0, y = o ? o[1] : 0, z = o ? o[2] : 0, d = camD(x, y, z), att = Math.min(1, 1.6/(1 + d/600));
+      if (!BS.on){ const g = c.createGain(), dst = (E.bus && (E.bus.fx || E.bus.f1)) || E.out; g.gain.value = 0.0001; g.connect(dst); const t = c.currentTime, src = [];
+        for (const [f, ty, a] of [[110, 'sawtooth', 0.35], [111.6, 'sawtooth', 0.3], [221, 'square', 0.08]]){ const os = c.createOscillator(), og = c.createGain(); os.type = ty; os.frequency.value = f; og.gain.value = a; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1600; os.connect(og); og.connect(lp); lp.connect(g); os.start(t); src.push(os); }
+        const ns = c.createBufferSource(); ns.buffer = noise(c); ns.loop = true; const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 4200; bp.Q.value = 1.4; const ng = c.createGain(); ng.gain.value = 0.25; ns.connect(bp); bp.connect(ng); ng.connect(g); ns.start(t); src.push(ns);
+        BS.n = {c, g, src}; BS.on = true; }
+      BS.n.g.gain.setTargetAtTime(0.32*att, c.currentTime, 0.05); void h;
+    } catch (e){ BS.on = false; }
+  }
+  return {ensure, beamShow, mslShow, rockMake, rockHold, rockThrow, rockPose, rockHide, hideAll, snd, beamSnd, get FX(){ return FX; }};
+})();
+
+// ---- 50_ui.js ----
+/* ================= the HUD (minimal, retro), phone controls, the controls card, the quit confirm, the result card =================
+   Top left: the mech's shield and armour (segmented bars); top centre: the creature's hit points; top right: icon buttons (controls,
+   camera distance, quit) - icon buttons carry no text labels (title / aria-label only). Centre: the crosshair (red over the creature,
+   a hit marker when a blow lands). Bottom centre: the weapons (beam heat, missile reload, the carried rock). Red vignette when hit.
+   Phones (window.CB_MOBILE or a coarse pointer): a move stick on the left (pushed to the rim = run), drag anywhere on the right to
+   look, icon buttons for punch, beam (hold), missiles, grab / throw, stomp. English text only. */
+const MU = (() => {
+  const SVG = (p, vb) => `<svg viewBox="${vb || '0 0 24 24'}" aria-hidden="true">${p}</svg>`;
+  const IC = {
+    mech:SVG('<path d="M9 3h6v4H9zM5 8h14v7h-3v6h-3v-6h-2v6H8v-6H5z" fill="currentColor"/>'),
+    foe:SVG('<path d="M12 2c4 0 6 3 6 6.5 0 2-1 3.4-2 4.3l1.2 6.2-2.2-1.4-1 2.4-1-3-1 3-1-2.4-2.2 1.4L9 12.8C8 11.9 7 10.5 7 8.5 7 5 8 2 12 2z" fill="currentColor"/>'),
+    fist:SVG('<path d="M6 9h11a2 2 0 012 2v4a6 6 0 01-6 6h-2a5 5 0 01-5-5zM6 9V6a2 2 0 014 0v3M10 9V5a2 2 0 014 0v4M14 9V6a2 2 0 014 0v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'),
+    beam:SVG('<path d="M3 15l7-3-1 4 12-8-7 3 1-4z" fill="currentColor"/><path d="M2 20h20" stroke="currentColor" stroke-width="2"/>'),
+    rocket:SVG('<path d="M14 3c4 0 7 3 7 7l-7 7-4-4zM10 13l-4 1-3 3 4 1M11 14l-1 4-3 3-1-4" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.6" fill="#111"/>'),
+    grab:SVG('<path d="M7 12V5a1.6 1.6 0 013.2 0v6M10.2 11V3.8a1.6 1.6 0 013.2 0V11M13.4 11V5a1.6 1.6 0 013.2 0v7M16.6 12V8a1.6 1.6 0 013.2 0v6a8 8 0 01-8 8h-1a7 7 0 01-6-3.5L3 14a1.6 1.6 0 012.6-1.9L7 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>'),
+    foot:SVG('<path d="M7 2h7v9l6 4v5H4v-5l3-2z" fill="currentColor"/><path d="M2 22h20" stroke="currentColor" stroke-width="2"/>'),
+    run:SVG('<path d="M4 6l6 6-6 6M12 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4"/>'),
+    rock:SVG('<path d="M5 9l5-5 7 2 3 7-4 7-9-1-3-6z" fill="currentColor"/>'),
+    help:SVG('<path d="M9 9a3 3 0 116 0c0 2-3 2.5-3 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="18.5" r="1.4" fill="currentColor"/>'),
+    cam:SVG('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/>'),
+    x:SVG('<path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>'),
+    ok:SVG('<path d="M4 12l5 5L20 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>'),
+    retry:SVG('<path d="M20 12a8 8 0 11-2.4-5.7M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'),
+    clock:SVG('<circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 9v4l3 2" fill="none" stroke="currentColor" stroke-width="2"/>'),
+    bld:SVG('<path d="M4 21V9l5-3v15M9 21V3h8v18M17 21V10h3v11M2 21h20" fill="none" stroke="currentColor" stroke-width="1.8"/>'),
+    shield:SVG('<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z" fill="currentColor"/>')
+  };
+  const CSS = `
+.mh,.mh *{box-sizing:border-box}
+.mh{position:fixed;inset:0;pointer-events:none;z-index:60;font:500 11px/1.25 var(--font-mono,ui-monospace,Menlo,Consolas,monospace);color:#ece6d6;letter-spacing:.06em;text-transform:uppercase}
+.mh[hidden],.mhtouch[hidden],.mhcard[hidden],.mhhelp[hidden]{display:none!important}
+.mh svg{width:15px;height:15px;display:block}
+.mhbox{position:absolute;background:rgba(14,14,12,.74);border:1px solid rgba(236,230,214,.32);padding:7px 9px;backdrop-filter:blur(2px)}
+.mhme{left:12px;top:12px;width:236px}.mhfoe{left:50%;top:12px;transform:translateX(-50%);width:min(420px,52vw)}
+.mhrow{display:flex;align-items:center;gap:7px;margin:3px 0}.mhrow .mhn{min-width:42px;text-align:right;font-variant-numeric:tabular-nums}
+.mhbar{flex:1;height:10px;border:1px solid rgba(236,230,214,.45);position:relative;overflow:hidden;background:rgba(0,0,0,.35)}
+.mhbar i{position:absolute;left:0;top:0;bottom:0;width:100%;background:#ece6d6;transition:width .12s}
+.mhbar:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 9px,rgba(14,14,12,.9) 9px 11px)}
+.mhbar.sh i{background:#8de9ff}.mhbar.hp i{background:#ffb03a}.mhbar.hp.low i{background:#ff4b36;animation:mhbl .5s steps(2) infinite}.mhbar.foe i{background:#ff4b36}
+.mhfoe .mhname{display:flex;justify-content:space-between;gap:8px;margin-bottom:3px}.mhfoe .mhname b{font-weight:700;letter-spacing:.14em}
+.mhbtns{position:absolute;right:12px;top:12px;display:flex;gap:6px;pointer-events:auto}
+.mhb{width:34px;height:34px;display:grid;place-items:center;background:rgba(14,14,12,.78);border:1px solid rgba(236,230,214,.45);color:#ece6d6;cursor:pointer;padding:0}
+.mhb:hover{background:#ece6d6;color:#141410}.mhb svg{width:17px;height:17px}
+.mhx{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;color:rgba(236,230,214,.9)}
+.mhx svg{width:44px;height:44px}.mhx.on{color:#ff4b36}.mhx .hm{opacity:0;transition:opacity .08s}.mhx.hit .hm{opacity:1}
+.mhw{left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:12px;align-items:center}
+.mhw .mhwi{display:flex;align-items:center;gap:6px}.mhw .mhbar{width:84px;flex:none;height:8px}.mhw .mhbar i{background:#8de9ff}.mhw .mhbar.hot i{background:#ff4b36}
+.mhw .mhwi.off{opacity:.35}.mhw .mhwi.rk{display:none}.mhw .mhwi.rk.on{display:flex;color:#ffb03a}
+.mhtoast{position:absolute;left:50%;top:18%;transform:translateX(-50%);padding:6px 12px;background:rgba(14,14,12,.8);border:1px solid rgba(236,230,214,.4);letter-spacing:.16em;opacity:0;transition:opacity .25s;white-space:nowrap}
+.mhvig{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(255,40,20,.55) 100%)}
+.mhscan{position:absolute;inset:0;opacity:.07;background:repeating-linear-gradient(0deg,transparent 0 2px,#000 2px 3px)}
+.mhhelp{position:fixed;right:12px;top:56px;z-index:61;pointer-events:auto;width:270px}
+.mhhelp dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0}.mhhelp dt{color:#ffb03a}.mhhelp dd{margin:0;text-transform:none;letter-spacing:.02em}
+.mhcard{position:fixed;inset:0;z-index:62;display:grid;place-items:center;background:rgba(0,0,0,.42);pointer-events:auto;font:500 12px/1.4 var(--font-mono,ui-monospace,Menlo,Consolas,monospace);color:#ece6d6;letter-spacing:.06em}
+.mhcard .mhc{background:rgba(14,14,12,.92);border:1px solid rgba(236,230,214,.45);padding:18px 20px;min-width:min(340px,86vw);max-width:92vw}
+.mhcard h2{margin:0 0 4px;font:700 26px/1.1 var(--font-mono,ui-monospace,monospace);letter-spacing:.2em;text-transform:uppercase}.mhcard h2.win{color:#9cff7a}.mhcard h2.lose{color:#ff6a4a}
+.mhcard .sub{opacity:.7;margin-bottom:12px;text-transform:uppercase;font-size:11px}
+.mhcard dl{display:grid;grid-template-columns:18px 1fr auto;gap:5px 9px;align-items:center;margin:0 0 14px}.mhcard dl svg{width:15px;height:15px}.mhcard dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}.mhcard dt{text-transform:uppercase;font-size:11px;opacity:.85}
+.mhcard .row{display:flex;gap:8px;justify-content:flex-end}.mhcard .mhb{width:44px;height:40px}.mhcard .mhb.pri{background:#ece6d6;color:#141410}
+.mhtouch{position:fixed;inset:0;z-index:59;pointer-events:none;touch-action:none}
+.mhstick{position:absolute;left:18px;bottom:22px;width:132px;height:132px;border-radius:50%;border:1px solid rgba(236,230,214,.45);background:rgba(14,14,12,.3);pointer-events:auto;touch-action:none}
+.mhstick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(236,230,214,.55)}
+.mhlook{position:absolute;right:0;top:64px;bottom:0;width:58%;pointer-events:auto;touch-action:none}
+.mhact{position:absolute;right:14px;bottom:18px;display:grid;grid-template-columns:repeat(3,54px);gap:8px;pointer-events:auto}
+.mhact .mhb{width:54px;height:54px}.mhact .mhb svg{width:24px;height:24px}.mhact .mhb.big{grid-column:3;grid-row:2 / span 2;height:116px}.mhact .mhb.on{background:#ece6d6;color:#141410}
+@keyframes mhbl{50%{opacity:.4}}
+@media (max-width:640px){.mhme{width:170px}.mhfoe{top:56px;width:62vw}.mhw{bottom:auto;top:96px}}
+`;
+  const U = {done:false};
+  function init(){
+    if (U.done) return U; U.done = true;
+    const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+    const h = document.createElement('div'); h.className = 'mh'; h.hidden = true;
+    h.innerHTML = `<div class="mhscan"></div><div class="mhvig"></div>
+<div class="mhbox mhme"><div class="mhrow" title="Shield">${IC.shield}<div class="mhbar sh"><i></i></div><span class="mhn" data-k="sh">400</span></div><div class="mhrow" title="Armour">${IC.mech}<div class="mhbar hp"><i></i></div><span class="mhn" data-k="hp">1000</span></div></div>
+<div class="mhbox mhfoe"><div class="mhname"><span style="display:flex;gap:6px;align-items:center">${IC.foe}<b data-k="fn">CREATURE</b></span><span data-k="fp">100%</span></div><div class="mhbar foe"><i></i></div></div>
+<div class="mhbtns"><button type="button" class="mhb" data-k="help" title="Controls" aria-label="Controls">${IC.help}</button><button type="button" class="mhb" data-k="cam" title="Camera distance (V)" aria-label="Camera distance">${IC.cam}</button><button type="button" class="mhb" data-k="quit" title="Quit (Esc)" aria-label="Quit">${IC.x}</button></div>
+<div class="mhx">${SVG('<circle cx="22" cy="22" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M22 4v9M22 31v9M4 22h9M31 22h9" stroke="currentColor" stroke-width="1.6"/><path class="hm" d="M12 12l6 6M32 12l-6 6M12 32l6-6M32 32l-6-6" stroke="#ffb03a" stroke-width="2.4"/>', '0 0 44 44')}</div>
+<div class="mhbox mhw"><span class="mhwi" data-k="beam" title="Beam heat">${IC.beam}<span class="mhbar"><i></i></span></span><span class="mhwi" data-k="msl" title="Missiles">${IC.rocket}<span class="mhbar"><i></i></span></span><span class="mhwi rk" data-k="rock" title="Carrying a rock">${IC.rock}</span></div>
+<div class="mhtoast"></div>`;
+    document.body.appendChild(h); U.h = h;
+    const q = k => h.querySelector(`[data-k="${k}"]`);
+    U.q = {sh:q('sh'), hp:q('hp'), fn:q('fn'), fp:q('fp'), shB:h.querySelector('.mhbar.sh i'), hpB:h.querySelector('.mhbar.hp i'), hpBar:h.querySelector('.mhbar.hp'), foeB:h.querySelector('.mhbar.foe i'),
+      x:h.querySelector('.mhx'), beam:q('beam'), beamB:q('beam').querySelector('i'), beamBar:q('beam').querySelector('.mhbar'), msl:q('msl'), mslB:q('msl').querySelector('i'), rock:q('rock'), toast:h.querySelector('.mhtoast'), vig:h.querySelector('.mhvig')};
+    q('help').addEventListener('click', e => { e.stopPropagation(); help(); });
+    q('cam').addEventListener('click', e => { e.stopPropagation(); MG.camCycle(); });
+    q('quit').addEventListener('click', e => { e.stopPropagation(); ask(); });
+    // the controls card
+    const hp = document.createElement('div'); hp.className = 'mh mhbox mhhelp'; hp.hidden = true; hp.style.position = 'fixed'; hp.style.inset = 'auto'; hp.style.right = '12px'; hp.style.top = '56px';
+    hp.innerHTML = `<dl><dt>W A S D</dt><dd>Walk (arrows too)</dd><dt>Shift</dt><dd>Run</dd><dt>Mouse</dt><dd>Look (click to lock the pointer; drag works too)</dd><dt>Left click · E</dt><dd>Punch (throws a carried rock)</dd><dt>Right click · R</dt><dd>Arm beam (hold)</dd><dt>Q</dt><dd>Missile salvo</dd><dt>F</dt><dd>Grab the creature · rip a chunk off a building · throw it</dd><dt>Space</dt><dd>Stomp</dd><dt>V · wheel</dt><dd>Camera distance</dd><dt>Esc</dt><dd>Quit</dd></dl>`;
+    document.body.appendChild(hp); U.help = hp;
+    // quit confirm
+    const a = document.createElement('div'); a.className = 'mhcard'; a.hidden = true;
+    a.innerHTML = `<div class="mhc" role="dialog" aria-label="Quit"><h2>Leave the fight?</h2><div class="sub">The city is restored.</div><div class="row"><button type="button" class="mhb" data-k="stay" title="Keep fighting" aria-label="Keep fighting">${IC.x}</button><button type="button" class="mhb pri" data-k="go" title="Quit" aria-label="Quit">${IC.ok}</button></div></div>`;
+    document.body.appendChild(a); U.ask = a;
+    a.querySelector('[data-k="stay"]').addEventListener('click', () => askHide()); a.querySelector('[data-k="go"]').addEventListener('click', () => { askHide(); MG.stop(); });
+    a.addEventListener('click', e => { if (e.target === a) askHide(); });
+    const r = document.createElement('div'); r.className = 'mhcard'; r.hidden = true; document.body.appendChild(r); U.res = r;
+    return U;
+  }
+  function show(on){ init(); U.h.hidden = !on; if (!on){ U.help.hidden = true; U.ask.hidden = true; U.res.hidden = true; touch(false); } }
+  function help(on){ init(); U.help.hidden = on === undefined ? !U.help.hidden : !on; }
+  function ask(){ init(); if (ST.result){ MG.stop(); return; } U.ask.hidden = false; ST.paused = true; try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e){ /* */ } }
+  function askHide(){ if (U.ask) U.ask.hidden = true; ST.paused = false; }
+  let toastT = 0;
+  function toast(s, sec){ init(); const t = U.q.toast; t.textContent = s; t.style.opacity = '1'; clearTimeout(toastT); toastT = setTimeout(() => { t.style.opacity = '0'; }, (sec || 2.2)*1000); }
+  function flash(){ ST.hurtK = Math.min(1, ST.hurtK + 0.3); }
+  // per frame (every few frames for the numbers)
+  function tick(dt){
+    if (!U.done || U.h.hidden) return; const q = U.q;
+    ST.hurtK = Math.max(0, ST.hurtK - dt*1.6); q.vig.style.opacity = (ST.hurtK*0.9 + (ST.hp < ST.hpMax*0.25 ? 0.25 + 0.15*Math.sin(ST.t*6) : 0)).toFixed(2);
+    ST.hitMark = Math.max(0, ST.hitMark - dt); q.x.classList.toggle('hit', ST.hitMark > 0); q.x.classList.toggle('on', ST.aim.k === 'kaiju' || ST.aim.lock >= 0);
+    if ((ST.frame % 4) !== 0) return;
+    q.shB.style.width = (100*ST.sh/ST.shMax).toFixed(1) + '%'; q.hpB.style.width = (100*ST.hp/ST.hpMax).toFixed(1) + '%'; q.sh.textContent = Math.round(ST.sh); q.hp.textContent = Math.round(ST.hp); q.hpBar.classList.toggle('low', ST.hp < ST.hpMax*0.25);
+    let fs = null; try { fs = KJ().status().mech; } catch (e){ fs = null; } const fp = fs ? fs.hp/fs.max : 1; q.foeB.style.width = (100*fp).toFixed(1) + '%'; q.fp.textContent = Math.ceil(100*fp) + '%';
+    q.beamB.style.width = (100*(1 - ST.heat)).toFixed(0) + '%'; q.beamBar.classList.toggle('hot', ST.over > 0); q.beam.classList.toggle('off', ST.over > 0);
+    q.mslB.style.width = (100*(1 - Math.max(0, ST.mslCool)/11)).toFixed(0) + '%'; q.msl.classList.toggle('off', ST.mslCool > 0); q.rock.classList.toggle('on', !!ST.carry);
+  }
+  function foeName(s){ init(); U.q.fn.textContent = s; }
+  // ---- the result card
+  const fmt = s => Math.floor(s/60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  function result(win){
+    init(); const r = U.res, S = ST.stats, dn = ['Easy', 'Normal', 'Hard'][ST.diff] || '';
+    r.innerHTML = `<div class="mhc" role="dialog" aria-label="Result"><h2 class="${win ? 'win' : 'lose'}">${win ? 'Victory' : 'Mech down'}</h2><div class="sub">${MG.foeEn()} · ${dn}</div>
+<dl>${IC.clock}<dt>Time</dt><dd>${fmt(ST.t - S.t0)}</dd>${IC.fist}<dt>Damage dealt</dt><dd>${Math.round(S.dealt)}</dd>${IC.ok}<dt>Hits landed</dt><dd>${S.hits}</dd>${IC.shield}<dt>Damage taken</dt><dd>${Math.round(S.taken)}</dd>${IC.bld}<dt>Buildings destroyed</dt><dd>${S.bld}</dd></dl>
+<div class="row"><button type="button" class="mhb" data-k="exit" title="Quit" aria-label="Quit">${IC.x}</button><button type="button" class="mhb pri" data-k="again" title="Fight again" aria-label="Fight again">${IC.retry}</button></div></div>`;
+    r.hidden = false; try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e){ /* */ }
+    r.querySelector('[data-k="exit"]').onclick = () => MG.stop(); r.querySelector('[data-k="again"]').onclick = () => MG.retry();
+  }
+  // ---- phone controls: a move stick, a look area, the action buttons
+  const T = {built:false, stick:{id:null, x:0, y:0, cx:0, cy:0}, look:{id:null, x:0, y:0}};
+  function touchBuild(){
+    if (T.built) return; T.built = true;
+    const d = document.createElement('div'); d.className = 'mhtouch'; d.hidden = true;
+    d.innerHTML = `<div class="mhlook"></div><div class="mhstick"><i></i></div><div class="mhact"><button type="button" class="mhb" data-a="msl" aria-label="Missiles">${IC.rocket}</button><button type="button" class="mhb" data-a="grab" aria-label="Grab or throw">${IC.grab}</button><button type="button" class="mhb big" data-a="punch" aria-label="Punch">${IC.fist}</button><button type="button" class="mhb" data-a="beam" aria-label="Beam (hold)">${IC.beam}</button><button type="button" class="mhb" data-a="stomp" aria-label="Stomp">${IC.foot}</button></div>`;
+    document.body.appendChild(d); T.d = d;
+    const st = d.querySelector('.mhstick'), knob = st.querySelector('i'), lk = d.querySelector('.mhlook');
+    const stickSet = (x, y) => { const r = st.getBoundingClientRect(), cx = r.left + r.width/2, cy = r.top + r.height/2, R = r.width/2; let dx = x - cx, dy = y - cy; const l = Math.hypot(dx, dy); if (l > R){ dx *= R/l; dy *= R/l; }
+      knob.style.transform = `translate(${dx}px,${dy}px)`; MG.touchMove(dx/R, -dy/R); };
+    st.addEventListener('pointerdown', e => { e.preventDefault(); T.stick.id = e.pointerId; try { st.setPointerCapture(e.pointerId); } catch (er){ /* */ } stickSet(e.clientX, e.clientY); });
+    st.addEventListener('pointermove', e => { if (e.pointerId === T.stick.id) stickSet(e.clientX, e.clientY); });
+    const up = e => { if (e.pointerId !== T.stick.id) return; T.stick.id = null; knob.style.transform = ''; MG.touchMove(0, 0); };
+    st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
+    lk.addEventListener('pointerdown', e => { e.preventDefault(); T.look.id = e.pointerId; T.look.x = e.clientX; T.look.y = e.clientY; try { lk.setPointerCapture(e.pointerId); } catch (er){ /* */ } });
+    lk.addEventListener('pointermove', e => { if (e.pointerId !== T.look.id) return; MG.look((e.clientX - T.look.x)*2.2, (e.clientY - T.look.y)*2.2); T.look.x = e.clientX; T.look.y = e.clientY; });
+    const lup = e => { if (e.pointerId === T.look.id) T.look.id = null; }; lk.addEventListener('pointerup', lup); lk.addEventListener('pointercancel', lup);
+    for (const b of d.querySelectorAll('[data-a]')){ const a = b.dataset.a;
+      b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (a === 'beam'){ ST.beamOn = true; b.classList.add('on'); } else MG.act(a); });
+      const off = () => { if (a === 'beam'){ ST.beamOn = false; b.classList.remove('on'); } }; b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off); }
+  }
+  function touch(on){ if (on) touchBuild(); if (T.d) T.d.hidden = !on; }
+  return {init, show, help, ask, askHide, toast, flash, tick, foeName, result, touch, IC, U};
+})();
+
+// ---- 60_game.js ----
+/* ================= the mode: input, the third-person camera, the frame, start / stop, results; window.SGMech =================
+   Keys (a capture listener that only acts while the mode runs): W A S D / arrows walk (relative to the camera), Shift runs, E or a
+   left click punches, F grabs / throws, Q fires the missiles, R or the right button holds the beam, Space stomps, V cycles the
+   camera distance, Esc asks to quit. Mouse: click the view to lock the pointer and look around (or drag), wheel zooms. Phones: the
+   stick, the look area and the buttons of 50_ui.js. The camera orbits a point over the mech's right shoulder (yaw / pitch / distance),
+   pulled in before the ground and standing buildings; the mode sets it in the frame hook so the creature mode's calm camera shake
+   (its prerender) still applies on top. The app's orbit controls, map labels and tilt-shift are put aside while the mode runs and
+   restored after. */
+const CAM = {yaw:0, pitch:0.14, dist:150, dists:[105, 150, 230, 360], di:1, P:null, T:null, fov:55};
+const IN = {keys:new Set(), tx:0, ty:0, drag:null, on:false, saved:null};
+const MG = (() => {
+  const MOVE = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight']);
+  const KEYS = new Set([...MOVE, 'KeyE', 'KeyF', 'KeyQ', 'KeyR', 'Space', 'KeyV', 'Escape', 'Enter']);
+  const mobile = () => { try { return !!window.CB_MOBILE || (window.matchMedia && matchMedia('(pointer: coarse)').matches); } catch (e){ return false; } };
+  const cvs = () => { try { return renderer.domElement; } catch (e){ return null; } };
+  // ---------------- input ----------------
+  if (typeof addEventListener === 'function'){
+    addEventListener('keydown', e => {
+      if (!ST.on) return; const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return; if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const c = e.code; if (!KEYS.has(c)) return; e.preventDefault(); e.stopImmediatePropagation();
+      const U = MU.U; if (U.ask && !U.ask.hidden){ if (c === 'Escape') MU.askHide(); else if (c === 'Enter'){ MU.askHide(); stop(); } return; }
+      if (ST.result){ if (c === 'Escape' || c === 'Enter') stop(); return; }
+      if (MOVE.has(c)){ IN.keys.add(c); return; }
+      if (e.repeat) return;
+      if (c === 'Escape') MU.ask(); else if (c === 'KeyE') MC.punch(); else if (c === 'KeyF') MC.grab(); else if (c === 'KeyQ') act('msl'); else if (c === 'Space') MC.stomp(); else if (c === 'KeyR') ST.beamOn = true; else if (c === 'KeyV') camCycle();
+    }, true);
+    addEventListener('keyup', e => { if (!ST.on) return; const c = e.code; if (!KEYS.has(c)) return; IN.keys.delete(c); if (c === 'KeyR') ST.beamOn = false; e.stopImmediatePropagation(); }, true);
+    addEventListener('blur', () => { IN.keys.clear(); if (ST.on) ST.beamOn = false; });
+  }
+  const onCanvas = e => { const c = cvs(); return c && (e.target === c || (c.parentNode && c.parentNode.contains && e.target && e.target.tagName === 'CANVAS')); };
+  const PD = e => {
+    if (!ST.on || e.pointerType === 'touch' || !onCanvas(e)) return; e.preventDefault(); e.stopImmediatePropagation();
+    if (ST.result || ST.paused) return;
+    if (e.button === 2){ ST.beamOn = true; return; }
+    if (e.button !== 0) return;
+    if (document.pointerLockElement === cvs()){ MC.punch(); return; }
+    IN.drag = {x:e.clientX, y:e.clientY, m:0};
+  };
+  const PM = e => {
+    if (!ST.on || e.pointerType === 'touch') return;
+    if (document.pointerLockElement === cvs()){ look(e.movementX || 0, e.movementY || 0); return; }
+    if (IN.drag){ const dx = e.clientX - IN.drag.x, dy = e.clientY - IN.drag.y; IN.drag.x = e.clientX; IN.drag.y = e.clientY; IN.drag.m += Math.abs(dx) + Math.abs(dy); look(dx, dy); }
+  };
+  const PU = e => {
+    if (!ST.on || e.pointerType === 'touch') return;
+    if (e.button === 2){ ST.beamOn = false; return; }
+    if (IN.drag && e.button === 0){ const click = IN.drag.m < 6; IN.drag = null;
+      if (click && !ST.result && !ST.paused){ MC.punch(); if (!mobile()) try { const c = cvs(), r = c && c.requestPointerLock && c.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (er){ /* no pointer lock */ } } }
+  };
+  const CM = e => { if (ST.on && onCanvas(e)) e.preventDefault(); };
+  const WH = e => { if (!ST.on || !onCanvas(e)) return; e.preventDefault(); e.stopImmediatePropagation(); CAM.dist = clamp(CAM.dist*Math.exp(e.deltaY*0.0012), 80, 520); };
+  function listen(on){
+    if (IN.on === on) return; IN.on = on; const f = on ? 'addEventListener' : 'removeEventListener';
+    window[f]('pointerdown', PD, true); window[f]('pointermove', PM, true); window[f]('pointerup', PU, true); window[f]('contextmenu', CM, true); window[f]('wheel', WH, {capture:true, passive:false});
+  }
+  function look(dx, dy){ CAM.yaw = wrapA(CAM.yaw + dx*0.0027); CAM.pitch = clamp(CAM.pitch + dy*0.0021, -0.28, 1.15); }
+  function touchMove(x, y){ IN.tx = x; IN.ty = y; }
+  function camCycle(){ CAM.di = (CAM.di + 1) % CAM.dists.length; CAM.dist = CAM.dists[CAM.di]; }
+  function act(a, on){
+    if (!ST.on) return false;
+    if (a === 'punch') return MC.punch(); if (a === 'grab' || a === 'throw') return MC.grab(); if (a === 'stomp') return MC.stomp();
+    if (a === 'msl' || a === 'missiles'){ const ok = MC.missiles(); if (!ok && ST.mslCool > 0) MU.toast('Missiles reloading', 1.2); return ok; }
+    if (a === 'beam'){ ST.beamOn = on === undefined ? !ST.beamOn : !!on; return ST.beamOn; }
+    return false;
+  }
+  // ---------------- the app around the mode ----------------
+  function saveApp(){
+    if (IN.saved) return; const s = IN.saved = {en:controls.enabled, minD:controls.minDistance, maxP:controls.maxPolarAngle, damp:controls.enableDamping, fov:camera.fov, labels:null, tilt:false};
+    controls.enabled = false;
+    try { keysHeld.clear(); } catch (e){ /* */ }
+    try { s.labels = labelItems; labelItems = []; } catch (e){ /* */ }
+    try { if (TILT.on){ s.tilt = true; setTilt(false); } } catch (e){ /* */ }
+    // the app's panels, dock and map labels make way for the HUD (as H and L do); put back after
+    try { s.ui = uiHidden; s.lbl = labelsOff; if (!uiHidden) setUiHidden(true); const h = document.getElementById('uiHint'); if (h) h.hidden = true; if (!labelsOff) setLabelsOff(true); } catch (e){ /* */ }
+  }
+  function restoreApp(){
+    const s = IN.saved; if (!s) return; IN.saved = null;
+    controls.enabled = s.en; controls.minDistance = s.minD; controls.maxPolarAngle = s.maxP; controls.enableDamping = s.damp; camera.fov = s.fov; camera.updateProjectionMatrix();
+    try { if (s.labels && !labelItems.length) labelItems = s.labels; } catch (e){ /* */ }
+    try { if (s.tilt) setTilt(true); } catch (e){ /* */ }
+    try { if (s.ui === false) setUiHidden(false); if (s.lbl === false) setLabelsOff(false); } catch (e){ /* */ }
+  }
+  // ---------------- the camera ----------------
+  function camStep(dt){
+    const S = ST.S; if (!S) return;
+    let yaw = CAM.yaw, pitch = CAM.pitch, dist = CAM.dist, sh = clamp(1 - (dist - 150)/250, 0, 1)*13, fz = 54;
+    if (ST.drop){ const u = clamp(ST.drop.t/ST.drop.dur, 0, 1); dist = lerp(330, CAM.dist, sstep(0.55, 1, u)); pitch = lerp(-0.12, CAM.pitch, sstep(0.6, 1, u)); fz = lerp(40, 54, u) + (ST.dropZ || 0)*0.6; sh = 0; }
+    if (ST.down || ST.won){ CAM.yaw = wrapA(CAM.yaw + dt*0.12); dist = Math.max(dist, 220); sh = 0; pitch = Math.max(pitch, 0.25); }
+    const T = [S.X + Math.cos(yaw)*sh, S.Y - Math.sin(yaw)*sh, S.Zb + fz];
+    // the line from the focus to the camera is pulled in before the ground and standing buildings; when a tower blocks it, the
+    // camera first rises (up to ~35 deg more pitch) over the roofs before it comes closer
+    const clearK = (pt) => { const f = [Math.sin(yaw)*Math.cos(pt), Math.cos(yaw)*Math.cos(pt), -Math.sin(pt)], C0 = [T[0] - f[0]*dist, T[1] - f[1]*dist, T[2] - f[2]*dist];
+      for (let i = 1; i <= 8; i++){ const u = i/8, q = [T[0] + (C0[0] - T[0])*u, T[1] + (C0[1] - T[1])*u, T[2] + (C0[2] - T[2])*u];
+        if (q[2] < gnd(q[0], q[1]) + 3 || (q[2] < 600 && MC.bldAt(q[0], q[1], q[2], 4))) return [Math.max(0.18, (i - 1)/8), C0]; }
+      return [1, C0]; };
+    let [k, C] = clearK(pitch);
+    if (k < 0.7 && !ST.drop){ for (const dp of [0.2, 0.4, 0.62]){ const r = clearK(Math.min(1.25, pitch + dp)); if (r[0] > k + 0.15){ k = r[0]; C = r[1]; } if (k >= 1) break; } }
+    // ... and before the creature's body (its legs between the mech and the camera)
+    { const len = Math.hypot(C[0] - T[0], C[1] - T[1], C[2] - T[2]) || 1, d = [(C[0] - T[0])/len, (C[1] - T[1])/len, (C[2] - T[2])/len], h = MC.raySph(T, d, MC.body(), len*k); if (h) k = Math.max(0.18, Math.min(k, (h.t - 6)/len)); }
+    C = [T[0] + (C[0] - T[0])*k, T[1] + (C[1] - T[1])*k, T[2] + (C[2] - T[2])*k]; C[2] = Math.max(C[2], gnd(C[0], C[1]) + 4);
+    if (!CAM.P || !dt){ CAM.P = C.slice(); CAM.T = T.slice(); }
+    else { const a = Math.min(1, dt*9), b = Math.min(1, dt*12); for (let i = 0; i < 3; i++){ CAM.P[i] += (C[i] - CAM.P[i])*a; CAM.T[i] += (T[i] - CAM.T[i])*b; } CAM.P[2] = Math.max(CAM.P[2], gnd(CAM.P[0], CAM.P[1]) + 3); }
+    camera.position.set(CAM.P[0], CAM.P[2], -CAM.P[1]); camera.up.set(0, 1, 0); camera.lookAt(CAM.T[0], CAM.T[2], -CAM.T[1]);
+    const D = Math.hypot(CAM.P[0] - CAM.T[0], CAM.P[1] - CAM.T[1], CAM.P[2] - CAM.T[2]);
+    camera.fov = CAM.fov; camera.near = 1.5; camera.far = D + HALF*4.5; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    controls.target.set(S.X, S.Zb + 18, -S.Y);
+  }
+  // ---------------- the frame ----------------
+  const SPLASH = [0.88, 0.92, 0.95], DUST = [0.52, 0.49, 0.44];
+  function frame(t, dt){
+    if (!ST.on) return;
+    const t0 = performance.now();
+    if (!(typeof SGR !== 'undefined' && SGR.on)){ stop(); return; }
+    const K = KJ(); if (!K || !K.on){ stop(); return; }
+    try { KG_().G.paused = !!ST.paused; } catch (e){ /* */ }
+    if (ST.paused){ camStep(0); return; }
+    const S = ST.S; ST.t += dt; ST.frame++;
+    ST.hitStop = Math.max(0, (ST.hitStop || 0) - dt); const mdt = ST.hitStop > 0 ? dt*0.2 : dt;
+    // the drop: down from the sky on thrusters
+    let zoff = 0;
+    if (ST.drop){ const D = ST.drop; D.t += dt; const u = clamp(D.t/D.dur, 0, 1); zoff = 430*Math.pow(1 - u, 2.2); ST.dropZ = zoff;
+      const F = KFX_(); if (F && F.ensure()) for (const Fo of S.feet){ try { F.flame(Fo.x, Fo.y, Fo.z + zoff + 1, 0, 0, -30, 5, 16, 0.35, 0.95, 0); if ((ST.frame & 3) === 0) F.dust(Fo.x, Fo.y, Fo.z + zoff - 4, 0, 0, -6, 5, 22, 3, [0.5, 0.5, 0.5], 0.5, 0.5); } catch (e){ /* */ } }
+      if (u >= 1){ ST.drop = null; ST.dropZ = 0; zoff = 0; S.pel.v -= 9;
+        MC.blast(S.X, S.Y, S.Zb, 30, 0.8); try { F.dustWave(S.X, S.Y, S.Zb, 22, 0.8); F.impact(S.X, S.Y, S.Zb, 34, wet(S.X, S.Y), 1.2, 6, 0.8); } catch (e){ /* */ }
+        try { KW_().tossTraffic(S.X, S.Y, 150, 1.4); } catch (e){ /* */ } MC.shake(1, S.X, S.Y, S.Zb, 400); MF.snd('stomp', S.X, S.Y, S.Zb, 1);
+        try { if (window.SGAudio && SGAudio.fx) SGAudio.fx('explosion', {x:S.X, y:S.Y, z:S.Zb, k:0.6}); } catch (e){ /* */ } MU.toast('Engage', 1.6); } }
+    // input -> the walk
+    const fr = MC.actions(mdt);
+    let fw = 0, rt = 0, run = false;
+    if (!ST.drop && !ST.down && !ST.won && !ST.result){
+      const k = IN.keys; fw = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0) + IN.ty; rt = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0) + IN.tx;
+      run = k.has('ShiftLeft') || k.has('ShiftRight') || Math.hypot(IN.tx, IN.ty) > 0.93; }
+    const ml = Math.hypot(fw, rt), mg = Math.min(1, ml), yaw = CAM.yaw, wd = wet(S.X, S.Y);
+    if (ST.resistT > 0){ ST.resistT -= dt; if (ST.resistT <= 0) ST.resist = 1; }
+    const vmax = (run ? 24 : 11)*(wd ? 0.6 : 1)*ST.resist*fr.vK;
+    let vx = 0, vy = 0; if (ml > 0.05){ const dx = (Math.sin(yaw)*fw + Math.cos(yaw)*rt)/ml, dy = (Math.cos(yaw)*fw - Math.sin(yaw)*rt)/ml; vx = dx*mg*vmax; vy = dy*mg*vmax; }
+    if (fr.vK > 1 && ml < 0.05 && ST.act && ST.act.k === 'punch'){ vx = Math.sin(S.hdg)*6; vy = Math.cos(S.hdg)*6; }     // (the step into a punch)
+    if (fr.lunge){ vx += fr.lunge[0]; vy += fr.lunge[1]; }     // (closing in on a part that is out of reach)
+    ML.loco(S, {vx, vy, hdg:fr.face, turn:run ? 0.55 : fr.face !== null && fr.face !== undefined ? 1.25 : 0.9}, mdt);
+    S.X = clamp(S.X, -HALF + 400, HALF - 400); S.Y = clamp(S.Y, -HALF + 400, HALF - 400);
+    if (!ST.drop) MC.contacts(dt);
+    ML.pose(S);
+    // the fall when it is down
+    let tilt = 0; if (ST.down){ const D = ST.down; D.t += dt; const u = clamp((D.t - 1.5)/1.5, 0, 1); tilt = 1.42*u*u;
+      if (u >= 1 && !D.landed){ D.landed = true; const fx = Math.sin(S.hdg), fy = Math.cos(S.hdg); for (const d of [25, 50]) MC.blast(S.X + fx*d, S.Y + fy*d, gnd(S.X + fx*d, S.Y + fy*d), 26, 0.85);
+        const F = KFX_(); try { F.dustWave(S.X + fx*36, S.Y + fy*36, S.Zb, 30, 0.9); } catch (e){ /* */ } MC.shake(1, S.X, S.Y, S.Zb, 400); try { if (window.SGAudio && SGAudio.fx) SGAudio.fx('crunch', {x:S.X, y:S.Y, z:S.Zb, k:1}); } catch (e){ /* */ } }
+      if (D.t > 5.2 && !ST.result){ ST.result = 'lose'; MU.result(false); } }
+    MK.setPose(S.Q, S.rootP, S.X, S.Y, S.Zb + zoff, S.hdg, tilt);
+    // footfalls
+    for (const e of S.ev){
+      if (e.e === 'land' && !ST.drop){ const water = e.water, g = e.z, F = KFX_();
+        if (F && F.ensure()) try { F.impact(e.x, e.y, water ? 0 : g, 9 + 6*e.k, water, 0.45 + 0.4*e.k, water ? 0 : 2, 0.4); if (!water) for (let i = 0; i < 4; i++){ const a = i*1.57 + S.hdg; F.dust(e.x + Math.cos(a)*6, e.y + Math.sin(a)*6, g + 1, Math.cos(a)*7, Math.sin(a)*7, 1, 6, 22, 7, DUST, 0.55, 0.5); } else for (let i = 0; i < 5; i++){ const a = i*1.26; F.dust(e.x, e.y, 1, Math.cos(a)*6, Math.sin(a)*6, 9, 5, 18, 3, SPLASH, 0.7, 1); } } catch (er){ /* */ }
+        MF.snd('step', e.x, e.y, g, e.k); if (water) try { if (window.SGAudio && SGAudio.fx) SGAudio.fx('splash', {x:e.x, y:e.y, z:0, k:e.k}); } catch (er){ /* */ }
+        MC.shake(0.22 + 0.25*e.k, e.x, e.y, g, 150);
+        try { const W = KW_(); W.tossTraffic(e.x, e.y, 34, 0.9); W.landmarkHit(e.x, e.y, g, 13, MC.kjT(), 0.35 + 0.3*e.k); } catch (er){ /* */ }
+        MC.crushAt(e.x, e.y, g + 4, 8.5, Math.sin(S.hdg), Math.cos(S.hdg), 0.55 + 0.3*e.k); }
+      else if (e.e === 'lift' && e.d > 6 && !ST.drop) MF.snd('servo', e.x, e.y, e.z + 10, 0.35);
+    }
+    camStep(dt);
+    if ((ST.frame & 1) === 0 || ST.firing) MC.aimUpdate();
+    MC.beam(dt); MC.missileStep(dt); MC.projStep(dt); MF.rockHold();
+    if ((ST.frame & 1) === 1 && !ST.drop) MC.bodyCity();
+    // shield recharge, damage smoke, the alarm
+    ST.shT -= dt; if (ST.shT <= 0 && !ST.down) ST.sh = Math.min(ST.shMax, ST.sh + 55*dt);
+    const F = KFX_();
+    if (ST.hp < ST.hpMax*0.5 && F && (ST.smokeT -= dt) <= 0){ ST.smokeT = ST.hp < ST.hpMax*0.25 ? 0.06 : 0.14; const p = MC.W(MK.BI.chest, [ST.frame & 2 ? 4.6 : -4.6, 66, -9.6]); try { F.dust(p[0], p[1], p[2], 0, 0, 5, 3, 14, 6, [0.12, 0.12, 0.12], 0.6, 2); if (ST.hp < ST.hpMax*0.25) F.flame(p[0], p[1], p[2] - 6, 0, 0, 3, 2, 5, 0.4, 0.9, 1); } catch (e){ /* */ } }
+    if (ST.hp < ST.hpMax*0.25 && !ST.down && (ST.alarmT = (ST.alarmT || 0) - dt) <= 0){ ST.alarmT = 2.6; MF.snd('alarm', S.X, S.Y, S.Zb + 50, 1); }
+    // the creature hunts the mech (its box: ~20 x 20 m, 70 m tall)
+    try { K.setTargets([{id:'mech', x:S.X, y:S.Y, z:S.Zb, kind:'mech', nocatch:true, hl:10, hw:10, h:70, psi:0}]); } catch (e){ /* */ }
+    if ((ST.panicT -= dt) <= 0){ ST.panicT = 1; try { KW_().panicTraffic(S.X, S.Y, 260); } catch (e){ /* */ } }
+    MK.lights(night(), S.hdg, S.X, S.Y, ST.firing ? 1 : 0);
+    // victory
+    if (ST.won){ ST.won.t += dt; if (ST.won.t > 2 && !ST.won.pose){ ST.won.pose = true; ST.act = {k:'victory', t:0, dur:4}; MF.snd('fanfare', S.X, S.Y, S.Zb + 50, 1); }
+      if (!ST.result && ((ST.won.tf && ST.t - ST.won.tf > 4.5) || ST.won.t > 11)){ ST.result = 'win'; MU.result(true); } }
+    MU.tick(dt);
+    const ms = performance.now() - t0; ST.ms = (ST.ms || ms)*0.95 + ms*0.05; ST.msMax = Math.max((ST.msMax || 0)*0.995, ms);
+  }
+  // ---------------- events from the creature ----------------
+  function defeated(){ if (ST.won || ST.down) return; ST.won = {t:0, tf:0}; ST.beamOn = false; ST.act = null; MU.toast('Target down', 3); }
+  function fallen(){ if (ST.won) ST.won.tf = ST.t; }
+  function mechDown(){
+    if (ST.down || ST.won) return; ST.down = {t:0, landed:false}; ST.beamOn = false; ST.act = {k:'down', t:0, dur:1e9}; ST.pending = null; ST.mslQ.length = 0;
+    if (ST.carry){ ST.carry = null; MF.hideAll(); } MF.snd('down', ST.S.X, ST.S.Y, ST.S.Zb + 40, 1); MU.toast('Mech down', 3);
+    try { const G = KG_().G; if (G.sim && G.sim.win) G.sim.win(); } catch (e){ /* */ }
+  }
+  const foeEn = () => { try { const d = KJ().species().find(s => s.id === ST.sp); return d ? d.en : 'Creature'; } catch (e){ return 'Creature'; } };
+  // ---------------- start / stop ----------------
+  function landNear(x, y){ if (!wet(x, y)) return [x, y]; for (const r of [150, 300, 500, 800, 1200, 1800, 2600]) for (let i = 0; i < 16; i++){ const a = i*TAU/16, px = x + Math.cos(a)*r, py = y + Math.sin(a)*r; if (!wet(px, py) && Math.abs(px) < HALF - 600 && Math.abs(py) < HALF - 600) return [px, py]; } return [x, y]; }
+  function play(o){
+    o = o || {};
+    const toastApp = s => { try { showToast(s); } catch (e){ /* */ } };
+    if (!(typeof SGR !== 'undefined' && SGR.on)){ toastApp('The mech mode needs the real city map'); return false; }
+    const K = KJ(); if (!K || !K.damage || !K.onEvent){ toastApp('The mech mode needs the creature module'); return false; }
+    if (ST.on) stop(true);
+    const diff = clamp(o.difficulty === undefined ? 1 : o.difficulty | 0, 0, 2), species = o.species || 'cthulhu';
+    try { if (window.SGF1 && SGF1.F1 && SGF1.F1.on) SGF1.exit(); } catch (e){ /* */ } try { if (window.SGFly && SGFly.on) SGFly.exit(); } catch (e){ /* */ }
+    let x = isFinite(o.x) ? +o.x : controls.target.x, y = isFinite(o.y) ? +o.y : -controls.target.z;
+    if (!isFinite(o.x)){ try { const r = KG_().roadSnap(x, y, 500); if (r){ x = r.x; y = r.y; } } catch (e){ /* */ } }
+    [x, y] = landNear(x, y);
+    saveApp(); MK.attach(); MF.ensure(); MU.init();
+    controls.target.set(x, gnd(x, y), -y);
+    let ok = false; try { ok = K.start({mech:{hp:DIFF_HP[diff]}, goal:'mech', difficulty:diff, species, spawn:o.spawn || 'auto', seed:o.seed}); } catch (e){ console.error('[mech] start', e); }
+    if (!ok){ restoreApp(); MK.detach(); return false; }
+    let hdg = 0; try { const G = KG_().G; ST.sp = G.sp; if (G.spawn) hdg = Math.atan2(G.spawn.x - x, G.spawn.y - y); } catch (e){ ST.sp = 'cthulhu'; }
+    Object.assign(ST, {S:ML.newState(x, y, hdg), diff, hp:1000, hpMax:1000, sh:400, shMax:400, shT:0, heat:0, over:0, mslCool:0, act:null, beamOn:false, firing:false, carry:null, result:null, down:null, won:null,
+      pending:null, side:0, dmgAcc:0, beamHit:null, beamBld:null, hurtK:0, hitMark:0, resist:1, resistT:0, paused:false, hitStop:0, alarmT:0});
+    ST.mslQ.length = 0; ST.msl.length = 0; ST.proj.length = 0; ST.sphP.length = 0; ST.sphCool.clear();
+    ST.stats = {dealt:0, hits:0, taken:0, bld:0, t0:ST.t};
+    ST.drop = {t:0, dur:3.4}; ST.dropZ = 430;
+    if (ST.unsub) try { ST.unsub(); } catch (e){ /* */ } ST.unsub = K.onEvent(MC.onKj);
+    CAM.yaw = hdg; CAM.pitch = 0.14; CAM.P = null; CAM.di = 1; CAM.dist = CAM.dists[1];
+    IN.keys.clear(); IN.tx = IN.ty = 0; listen(true);
+    MU.show(true); MU.foeName(foeEn().toUpperCase()); MU.touch(mobile());
+    if (!mobile()){ MU.help(true); setTimeout(() => { if (ST.on) MU.help(false); }, 9000); }
+    ST.on = true; ST.frame = 0;
+    MF.snd('thrust', x, y, gnd(x, y) + 200, 1);
+    try { K.setTargets([{id:'mech', x, y, z:gnd(x, y), kind:'mech', nocatch:true, hl:10, hw:10, h:70, psi:0}]); } catch (e){ /* */ }
+    camStep(0); ML.pose(ST.S); MK.setPose(ST.S.Q, ST.S.rootP, x, y, ST.S.Zb + 430, hdg, 0);
+    return true;
+  }
+  function stop(quiet){
+    if (!ST.on) return false; ST.on = false; const S = ST.S;
+    if (ST.unsub) try { ST.unsub(); } catch (e){ /* */ } ST.unsub = null;
+    MF.hideAll(); MF.beamSnd(false); MK.detach(); MU.show(false); listen(false); IN.keys.clear(); ST.beamOn = false; ST.carry = null; ST.msl.length = 0; ST.proj.length = 0; ST.mslQ.length = 0;
+    try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e){ /* */ }
+    try { const G = KG_().G; G.paused = false; } catch (e){ /* */ }
+    restoreApp();
+    if (S){ const gz = Math.max(0, S.Zb); controls.target.set(S.X, gz, -S.Y); camera.position.set(S.X - Math.sin(CAM.yaw)*420, gz + 330, -(S.Y - Math.cos(CAM.yaw)*420)); camera.lookAt(controls.target); controls.update(); }
+    try { const K = KJ(); if (K && K.on) K.quit(); } catch (e){ console.warn('[mech] quit', e); }
+    void quiet; return true;
+  }
+  function retry(){ const o = {difficulty:ST.diff, species:ST.sp}; const S = ST.S; if (S){ o.x = S.X; o.y = S.Y; } stop(true); return play(o); }
+  // #mech (or ?play=mech): start as soon as the streets around the camera are loaded; #mech-<species> picks the creature
+  function autoStart(){
+    let want = false, sp = null;
+    try { const h = decodeURIComponent((location.hash || '').toLowerCase()), q = new URLSearchParams(location.search), pm = (q.get('play') || q.get('mode') || '').toLowerCase();
+      want = /(^|[#&/?])mech(\b|[-_=:])/.test(h) || pm === 'mech'; const m = h.match(/mech[-_=:]([a-z]+)/); if (m) sp = m[1]; } catch (e){ /* */ }
+    if (!want) return;
+    const t0 = performance.now();
+    const tick = () => {
+      const real = typeof SGR !== 'undefined' && SGR.on; let done = 0;
+      try { if (real) for (const T of SGR.tiles.values()) if (T.done) done++; } catch (e){ /* */ }
+      if (!(real && done >= 6 && window.SGKaiju) && performance.now() - t0 < 90000){ setTimeout(tick, 700); return; }
+      if (real) setTimeout(() => play(sp ? {species:sp} : undefined), 600);
+    };
+    setTimeout(tick, 1500);
+  }
+  return {frame, play, stop, retry, act, look, touchMove, camCycle, defeated, fallen, mechDown, foeEn, autoStart, camStep, listen};
+})();
+// ---------------- the contract ----------------
+const SGMech = {
+  play:o => MG.play(o), stop:() => MG.stop(), get on(){ return ST.on; },
+  status(){ const S = ST.S; let foe = null; try { foe = KJ().status().mech; } catch (e){ foe = null; }
+    return {on:ST.on, phase:!ST.on ? 'off' : ST.result ? 'result' : ST.drop ? 'drop' : ST.down ? 'down' : ST.won ? 'won' : 'fight', result:ST.result, hp:Math.round(ST.hp), shield:Math.round(ST.sh), foe, species:ST.sp, difficulty:ST.diff,
+      pos:S ? {x:Math.round(S.X), y:Math.round(S.Y), z:+S.Zb.toFixed(1), hdg:+S.hdg.toFixed(3), spd:+S.spd.toFixed(1)} : null, act:ST.act ? ST.act.k + (ST.act.ph ? ':' + ST.act.ph : '') : null,
+      beam:{firing:ST.firing, heat:+ST.heat.toFixed(2), over:ST.over > 0}, missiles:{cool:+Math.max(0, ST.mslCool).toFixed(1), flying:ST.msl.length}, carry:!!ST.carry, aim:{k:ST.aim.k, d:Math.round(ST.aim.d)},
+      stats:Object.assign({}, ST.stats, {dealt:Math.round(ST.stats.dealt), taken:Math.round(ST.stats.taken)})}; },
+  // tests / automation: virtual input {fw, rt (-1..1), run, yaw, pitch, beam, dist}
+  input(o){ o = o || {}; if (o.fw !== undefined || o.rt !== undefined){ IN.ty = +o.fw || 0; IN.tx = +o.rt || 0; } if (o.run !== undefined){ if (o.run) IN.keys.add('ShiftLeft'); else IN.keys.delete('ShiftLeft'); }
+    if (isFinite(o.yaw)) CAM.yaw = +o.yaw; if (isFinite(o.pitch)) CAM.pitch = +o.pitch; if (isFinite(o.dist)) CAM.dist = +o.dist; if (o.beam !== undefined) ST.beamOn = !!o.beam; return true; },
+  act:(a, on) => MG.act(a, on),
+  // tests: put the mech at (x, y) facing hdg (feet replanted); point the camera so the crosshair looks at (x, y, z)
+  place(x, y, hdg){ const S = ST.S; if (!S || !isFinite(x) || !isFinite(y)) return false; S.X = +x; S.Y = +y; if (isFinite(hdg)) S.hdg = S.hdgWant = +hdg; S.vx = S.vy = 0; S.Zb = gnd(S.X, S.Y); for (const F of S.feet) ML.placeFoot(S, F); CAM.P = null; return true; },
+  face(x, y, z){ const S = ST.S; if (!S) return false; CAM.yaw = Math.atan2(x - S.X, y - S.Y); const dh = Math.hypot(x - S.X, y - S.Y); CAM.pitch = clamp(-Math.atan2((+z || 0) - (S.Zb + 54), dh + CAM.dist), -0.28, 1.15); CAM.P = null; return true; },
+  // advance the creature and the mech in fixed steps (tests): {steps, msPerStep, status}
+  sim(sec, dt){ dt = dt || 1/30; const n = Math.round(sec/dt), t0 = performance.now(), KG = KG_();
+    for (let i = 0; i < n; i++){ try { if (KG) KG.frame(KG.G.t + dt, dt); } catch (e){ console.error('[mech] sim kaiju', e); } MG.frame(0, dt); }
+    return {steps:n, msPerStep:+((performance.now() - t0)/Math.max(1, n)).toFixed(3), status:this.status()}; },
+  stats(){ const M = MK.M; return {built:!!M, tris:M ? M.tris : null, buildMs:M ? Math.round(M.ms) : null, lod:M ? M.lod : null, bones:MK.NB, ms:+(ST.ms || 0).toFixed(3), msMax:+(ST.msMax || 0).toFixed(3)}; },
+  _:{ST, MK, ML, MC, MF, MU, MG, CAM, IN}
+};
+if (typeof window !== 'undefined') window.SGMech = SGMech;
+if (typeof HOOKS !== 'undefined'){
+  HOOKS.frame.push((t, dt) => { if (ST.on) try { MG.frame(t, dt); } catch (e){ console.error('[mech] frame', e); } });
+  HOOKS.boot.push(() => { try { MG.autoStart(); } catch (e){ console.error('[mech] autostart', e); } });
+}
+return SGMech;
+})();
+void SGMECH_;
+}
 
 // ===== City Brush v33 · lm30/nav — 导航与大地图 Navigation and the big map (Singapore, SF Bay Area, New York; one module) =====
 // "开车可以导航，看大地图": turn-by-turn navigation while driving and a full-screen map of the whole city.
@@ -50556,6 +52088,1035 @@ place('nymanhattanplaza');
 LANDMARKS.nymanhattanplaza_b = {zh:'曼哈顿广场二号楼', en:'Manhattan Plaza (west tower)', cat:'new', r:42, h:133.7, label:false,
   lt:{m:1, c:'#ffe4c0', k:0.6, e:0.55, anim:'none'}, build:mpTower(PD.nymanhattanplaza_b)};
 place('nymanhattanplaza_b');
+}
+
+// ===== nyc/ny50c: Midtown South (City Brush lm50 / v48, New York 1:1): Herald Square, NoMad, Murray Hill, Kips Bay, Chelsea and the
+// Hudson Yards edge, 41st Street to 16th Street.
+// Heroes: Macy's Herald Square, the Metropolitan Life North Building (Eleven Madison), the American Copper Buildings and 111 Eighth
+// Avenue; then 5 and 11 Times Square, Bush Tower, 45 East 22nd Street, One Madison, Rose Hill, 41 Madison Avenue, Eventi, Gilsey House,
+// Kips Bay Towers, Bellevue Hospital ("The Cube"), St. Vartan Cathedral, 55 Hudson Yards, the B. Altman Building, the 69th Regiment
+// Armory, Baruch's Newman Vertical Campus, the Masonic Hall, the Maritime Hotel, 520 West 28th, Herald Towers, Waterside Plaza (four
+// towers: one labelled key + three sub-keys), the Corinthian, the Morgan General Mail Facility and NYU Langone's Kimmel Pavilion.
+// Each model is built in its own frame aligned with its real OSM footprint: FD = the OSM footprint ring (r, rs), the app's OSM
+// building:part tiers (p = [base, top, ring]) and their setback stack (st = [y0, y1, [[ring, holes]]], plan(y) = union of the parts
+// standing at y), PL = the placements (anchor = the footprint centroid, rot from the minimum-area rectangle); generated from
+// R/lm50/ref_ny50c.json + the lm50 OSM geometry by SC/lm50/ny50c/gen.py + emb.py (same method as ny50e).
+// Heights: verified values (enwiki, read 27 Nov - 1 Dec 2026) where known; OSM / app part tiers otherwise (labelled in the comments).
+// Block-scoped: only LANDMARKS and SG_PLACES are touched. No names, logos, signs or text anywhere (store signage = plain panels).
+{
+const PI = Math.PI, HP = PI/2, TAU = PI*2;
+const FD = {"ny5ts":{"r":[[19.4,-24.1],[19.4,-22.9],[19.2,-1.8],[18.9,31.0],[9.1,31.0],[-7.5,31.0],[-7.4,29.4],[-17.3,30.6],[-17.0,1.1],[-21.4,1.1],[-23.5,-23.7],[-16.3,-23.6],[-16.2,-28.7],[-11.8,-28.8],[0.4,-29.1],[13.5,-29.0],[14.1,-29.6],[15.0,-30.2],[16.1,-30.5],[17.1,-30.4],[18.2,-30.1],[19.0,-29.6],[19.8,-28.8],[20.2,-27.9],[20.4,-26.8],[20.3,-25.8],[20.0,-24.8]],"p":[[0.0,15.0,[[19.4,-23.0],[19.6,-27.9],[16.6,-27.7],[16.5,-22.8]]],[6.0,30.0,[[13.7,-24.1],[15.5,-22.8],[17.6,-22.8],[18.6,-23.4],[19.4,-24.1],[20.5,-25.8],[20.5,-26.9],[19.7,-28.8],[18.1,-30.2],[16.2,-30.6],[14.9,-30.2],[13.4,-28.8],[12.8,-27.9],[12.7,-27.0],[13.1,-24.9]]],[0.0,100.0,[[19.2,-1.9],[19.4,-23.0],[16.5,-22.8],[16.0,-2.0]]],[0.0,100.0,[[19.0,31.0],[19.2,-1.9],[16.0,-2.0],[15.3,26.7],[-7.5,29.4],[-7.4,31.0]]],[0.0,145.0,[[-17.1,1.0],[-16.3,-23.6],[-23.6,-23.7],[-21.3,1.0]]],[0.0,163.0,[[16.6,-27.7],[16.5,-29.0],[0.5,-29.2],[0.6,-25.9]]],[0.0,166.5,[[-7.5,29.4],[-6.7,-25.0],[0.6,-25.9],[0.5,-29.2],[-16.3,-28.7],[-17.2,30.6]]],[0.0,175.5,[[15.3,26.7],[16.6,-27.7],[-6.7,-25.0],[-7.5,29.4]]]],"st":[[-5.0,15.0,[[[[0.5,-29.2],[-16.3,-28.7],[-16.4,-23.6],[-23.6,-23.7],[-21.3,1.0],[-16.8,1.0],[-17.2,30.6],[-7.5,29.4],[-7.4,31.0],[19.0,31.0],[19.4,-23.0],[19.5,-24.2],[20.5,-25.8],[20.5,-26.9],[19.7,-28.8],[18.1,-30.2],[16.2,-30.6],[14.9,-30.2],[13.7,-29.1]],[]]]],[15.0,30.0,[[[[0.5,-29.2],[-16.3,-28.7],[-16.4,-23.6],[-23.6,-23.7],[-21.3,1.0],[-16.8,1.0],[-17.2,30.6],[-7.5,29.4],[-7.4,31.0],[19.0,31.0],[19.4,-23.0],[18.2,-22.9],[20.5,-25.8],[20.5,-26.9],[19.7,-28.8],[18.1,-30.2],[16.2,-30.6],[14.9,-30.2],[13.7,-29.1]],[]]]],[30.0,100.0,[[[[0.5,-29.2],[-16.3,-28.7],[-16.4,-23.6],[-23.6,-23.7],[-21.3,1.0],[-16.8,1.0],[-17.2,30.6],[-7.5,29.4],[-7.4,31.0],[19.0,31.0],[19.4,-23.0],[16.5,-22.8],[16.5,-29.0]],[]]]],[100.0,145.0,[[[[0.5,-29.2],[-16.3,-28.7],[-16.4,-23.6],[-23.6,-23.7],[-21.3,1.0],[-16.8,1.0],[-17.2,30.6],[15.3,26.7],[16.5,-29.0]],[]]]],[145.0,163.0,[[[[0.5,-29.2],[-16.3,-28.7],[-17.2,30.6],[15.3,26.7],[16.5,-29.0]],[]]]],[163.0,166.5,[[[[0.5,-29.2],[-16.3,-28.7],[-17.2,30.6],[15.3,26.7],[16.6,-27.7],[0.6,-25.9]],[]]]],[166.5,175.5,[[[[15.3,26.7],[16.6,-27.7],[-6.7,-25.0],[-7.5,29.4]],[]]]]]},"ny11ts":{"r":[[6.3,-6.3],[27.0,-6.5],[31.0,-6.5],[41.7,-6.5],[41.8,25.0],[-13.9,25.0],[-13.9,22.6],[-27.8,22.6],[-27.9,11.2],[-32.3,11.5],[-32.4,-14.4],[-32.1,-27.8],[-31.8,-29.1],[-31.1,-30.6],[-30.5,-31.4],[-29.4,-32.4],[-28.0,-33.3],[-26.5,-33.9],[-24.4,-34.2],[-9.4,-34.1],[-5.5,-34.1],[-5.5,-30.0],[6.1,-30.4]],"p":[[0.0,32.0,[[-27.9,11.0],[-28.1,8.6],[-26.3,8.2],[-29.4,-19.0],[-9.7,-22.7],[-9.7,-29.9],[-5.4,-30.0],[-5.5,-34.2],[-26.5,-34.0],[-29.4,-32.4],[-31.2,-30.6],[-32.2,-27.8],[-32.6,-14.4],[-32.2,11.4]]],[0.0,32.0,[[-13.5,2.5],[-13.5,-5.8],[-12.9,-6.4],[3.7,-6.7],[1.8,-24.3],[-28.5,-18.4],[-26.2,3.8],[-22.2,3.3],[-21.4,3.7]]],[0.0,40.0,[[41.8,24.9],[41.5,-6.5],[27.0,-6.5],[26.8,18.4],[11.4,18.9],[11.3,22.4],[-14.0,22.5],[-13.8,24.9]]],[0.0,50.0,[[2.5,-24.9],[4.3,-6.3],[6.3,-6.2],[6.0,-30.3],[-9.7,-29.9],[-9.7,-22.7]]],[0.0,145.0,[[11.3,22.4],[11.4,18.9],[-12.5,19.1],[-12.7,15.2],[-22.4,15.4],[-22.4,4.0],[-26.5,4.8],[-26.3,8.2],[-28.1,8.6],[-27.7,22.7]]],[145.0,157.0,[[-12.7,15.2],[-12.7,2.3],[-22.4,4.0],[-22.4,15.4]]],[32.0,168.0,[[-12.7,2.3],[-13.0,-5.8],[4.3,-6.3],[2.5,-24.9],[-29.4,-19.0],[-26.5,4.8]]],[0.0,183.0,[[26.8,18.4],[27.0,-6.5],[-13.0,-5.8],[-12.5,19.1]]]],"st":[[-5.0,32.0,[[[[6.0,-30.3],[-5.4,-30.1],[-5.5,-34.2],[-26.5,-34.0],[-29.4,-32.4],[-31.2,-30.6],[-32.2,-27.8],[-32.6,-14.4],[-32.2,11.4],[-28.0,11.0],[-27.7,22.7],[-14.0,22.6],[-13.8,24.9],[41.8,24.9],[41.5,-6.5],[6.3,-6.2]],[[[-29.4,-19.0],[2.5,-24.9],[4.3,-6.1],[-13.0,-5.8],[-12.6,15.2],[-22.4,15.4],[-22.4,4.0],[-26.7,4.9]]]],[[[-13.0,-6.4],[3.7,-6.7],[1.8,-24.3],[-28.5,-18.4],[-26.2,3.8],[-22.2,3.3],[-21.4,3.7],[-13.5,2.5],[-13.5,-5.8]],[]]]],[32.0,40.0,[[[[6.0,-30.3],[-9.7,-29.9],[-9.7,-22.7],[-29.4,-19.0],[-26.3,8.2],[-28.1,8.6],[-27.7,22.7],[-14.0,22.6],[-13.8,24.9],[41.8,24.9],[41.5,-6.5],[6.3,-6.2]],[[[-12.8,2.4],[-12.6,15.2],[-22.4,15.4],[-22.4,4.1]]]]]],[40.0,50.0,[[[[6.0,-30.3],[-9.7,-29.9],[-9.7,-22.7],[-29.4,-19.0],[-26.3,8.2],[-28.1,8.6],[-27.7,22.7],[11.3,22.4],[11.4,18.7],[26.8,18.4],[27.0,-6.5],[6.3,-6.2]],[[[-12.8,2.4],[-12.6,15.2],[-22.4,15.4],[-22.4,4.1]]]]]],[50.0,145.0,[[[[2.5,-24.9],[-29.4,-19.0],[-26.3,8.2],[-28.1,8.6],[-27.7,22.7],[11.3,22.4],[11.4,18.7],[26.8,18.4],[27.0,-6.5],[4.3,-6.1]],[[[-12.8,2.4],[-12.6,15.2],[-22.4,15.4],[-22.4,4.1]]]]]],[145.0,157.0,[[[[2.5,-24.9],[-29.4,-19.0],[-26.5,4.8],[-22.4,4.1],[-22.4,15.4],[-12.6,15.2],[-12.5,19.1],[26.8,18.4],[27.0,-6.5],[4.3,-6.1]],[]]]],[157.0,168.0,[[[[2.5,-24.9],[-29.4,-19.0],[-26.5,4.8],[-12.8,2.4],[-12.5,19.1],[26.8,18.4],[27.0,-6.5],[4.3,-6.1]],[]]]],[168.0,183.0,[[[[26.8,18.4],[27.0,-6.5],[-13.0,-5.8],[-12.5,19.1]],[]]]]],"nb":[[35.0,[[31.1,-6.5],[30.1,-30.3],[28.3,-30.1],[28.2,-36.3],[7.6,-36.4],[7.5,-30.4],[6.0,-30.3],[6.3,-6.2]],[]],[3.8,[[22.1,-36.4],[22.1,-41.5],[12.8,-41.5],[13.0,-36.5]],[]]]},"nybushtower":{"r":[[12.2,25.3],[-18.0,25.4],[-18.1,8.0],[-15.2,8.0],[-15.3,-3.1],[-15.3,-4.0],[-10.6,-4.0],[-10.6,-6.3],[-2.9,-6.3],[-3.0,-35.2],[12.2,-35.4]]},"nymacys":{"r":[[89.0,-31.7],[89.0,-30.0],[94.2,-32.1],[104.2,-6.0],[105.4,-2.9],[106.7,0.6],[113.7,19.1],[99.0,24.0],[99.3,29.9],[-32.3,29.9],[-105.0,29.9],[-106.8,27.4],[-106.6,-23.7],[-88.9,-23.3],[-88.8,-30.2],[82.7,-31.6],[86.2,-31.7]],"nb":[[22.1,[[117.6,29.8],[113.7,19.1],[98.9,24.0],[99.4,30.0]],[]],[8.4,[[-88.9,-23.3],[-88.8,-30.3],[-106.5,-30.7],[-106.6,-23.8]],[]],[3.0,[[111.5,-1.4],[110.0,-6.0],[108.8,-7.6],[104.3,-6.0],[106.8,0.6]],[]]]},"nymetlifenorth":{"r":[[9.8,29.4],[-13.7,29.4],[-20.1,29.4],[-46.7,29.4],[-51.9,29.4],[-64.0,29.4],[-64.0,18.7],[-64.1,13.7],[-64.1,-13.6],[-64.1,-18.4],[-64.1,-29.4],[-52.4,-29.4],[-46.3,-29.4],[-20.4,-29.4],[-14.6,-29.4],[12.7,-29.4],[18.4,-29.4],[45.1,-29.4],[51.3,-29.5],[64.1,-29.5],[64.0,-18.2],[64.0,-13.0],[64.0,13.3],[64.0,17.9],[63.9,29.5],[50.7,29.5],[44.7,29.5],[18.5,29.4],[13.4,29.4]],"p":[[0.0,45.0,[[-6.0,-25.8],[3.4,-25.5],[12.7,-29.3],[-14.5,-29.3]]],[0.0,45.0,[[13.5,29.5],[5.6,26.0],[-5.0,26.0],[-13.7,29.3]]],[0.0,45.0,[[-61.7,-18.4],[-61.6,-27.2],[-52.3,-27.3],[-52.3,-29.3],[-64.0,-29.4],[-64.0,-18.5]]],[0.0,45.0,[[63.8,29.6],[64.1,18.0],[62.0,18.0],[61.9,27.2],[50.8,27.7],[50.6,29.4]]],[0.0,45.0,[[-52.0,29.4],[-51.9,27.1],[-61.8,27.1],[-61.9,18.6],[-64.0,18.6],[-63.9,29.5]]],[0.0,45.0,[[61.3,-27.1],[61.4,-18.2],[64.0,-18.3],[64.1,-29.4],[51.4,-29.6],[51.5,-27.4]]],[0.0,60.0,[[-59.0,-13.6],[-58.8,-24.2],[-46.3,-24.3],[-46.3,-29.5],[-52.3,-29.3],[-52.3,-27.3],[-61.6,-27.2],[-61.7,-18.4],[-64.0,-18.5],[-64.1,-13.6]]],[0.0,60.0,[[-51.9,27.1],[-52.0,29.4],[-46.6,29.3],[-46.6,24.1],[-58.6,24.2],[-58.7,13.7],[-64.0,13.8],[-64.0,18.6],[-61.9,18.6],[-61.8,27.1]]],[0.0,60.0,[[57.2,-24.3],[57.7,-13.1],[64.1,-12.9],[64.0,-18.3],[61.4,-18.2],[61.3,-27.1],[51.5,-27.4],[51.4,-29.6],[45.1,-29.6],[45.3,-24.5]]],[0.0,60.0,[[50.6,29.4],[50.8,27.7],[61.9,27.2],[62.0,18.0],[64.1,18.0],[63.9,13.2],[57.5,13.0],[57.3,24.0],[44.7,24.4],[44.7,29.5]]],[0.0,60.0,[[-16.9,-24.4],[-17.0,-21.4],[-7.3,-17.9],[4.2,-18.3],[15.5,-22.6],[15.8,-24.8],[18.2,-24.9],[18.4,-29.3],[12.7,-29.3],[3.4,-25.5],[-6.0,-25.8],[-14.5,-29.3],[-20.4,-29.3],[-20.5,-24.6]]],[0.0,60.0,[[-13.7,29.3],[-5.0,26.0],[5.6,26.0],[13.5,29.5],[18.6,29.5],[18.5,24.1],[15.6,24.0],[15.7,21.0],[6.1,17.6],[-5.5,17.9],[-16.6,22.1],[-16.9,24.2],[-19.8,24.5],[-20.0,29.4]]],[0.0,70.0,[[-20.0,29.4],[-19.8,24.5],[-21.1,24.3],[-34.0,28.9],[-46.6,24.1],[-46.6,29.3]]],[0.0,70.0,[[-58.7,13.7],[-58.6,12.2],[-62.9,-0.0],[-59.1,-11.8],[-59.0,-13.6],[-64.1,-13.6],[-64.0,13.8]]],[0.0,70.0,[[44.7,29.5],[44.7,24.4],[43.6,24.4],[32.1,28.5],[19.9,23.9],[18.5,24.1],[18.6,29.5]]],[0.0,70.0,[[63.9,13.2],[64.1,-12.9],[57.7,-13.1],[57.6,-12.2],[61.6,0.2],[57.6,12.1],[57.5,13.0]]],[0.0,70.0,[[-45.2,-24.4],[-34.4,-28.6],[-21.8,-24.5],[-20.5,-24.6],[-20.4,-29.3],[-46.3,-29.5],[-46.3,-24.3]]],[0.0,70.0,[[20.0,-24.8],[32.1,-28.7],[44.2,-24.5],[45.3,-24.5],[45.1,-29.6],[18.4,-29.3],[18.2,-24.9]]],[0.0,99.0,[[-6.8,-12.2],[5.2,-12.3],[20.1,-18.0],[20.0,-24.8],[15.8,-24.8],[15.5,-22.6],[4.2,-18.3],[-7.3,-17.9],[-17.0,-21.4],[-16.9,-24.4],[-21.8,-24.5],[-21.5,-17.8]]],[0.0,99.0,[[-16.9,24.2],[-16.6,22.1],[-5.5,17.9],[6.1,17.6],[15.7,21.0],[15.6,24.0],[19.9,23.9],[19.8,18.2],[19.6,17.2],[5.4,11.9],[-6.5,12.0],[-21.2,17.5],[-21.1,24.3]]],[0.0,99.0,[[51.4,-18.7],[51.4,-12.1],[57.6,-12.2],[57.2,-24.3],[44.2,-24.5],[44.7,-19.0]]],[0.0,99.0,[[-46.6,24.1],[-45.6,24.4],[-45.7,19.0],[-51.9,18.8],[-52.4,12.2],[-58.6,12.2],[-58.6,24.2]]],[0.0,99.0,[[57.3,24.0],[57.6,12.1],[50.8,12.2],[51.1,18.9],[43.7,19.0],[43.6,24.4]]],[0.0,99.0,[[-52.3,-11.8],[-52.5,-18.9],[-45.3,-18.9],[-45.2,-24.4],[-58.8,-24.2],[-59.1,-11.8]]],[0.0,105.0,[[32.1,28.5],[43.6,24.4],[43.7,19.0],[32.2,23.1],[19.8,18.2],[19.9,23.9]]],[0.0,105.0,[[-52.4,12.2],[-56.7,0.3],[-52.3,-11.8],[-59.1,-11.8],[-62.9,-0.0],[-58.6,12.2]]],[0.0,105.0,[[-34.0,28.9],[-21.1,24.3],[-21.0,18.8],[-33.0,23.4],[-45.7,19.0],[-45.6,24.4]]],[0.0,105.0,[[-34.0,-23.1],[-21.4,-18.6],[-21.8,-24.5],[-34.4,-28.6],[-45.2,-24.4],[-45.3,-18.9]]],[0.0,105.0,[[57.6,12.1],[61.6,0.2],[57.6,-12.2],[51.4,-12.1],[55.4,-0.1],[50.8,12.2]]],[0.0,105.0,[[32.4,-23.7],[44.7,-19.0],[44.2,-24.5],[32.1,-28.7],[20.0,-24.8],[19.9,-19.3]]],[0.0,120.0,[[48.5,-16.2],[48.5,-12.2],[51.4,-12.1],[51.4,-18.7],[44.7,-19.0],[44.7,-16.2]]],[0.0,120.0,[[-49.6,-12.2],[-49.5,-16.0],[-45.5,-16.1],[-45.3,-18.9],[-52.5,-18.9],[-52.3,-11.8]]],[0.0,120.0,[[-45.7,19.0],[-45.9,16.3],[-49.5,16.3],[-49.4,12.3],[-52.4,12.2],[-51.9,18.8]]],[0.0,120.0,[[51.1,18.9],[50.8,12.2],[48.0,12.3],[47.8,16.1],[43.9,16.3],[43.7,19.0]]],[0.0,123.0,[[-49.4,12.3],[-49.5,16.3],[-45.9,16.3],[-45.7,19.0],[-33.0,23.4],[-21.0,18.8],[-21.2,17.5],[-24.3,17.5],[-24.1,12.6],[-27.2,12.2],[-31.7,-0.1],[-27.1,-12.4],[-24.2,-12.3],[-24.5,-17.3],[-21.5,-17.8],[-21.4,-18.6],[-34.0,-23.1],[-45.3,-18.9],[-45.5,-16.1],[-49.5,-16.0],[-49.6,-12.2],[-52.3,-11.8],[-56.7,0.3],[-52.4,12.2]]],[0.0,123.0,[[32.2,23.1],[43.7,19.0],[43.9,16.3],[47.8,16.1],[48.0,12.3],[50.8,12.2],[55.4,-0.1],[51.4,-12.1],[48.5,-12.2],[48.5,-16.2],[44.7,-16.2],[44.7,-19.0],[32.4,-23.7],[19.9,-19.3],[20.1,-18.0],[23.3,-17.7],[23.2,-12.8],[26.1,-12.8],[30.4,0.1],[25.6,12.1],[22.7,12.0],[22.8,16.9],[19.6,17.2],[19.8,18.2]]],[0.0,132.5,[[19.6,17.2],[22.8,16.9],[22.7,12.0],[25.6,12.1],[30.4,0.1],[26.1,-12.8],[23.2,-12.8],[23.3,-17.7],[20.1,-18.0],[5.2,-12.3],[9.4,-0.1],[5.4,11.9]]],[0.0,132.5,[[-24.1,12.6],[-24.3,17.5],[-21.2,17.5],[-6.5,12.0],[-10.7,-0.3],[-6.8,-12.2],[-21.5,-17.8],[-24.5,-17.3],[-24.2,-12.3],[-27.1,-12.4],[-31.7,-0.1],[-27.2,12.2]]],[0.0,137.5,[[5.4,11.9],[9.4,-0.1],[5.2,-12.3],[-6.8,-12.2],[-10.7,-0.3],[-6.5,12.0]]]],"st":[[-5.0,45.0,[[[[-64.0,-29.4],[-63.9,29.5],[63.8,29.6],[64.1,-29.4]],[]]]],[45.0,60.0,[[[[-64.0,-18.5],[-64.0,18.6],[-61.9,18.6],[-61.8,27.1],[-51.9,27.1],[-52.0,29.4],[-13.7,29.3],[-5.0,26.0],[5.6,26.0],[13.5,29.5],[44.7,29.5],[50.6,29.4],[50.8,27.7],[61.9,27.2],[62.0,18.0],[64.1,18.0],[64.1,-12.9],[64.0,-18.3],[61.4,-18.2],[61.3,-27.1],[51.5,-27.4],[51.4,-29.6],[12.7,-29.3],[3.4,-25.5],[-6.0,-25.8],[-14.5,-29.3],[-52.3,-29.3],[-52.3,-27.3],[-61.6,-27.2],[-61.7,-18.4]],[]]]],[60.0,70.0,[[[[-58.8,-24.2],[-59.1,-13.6],[-64.1,-13.6],[-64.0,13.8],[-58.6,13.7],[-58.6,24.2],[-46.6,24.1],[-46.6,29.3],[-20.0,29.4],[-19.8,24.2],[-16.9,24.2],[-16.6,22.1],[-5.5,17.9],[6.1,17.6],[15.7,21.0],[15.6,24.0],[18.5,23.9],[18.6,29.5],[44.7,29.5],[44.7,24.4],[57.3,24.0],[57.6,13.0],[63.9,13.2],[64.1,-12.9],[57.6,-13.1],[57.2,-24.3],[45.3,-24.5],[45.1,-29.6],[18.4,-29.3],[18.2,-24.8],[15.8,-24.8],[15.5,-22.6],[4.2,-18.3],[-7.3,-17.9],[-17.0,-21.4],[-16.9,-24.4],[-20.5,-24.5],[-20.4,-29.3],[-46.3,-29.5],[-46.3,-24.4]],[]]]],[70.0,99.0,[[[[15.8,-24.8],[15.5,-22.6],[4.2,-18.3],[-7.3,-17.9],[-17.0,-21.4],[-16.9,-24.4],[-21.8,-24.5],[-34.4,-28.6],[-45.2,-24.4],[-58.8,-24.2],[-59.1,-11.8],[-62.9,-0.0],[-58.6,12.2],[-58.6,24.2],[-46.6,24.1],[-34.0,28.9],[-21.1,24.3],[-16.9,24.2],[-16.6,22.1],[-5.5,17.9],[6.1,17.6],[15.7,21.0],[15.6,24.0],[19.9,23.9],[32.1,28.5],[43.6,24.4],[57.3,24.0],[57.6,12.1],[61.6,0.2],[57.6,-12.2],[57.2,-24.3],[44.2,-24.5],[32.1,-28.7],[20.0,-24.8]],[]]]],[99.0,105.0,[[[[-21.5,-17.8],[-21.8,-24.5],[-34.4,-28.6],[-45.2,-24.4],[-45.3,-18.9],[-52.5,-18.9],[-52.3,-11.8],[-59.1,-11.8],[-62.9,-0.0],[-58.6,12.2],[-52.4,12.2],[-51.9,18.8],[-45.7,19.0],[-45.6,24.4],[-34.0,28.9],[-21.1,24.3],[-21.2,17.5],[-6.5,12.0],[5.4,11.9],[19.6,17.2],[19.9,23.9],[32.1,28.5],[43.6,24.4],[43.7,19.0],[51.1,18.9],[50.8,12.2],[57.6,12.1],[61.6,0.2],[57.6,-12.2],[51.4,-12.1],[51.4,-18.7],[44.7,-19.0],[44.2,-24.5],[32.1,-28.7],[20.0,-24.8],[20.1,-18.0],[5.2,-12.3],[-6.8,-12.2]],[]]]],[105.0,120.0,[[[[44.7,-19.0],[32.4,-23.7],[19.9,-19.3],[20.1,-18.0],[5.2,-12.3],[-6.8,-12.2],[-21.5,-17.8],[-21.4,-18.6],[-34.0,-23.1],[-45.3,-18.9],[-52.5,-18.9],[-52.3,-11.8],[-56.7,0.3],[-52.4,12.2],[-51.9,18.8],[-45.7,19.0],[-33.0,23.4],[-21.0,18.8],[-21.2,17.5],[-6.5,12.0],[5.4,11.9],[19.6,17.2],[19.8,18.2],[32.2,23.1],[43.7,19.0],[51.1,18.9],[50.8,12.2],[55.4,-0.1],[51.4,-12.1],[51.4,-18.7]],[]]]],[120.0,123.0,[[[[19.6,17.2],[19.8,18.2],[32.2,23.1],[43.7,19.0],[43.9,16.3],[47.8,16.1],[48.0,12.3],[50.8,12.2],[55.4,-0.1],[51.4,-12.1],[48.5,-12.2],[48.5,-16.2],[44.7,-16.2],[44.7,-19.0],[32.4,-23.7],[19.9,-19.3],[20.1,-18.0],[5.2,-12.3],[-6.8,-12.2],[-21.5,-17.8],[-21.4,-18.6],[-34.0,-23.1],[-45.3,-18.9],[-45.5,-16.1],[-49.5,-16.0],[-49.6,-12.2],[-52.3,-11.8],[-56.7,0.3],[-52.4,12.2],[-49.4,12.3],[-49.5,16.3],[-45.9,16.3],[-45.7,19.0],[-33.0,23.4],[-21.0,18.8],[-21.2,17.5],[-6.5,12.0],[5.4,11.9]],[]]]],[123.0,132.5,[[[[22.8,16.9],[22.7,12.0],[25.6,12.1],[30.4,0.1],[26.1,-12.8],[23.2,-12.8],[23.3,-17.7],[20.1,-18.0],[5.2,-12.3],[-6.8,-12.2],[-21.5,-17.8],[-24.5,-17.3],[-24.2,-12.3],[-27.1,-12.4],[-31.7,-0.1],[-27.2,12.2],[-24.1,12.6],[-24.3,17.5],[-21.2,17.5],[-6.5,12.0],[5.4,11.9],[19.6,17.2]],[]]]],[132.5,137.5,[[[[5.4,11.9],[9.4,-0.1],[5.2,-12.3],[-6.8,-12.2],[-10.7,-0.3],[-6.5,12.0]],[]]]]]},"nycopper":{"r":[[19.6,6.1],[4.8,-23.5],[2.0,-22.1],[2.0,-22.8],[-14.5,-22.8],[-52.4,-22.8],[-52.5,-4.4],[-32.0,-4.4],[-12.1,-4.4],[-9.1,-4.4],[1.9,-4.4],[1.9,-6.0],[8.0,6.1]],"rs":[[[19.6,6.1],[4.8,-23.5],[2.0,-22.1],[2.0,-22.8],[-14.5,-22.8],[-52.4,-22.8],[-52.5,-4.4],[-32.0,-4.4],[-12.1,-4.4],[-9.1,-4.4],[1.9,-4.4],[1.9,-6.0],[8.0,6.1]],[[1.9,6.0],[1.8,26.5],[12.3,26.5],[13.6,26.5],[29.9,26.5],[32.7,26.5],[47.5,26.5],[47.5,6.2],[19.6,6.1],[13.6,6.2],[8.0,6.1]]],"p":[[82.0,93.6,[[19.7,6.2],[4.9,-23.5],[1.8,-22.2],[1.9,-6.2],[7.9,6.2]]],[0.0,132.5,[[12.3,26.4],[12.4,7.2],[29.9,7.1],[29.9,26.6],[47.6,26.5],[47.7,6.1],[1.9,6.1],[1.8,26.5]]],[0.0,132.5,[[29.9,26.6],[29.9,18.3],[12.4,18.3],[12.3,26.4]]],[0.0,143.1,[[29.9,18.3],[29.9,7.1],[12.4,7.2],[12.4,18.3]]],[0.0,154.0,[[-32.0,-4.5],[-32.0,-18.2],[-12.0,-18.2],[-12.0,-4.4],[1.9,-4.5],[2.0,-22.9],[-52.5,-22.8],[-52.4,-4.6]]],[0.0,164.7,[[-12.0,-5.5],[-12.0,-18.2],[-32.0,-18.2],[-32.1,-5.6]]]],"st":[[-5.0,93.6,[[[[-12.0,-5.5],[-12.0,-4.4],[1.9,-4.5],[2.0,-6.1],[7.9,6.1],[1.9,6.1],[1.8,26.5],[47.6,26.5],[47.7,6.1],[19.7,6.1],[4.9,-23.5],[2.0,-22.3],[2.0,-22.9],[-52.5,-22.8],[-52.4,-4.6],[-32.0,-4.5],[-32.0,-5.6]],[]]]],[93.6,132.5,[[[[1.8,26.5],[47.6,26.5],[47.7,6.1],[1.9,6.1]],[]],[[[-12.0,-5.5],[-12.0,-4.4],[1.9,-4.5],[2.0,-22.9],[-52.5,-22.8],[-52.4,-4.6],[-32.0,-4.5],[-32.0,-5.6]],[]]]],[132.5,143.1,[[[[12.4,7.2],[12.4,18.3],[29.9,18.3],[29.9,7.1]],[]],[[[-32.0,-5.6],[-12.0,-5.5],[-12.0,-4.4],[1.9,-4.5],[2.0,-22.9],[-52.5,-22.8],[-52.4,-4.6],[-32.0,-4.5]],[]]]],[143.1,154.0,[[[[-32.0,-5.6],[-12.0,-5.5],[-12.0,-4.4],[1.9,-4.5],[2.0,-22.9],[-52.5,-22.8],[-52.4,-4.6],[-32.0,-4.5]],[]]]],[154.0,164.7,[[[[-12.0,-5.5],[-12.0,-18.2],[-32.0,-18.2],[-32.1,-5.6]],[]]]]]},"ny111eighth":{"r":[[58.2,31.2],[35.9,31.1],[15.5,31.1],[-6.8,31.2],[-26.9,31.2],[-49.6,31.3],[-70.3,31.1],[-77.5,31.2],[-84.7,31.2],[-107.3,31.2],[-114.5,31.2],[-121.7,31.2],[-121.7,24.4],[-121.7,17.6],[-121.6,-17.5],[-121.6,-24.3],[-121.5,-31.1],[-114.3,-31.1],[-107.0,-31.1],[-99.7,-31.3],[-88.4,-31.1],[-84.6,-31.1],[-77.3,-31.1],[-70.2,-31.1],[-49.5,-31.1],[-26.9,-31.2],[-6.7,-31.2],[15.6,-31.1],[35.9,-31.1],[58.3,-31.2],[75.2,-31.3],[80.0,-31.2],[88.3,-31.2],[96.6,-31.2],[110.2,-31.2],[121.7,-31.2],[121.7,-20.7],[121.7,-10.1],[121.7,11.1],[121.5,31.1],[110.4,31.1],[88.7,31.1],[74.8,31.1]],"p":[[0.0,41.0,[[74.8,31.1],[74.9,29.3],[58.2,29.0],[58.2,31.1]]],[0.0,41.0,[[-49.5,-29.3],[-49.4,-31.2],[-70.3,-31.2],[-70.3,-29.2]]],[0.0,41.0,[[-49.5,31.3],[-49.6,29.1],[-70.2,29.0],[-70.2,31.1]]],[0.0,41.0,[[-6.8,31.1],[-6.8,29.2],[-27.0,29.1],[-27.0,31.2]]],[0.0,41.0,[[35.9,-29.1],[35.9,-31.2],[15.7,-31.1],[15.7,-29.2]]],[0.0,41.0,[[35.9,31.0],[35.8,29.1],[15.5,29.1],[15.5,31.2]]],[0.0,41.0,[[-6.6,-29.1],[-6.6,-31.2],[-26.8,-31.1],[-26.9,-29.1]]],[0.0,41.0,[[75.3,-29.1],[75.3,-31.2],[58.2,-31.1],[58.1,-29.2]]],[0.0,44.0,[[75.3,-22.9],[75.3,-29.1],[58.1,-29.2],[58.2,-31.1],[35.9,-31.2],[35.9,-29.1],[15.7,-29.2],[15.7,-31.1],[-6.6,-31.2],[-6.6,-29.1],[-26.9,-29.1],[-26.8,-31.1],[-49.4,-31.2],[-49.5,-29.3],[-70.3,-29.2],[-70.1,-22.7]]],[0.0,44.0,[[-49.6,29.1],[-49.5,31.3],[-27.0,31.2],[-27.0,29.1],[-6.8,29.2],[-6.8,31.1],[15.5,31.2],[15.5,29.1],[35.8,29.1],[35.9,31.0],[58.2,31.1],[58.2,29.0],[74.9,29.3],[75.0,23.2],[-70.3,22.7],[-70.2,29.0]]],[0.0,56.0,[[-74.4,-29.4],[-71.8,-27.8],[-71.7,-24.4],[-70.2,-24.4],[-70.3,-31.2],[-77.3,-31.1],[-77.3,-29.4]]],[0.0,56.0,[[-70.2,31.1],[-70.5,24.3],[-71.8,24.5],[-71.9,28.0],[-74.5,29.6],[-77.4,29.5],[-77.5,31.3]]],[0.0,56.0,[[-114.4,31.1],[-114.5,29.4],[-117.5,29.7],[-120.0,27.8],[-120.1,24.5],[-121.9,24.3],[-121.8,31.1]]],[0.0,56.0,[[-119.8,-24.4],[-119.8,-27.8],[-117.3,-29.6],[-114.3,-29.2],[-114.3,-31.2],[-121.6,-31.2],[-121.5,-24.4]]],[0.0,56.0,[[117.7,-27.4],[120.6,-24.2],[120.6,-10.1],[121.7,-10.2],[121.8,-31.4],[110.1,-31.2],[110.3,-27.3]]],[0.0,56.0,[[121.5,31.0],[121.8,11.1],[120.6,11.0],[120.3,25.1],[117.7,27.6],[110.4,27.4],[110.5,31.0]]],[0.0,56.0,[[88.8,31.0],[88.7,27.6],[81.8,27.8],[79.3,25.2],[79.2,23.5],[75.0,23.2],[74.8,31.1]]],[0.0,56.0,[[78.9,-23.2],[78.8,-25.4],[81.7,-27.9],[88.4,-27.8],[88.4,-31.2],[75.3,-31.2],[75.3,-22.9]]],[0.0,60.0,[[110.3,-29.4],[110.1,-31.2],[88.4,-31.2],[88.2,-29.4]]],[0.0,60.0,[[110.5,31.0],[110.4,29.4],[88.7,29.4],[88.8,31.0]]],[0.0,60.0,[[121.8,11.1],[121.7,-10.2],[120.6,-10.1],[120.6,11.0]]],[0.0,65.0,[[-6.6,-20.9],[-6.5,-22.9],[-26.9,-22.9],[-26.9,-20.8]]],[0.0,65.0,[[75.2,-20.9],[75.3,-22.9],[58.3,-22.6],[58.2,-20.7]]],[0.0,65.0,[[-6.8,22.9],[-6.8,20.9],[-27.0,20.9],[-27.0,22.9]]],[0.0,65.0,[[75.0,23.2],[75.0,21.2],[58.1,20.9],[58.0,22.8]]],[0.0,65.0,[[36.0,-20.6],[36.0,-22.7],[15.7,-22.9],[15.7,-20.9]]],[0.0,65.0,[[-49.4,-20.9],[-49.4,-23.0],[-70.1,-22.7],[-70.2,-20.7]]],[0.0,65.0,[[35.8,22.9],[35.8,20.8],[15.5,20.9],[15.5,22.9]]],[0.0,65.0,[[-49.7,22.8],[-49.6,20.8],[-70.2,20.8],[-70.3,22.7]]],[0.0,68.0,[[-77.5,31.3],[-77.4,29.5],[-74.5,29.6],[-71.9,28.0],[-71.8,24.5],[-70.5,24.3],[-70.3,22.7],[-77.7,22.6],[-77.8,24.6],[-84.7,24.4],[-84.6,31.2]]],[0.0,68.0,[[-77.5,-24.3],[-77.5,-22.6],[-70.1,-22.7],[-70.2,-24.4],[-71.7,-24.4],[-71.8,-27.8],[-74.4,-29.4],[-77.3,-29.4],[-77.3,-31.1],[-84.6,-31.3],[-84.8,-24.3]]],[0.0,68.0,[[-117.5,29.7],[-114.5,29.4],[-114.4,31.1],[-107.3,31.1],[-107.1,24.7],[-114.0,24.6],[-114.1,17.8],[-121.6,17.7],[-121.9,24.3],[-120.1,24.5],[-120.0,27.8]]],[0.0,68.0,[[-114.3,-17.5],[-114.0,-24.2],[-107.0,-24.4],[-107.0,-31.2],[-114.3,-31.2],[-114.3,-29.2],[-117.3,-29.6],[-119.8,-27.8],[-119.8,-24.4],[-121.5,-24.4],[-121.5,-17.5]]],[0.0,68.0,[[-63.1,-15.7],[68.2,-14.7],[75.2,-20.9],[58.2,-20.7],[58.3,-22.6],[36.0,-22.7],[36.0,-20.6],[15.7,-20.9],[15.7,-22.9],[-6.5,-22.9],[-6.6,-20.9],[-26.9,-20.8],[-26.9,-22.9],[-49.4,-23.0],[-49.4,-20.9],[-70.2,-20.7]]],[0.0,68.0,[[-49.6,20.8],[-49.7,22.8],[-27.0,22.9],[-27.0,20.9],[-6.8,20.9],[-6.8,22.9],[15.5,22.9],[15.5,20.9],[35.8,20.8],[35.8,22.9],[58.0,22.8],[58.1,20.9],[75.0,21.2],[68.2,15.0],[-63.2,15.8],[-70.2,20.8]]],[0.0,68.0,[[89.7,-23.4],[89.7,-25.7],[111.5,-25.7],[111.5,-21.1],[119.1,-21.1],[119.1,-10.3],[120.6,-10.1],[120.6,-24.2],[117.7,-27.4],[110.3,-27.3],[110.3,-29.4],[88.2,-29.4],[88.4,-27.8],[81.7,-27.9],[78.8,-25.4],[78.9,-23.2]]],[0.0,68.0,[[81.8,27.8],[88.7,27.6],[88.7,29.4],[110.4,29.4],[110.4,27.4],[117.7,27.6],[120.3,25.1],[120.6,11.0],[119.0,10.9],[118.9,22.4],[111.7,22.4],[111.6,25.8],[89.6,25.8],[89.7,23.4],[79.2,23.5],[79.3,25.2]]],[0.0,71.0,[[-119.9,17.6],[-119.8,-17.6],[-121.5,-17.5],[-121.6,17.7]]],[0.0,71.0,[[-84.6,-29.9],[-84.6,-31.3],[-107.0,-31.2],[-106.9,-29.8]]],[0.0,71.0,[[-84.6,31.2],[-84.7,30.1],[-107.3,30.0],[-107.3,31.1]]],[0.0,74.0,[[-114.1,17.8],[-114.0,24.6],[-107.1,24.7],[-107.3,30.0],[-84.7,30.1],[-84.7,24.4],[-77.8,24.6],[-77.7,22.6],[-70.3,22.7],[-70.2,20.8],[-63.2,15.8],[-63.1,-15.7],[-70.2,-20.7],[-70.1,-22.7],[-77.5,-22.6],[-77.5,-24.3],[-84.8,-24.3],[-84.6,-29.9],[-106.9,-29.8],[-107.0,-24.4],[-114.0,-24.2],[-114.3,-17.5],[-119.8,-17.6],[-119.9,17.6]]],[0.0,74.0,[[68.2,15.0],[75.0,21.2],[75.0,23.2],[89.7,23.4],[89.6,25.8],[111.6,25.8],[111.7,22.4],[118.9,22.4],[119.0,10.9],[120.6,11.0],[120.6,-10.1],[119.1,-10.3],[119.1,-21.1],[111.5,-21.1],[111.5,-25.7],[89.7,-25.7],[89.7,-23.4],[75.3,-22.9],[75.2,-20.9],[68.2,-14.7],[-63.1,-15.7],[-63.2,15.8]]],[0.0,77.0,[[86.8,15.0],[86.8,22.2],[115.0,22.3],[115.2,18.5],[118.9,18.4],[119.0,10.9],[112.6,11.0],[112.6,13.1],[75.6,12.9],[75.7,15.2]]],[0.0,77.0,[[112.2,-11.8],[112.3,-10.2],[119.1,-10.3],[119.2,-17.7],[115.6,-17.7],[115.7,-21.1],[86.4,-21.4],[86.5,-14.6],[75.9,-14.6],[75.9,-12.1]]],[0.0,80.0,[[-106.1,22.3],[-84.8,22.2],[-77.8,15.2],[-70.1,15.2],[-70.7,-13.2],[-77.8,-13.3],[-84.8,-20.9],[-106.1,-20.6],[-113.6,-13.0],[-113.5,15.1]]],[0.0,80.0,[[17.0,7.5],[17.1,-6.8],[-5.8,-7.1],[-5.9,7.3]]],[0.0,80.0,[[112.6,13.1],[112.6,11.0],[119.0,10.9],[119.1,-10.3],[112.3,-10.2],[112.2,-11.8],[75.9,-12.1],[75.6,12.9]]],[0.0,84.0,[[-91.7,8.6],[-91.6,-6.3],[-105.7,-6.3],[-105.7,8.6]]]],"st":[[-5.0,41.0,[[[[-121.6,17.7],[-121.8,31.1],[121.5,31.0],[121.8,-31.4],[-121.6,-31.2]],[]]]],[41.0,44.0,[[[[-121.6,17.7],[-121.8,31.1],[-70.2,31.1],[-70.3,29.0],[-49.6,29.1],[-49.5,31.3],[-27.0,31.2],[-27.0,29.1],[-6.8,29.2],[-6.8,31.1],[15.5,31.2],[15.5,29.1],[35.8,29.1],[35.9,31.0],[58.2,31.1],[58.2,29.0],[74.8,29.3],[74.8,31.1],[121.5,31.0],[121.8,-31.4],[75.3,-31.2],[75.3,-29.1],[58.1,-29.2],[58.2,-31.1],[35.9,-31.2],[35.9,-29.1],[15.7,-29.2],[15.7,-31.1],[-6.6,-31.2],[-6.6,-29.1],[-26.9,-29.1],[-26.8,-31.1],[-49.4,-31.2],[-49.5,-29.3],[-70.2,-29.2],[-70.3,-31.2],[-121.6,-31.2]],[]]]],[44.0,56.0,[[[[-121.6,17.7],[-121.8,31.1],[-70.2,31.1],[-70.3,22.7],[58.0,22.8],[75.0,23.2],[74.8,31.1],[121.5,31.0],[121.8,-31.4],[75.3,-31.2],[75.3,-22.9],[58.3,-22.6],[-49.4,-23.0],[-70.1,-22.7],[-70.3,-31.2],[-121.6,-31.2]],[]]]],[56.0,60.0,[[[[-114.4,31.1],[-77.5,31.3],[-77.4,29.5],[-74.5,29.6],[-71.9,28.0],[-71.8,24.5],[-70.5,24.3],[-70.3,22.7],[58.0,22.8],[79.2,23.2],[79.3,25.2],[81.8,27.8],[88.7,27.6],[88.8,31.0],[110.5,31.0],[110.4,27.4],[117.7,27.6],[120.3,25.1],[120.6,11.0],[121.8,11.1],[121.7,-10.2],[120.6,-10.1],[120.6,-24.2],[117.7,-27.4],[110.3,-27.3],[110.1,-31.2],[88.4,-31.2],[88.4,-27.8],[81.7,-27.9],[78.8,-25.4],[78.9,-23.0],[58.3,-22.6],[-49.4,-23.0],[-70.1,-22.7],[-70.2,-24.4],[-71.7,-24.4],[-71.8,-27.8],[-74.4,-29.4],[-77.3,-29.4],[-77.3,-31.1],[-114.3,-31.2],[-114.3,-29.2],[-117.3,-29.6],[-119.8,-27.8],[-119.8,-24.4],[-121.5,-24.4],[-121.6,17.7],[-121.9,24.3],[-120.1,24.5],[-120.0,27.8],[-117.5,29.7],[-114.5,29.4]],[]]]],[60.0,65.0,[[[[-114.4,31.1],[-77.5,31.3],[-77.4,29.5],[-74.5,29.6],[-71.9,28.0],[-71.8,24.5],[-70.5,24.3],[-70.3,22.7],[58.0,22.8],[79.2,23.2],[79.3,25.2],[81.8,27.8],[88.7,27.6],[88.7,29.4],[110.4,29.4],[110.4,27.4],[117.7,27.6],[120.3,25.1],[120.6,-24.2],[117.7,-27.4],[110.3,-27.3],[110.3,-29.4],[88.2,-29.4],[88.4,-27.8],[81.7,-27.9],[78.8,-25.4],[78.9,-23.0],[58.3,-22.6],[-49.4,-23.0],[-70.1,-22.7],[-70.2,-24.4],[-71.7,-24.4],[-71.8,-27.8],[-74.4,-29.4],[-77.3,-29.4],[-77.3,-31.1],[-114.3,-31.2],[-114.3,-29.2],[-117.3,-29.6],[-119.8,-27.8],[-119.8,-24.4],[-121.5,-24.4],[-121.6,17.7],[-121.9,24.3],[-120.1,24.5],[-120.0,27.8],[-117.5,29.7],[-114.5,29.4]],[]]]],[65.0,68.0,[[[[-114.4,31.1],[-77.5,31.3],[-77.4,29.5],[-74.5,29.6],[-71.9,28.0],[-71.8,24.5],[-70.5,24.3],[-70.2,20.8],[-49.6,20.8],[-49.7,22.8],[-27.0,22.9],[-27.0,20.9],[-6.8,20.9],[-6.8,22.9],[15.5,22.9],[15.5,20.9],[35.8,20.8],[35.8,22.9],[58.0,22.8],[58.1,20.9],[75.0,21.2],[75.0,23.2],[79.2,23.2],[79.3,25.2],[81.8,27.8],[88.7,27.6],[88.7,29.4],[110.4,29.4],[110.4,27.4],[117.7,27.6],[120.3,25.1],[120.6,-24.2],[117.7,-27.4],[110.3,-27.3],[110.3,-29.4],[88.2,-29.4],[88.4,-27.8],[81.7,-27.9],[78.8,-25.4],[78.9,-23.0],[75.3,-22.9],[75.2,-20.9],[58.2,-20.7],[58.3,-22.6],[36.0,-22.7],[36.0,-20.6],[15.7,-20.9],[15.7,-22.9],[-6.5,-22.9],[-6.6,-20.9],[-26.9,-20.8],[-26.9,-22.9],[-49.4,-23.0],[-49.4,-20.9],[-70.2,-20.7],[-70.2,-24.4],[-71.7,-24.4],[-71.8,-27.8],[-74.4,-29.4],[-77.3,-29.4],[-77.3,-31.1],[-114.3,-31.2],[-114.3,-29.2],[-117.3,-29.6],[-119.8,-27.8],[-119.8,-24.4],[-121.5,-24.4],[-121.6,17.7],[-121.9,24.3],[-120.1,24.5],[-120.0,27.8],[-117.5,29.7],[-114.5,29.4]],[]]]],[68.0,71.0,[[[[-114.3,-17.5],[-121.5,-17.5],[-121.6,17.7],[-114.1,17.8],[-114.0,24.6],[-107.1,24.7],[-107.3,31.1],[-84.6,31.2],[-84.7,24.4],[-77.8,24.6],[-77.7,22.6],[-70.3,22.7],[-70.2,20.8],[-63.2,15.8],[68.2,15.0],[75.0,21.2],[75.0,23.2],[89.7,23.4],[89.6,25.8],[111.6,25.8],[111.7,22.4],[118.9,22.4],[119.0,10.9],[120.6,11.0],[120.6,-10.1],[119.1,-10.3],[119.1,-21.1],[111.5,-21.2],[111.5,-25.7],[89.7,-25.7],[89.7,-23.4],[75.3,-22.9],[75.2,-20.9],[68.2,-14.7],[-63.1,-15.7],[-70.2,-20.7],[-70.1,-22.7],[-77.5,-22.6],[-77.5,-24.3],[-84.8,-24.3],[-84.6,-31.3],[-107.0,-31.2],[-107.0,-24.4],[-114.0,-24.2]],[]]]],[71.0,74.0,[[[[119.1,-21.1],[111.5,-21.2],[111.5,-25.7],[89.7,-25.7],[89.7,-23.4],[75.3,-22.9],[75.2,-20.9],[68.2,-14.7],[-63.1,-15.7],[-70.2,-20.7],[-70.1,-22.7],[-77.5,-22.6],[-77.5,-24.3],[-84.8,-24.3],[-84.6,-29.9],[-106.9,-29.8],[-107.0,-24.4],[-114.0,-24.2],[-114.3,-17.5],[-119.8,-17.6],[-119.9,17.6],[-114.1,17.8],[-114.0,24.6],[-107.1,24.7],[-107.3,30.0],[-84.7,30.1],[-84.7,24.4],[-77.8,24.6],[-77.7,22.6],[-70.3,22.7],[-70.2,20.8],[-63.2,15.8],[68.2,15.0],[75.0,21.2],[75.0,23.2],[89.7,23.4],[89.6,25.8],[111.6,25.8],[111.7,22.4],[118.9,22.4],[119.0,10.9],[120.6,11.0],[120.6,-10.1],[119.1,-10.3]],[]]]],[74.0,77.0,[[[[75.9,-14.6],[75.7,15.2],[86.8,15.0],[86.8,22.2],[115.0,22.3],[115.2,18.5],[118.9,18.4],[119.2,-17.7],[115.6,-17.7],[115.7,-21.1],[86.4,-21.4],[86.5,-14.6]],[]],[[[-5.9,7.3],[17.0,7.5],[17.1,-6.8],[-5.8,-7.1]],[]],[[[-77.8,15.2],[-70.1,15.2],[-70.7,-13.2],[-77.8,-13.3],[-84.8,-20.9],[-106.1,-20.6],[-113.6,-13.0],[-113.5,15.1],[-106.1,22.3],[-84.8,22.2]],[]]]],[77.0,80.0,[[[[119.0,10.9],[119.1,-10.3],[112.3,-10.2],[112.2,-11.8],[75.9,-12.1],[75.6,12.9],[112.6,13.1],[112.6,11.0]],[]],[[[-5.8,-7.1],[-5.9,7.3],[17.0,7.5],[17.1,-6.8]],[]],[[[-77.8,15.2],[-70.1,15.2],[-70.7,-13.2],[-77.8,-13.3],[-84.8,-20.9],[-106.1,-20.6],[-113.6,-13.0],[-113.5,15.1],[-106.1,22.3],[-84.8,22.2]],[]]]],[80.0,84.0,[[[[-91.7,8.6],[-91.6,-6.3],[-105.7,-6.3],[-105.7,8.6]],[]]]]]},"ny45e22":{"r":[[14.8,-15.0],[14.8,-13.8],[14.7,13.1],[-8.4,13.1],[-8.4,10.5],[-18.2,10.6],[-18.3,-5.8],[-8.3,-5.8],[-8.3,-6.8],[-8.3,-12.3],[-2.0,-12.3],[-2.0,-15.0],[9.5,-15.0]],"p":[[0.0,15.0,[[14.8,13.1],[14.8,-14.9],[-2.1,-15.0],[-2.0,-12.2],[-8.3,-12.2],[-8.4,13.0]]],[0.0,40.0,[[11.9,10.4],[11.6,-6.1],[-8.5,-5.8],[-8.4,10.4]]],[40.0,237.0,[[11.9,10.4],[11.6,-6.1],[-18.4,-5.7],[-18.2,10.7]]]],"st":[[-5.0,15.0,[[[[-8.3,-12.2],[-8.4,13.0],[14.8,13.1],[14.8,-14.9],[-2.1,-15.0],[-2.0,-12.2]],[]]]],[15.0,40.0,[[[[11.9,10.4],[11.6,-6.1],[-8.5,-5.8],[-8.4,10.4]],[]]]],[40.0,237.0,[[[[11.9,10.4],[11.6,-6.1],[-18.4,-5.7],[-18.2,10.7]],[]]]]]},"nyonemadison":{"r":[[1.2,8.3],[1.2,6.0],[-14.2,6.0],[-14.2,-3.4],[-14.2,-19.2],[-14.2,-23.6],[8.8,-23.6],[8.8,6.0],[8.9,7.1],[11.5,7.1],[11.5,15.6],[11.5,34.6],[3.2,34.6],[1.2,34.6],[1.2,15.7]],"p":[[0.0,18.0,[[0.7,-19.1],[0.6,-5.3],[3.2,-5.4],[3.3,-21.1],[-10.9,-21.0],[-10.9,-19.0]]],[0.0,22.1,[[1.1,6.0],[1.1,15.7],[11.6,15.6],[11.5,7.1],[9.0,7.2],[8.8,-23.6],[-14.2,-23.5],[-14.2,-19.2],[-10.9,-19.0],[-10.9,-21.0],[3.3,-21.1],[3.2,-5.4],[0.6,-5.3],[0.5,-3.4],[-14.3,-3.4],[-14.3,6.0]]],[0.0,26.0,[[11.5,34.5],[11.6,15.6],[1.1,15.7],[1.2,34.5]]],[21.5,42.5,[[0.7,-19.1],[0.6,-5.3],[3.2,-5.4],[3.3,-21.1],[-10.9,-21.0],[-10.9,-19.0]]],[0.0,46.0,[[-10.5,-19.8],[1.0,-19.6],[1.3,-5.7],[3.1,-5.6],[3.1,-21.0],[-10.8,-20.8]]],[46.0,67.0,[[0.7,-19.1],[0.6,-5.3],[3.2,-5.4],[3.3,-21.1],[-10.9,-21.0],[-10.9,-19.0]]],[70.5,91.5,[[0.7,-19.1],[0.6,-5.3],[3.2,-5.4],[3.3,-21.1],[-10.9,-21.0],[-10.9,-19.0]]],[95.0,116.0,[[0.7,-19.1],[0.6,-5.3],[3.2,-5.4],[3.3,-21.1],[-10.9,-21.0],[-10.9,-19.0]]],[119.5,140.5,[[0.7,-19.1],[0.6,-5.3],[3.2,-5.4],[3.3,-21.1],[-10.9,-21.0],[-10.9,-19.0]]],[144.0,165.0,[[0.7,-19.1],[0.6,-5.3],[3.2,-5.4],[3.3,-21.1],[-10.9,-21.0],[-10.9,-19.0]]],[0.0,188.0,[[0.5,-3.4],[0.7,-19.1],[-14.2,-19.2],[-14.3,-3.4]]]],"st":[[-5.0,18.0,[[[[-14.2,-23.5],[-14.3,6.0],[1.1,6.0],[1.2,34.5],[11.5,34.5],[11.5,7.1],[9.0,7.2],[8.8,-23.6]],[]]]],[18.0,22.1,[[[[-14.2,-23.5],[-14.3,6.0],[1.1,6.0],[1.2,34.5],[11.5,34.5],[11.5,7.1],[9.0,7.2],[8.8,-23.6]],[]]]],[22.1,26.0,[[[[1.1,15.7],[1.2,34.5],[11.5,34.5],[11.6,15.6]],[]],[[[3.2,-5.4],[3.3,-21.1],[-10.9,-21.0],[-10.9,-19.2],[-14.2,-19.2],[-14.3,-3.4],[0.5,-3.4],[0.6,-5.3]],[]]]],[26.0,42.5,[[[[3.3,-21.1],[-10.9,-21.0],[-10.9,-19.2],[-14.2,-19.2],[-14.3,-3.4],[0.5,-3.4],[0.6,-5.3],[3.2,-5.4]],[]]]],[42.5,46.0,[[[[1.0,-19.6],[1.1,-19.1],[-14.2,-19.2],[-14.3,-3.4],[0.5,-3.4],[0.7,-14.3],[1.1,-14.3],[1.3,-5.7],[3.1,-5.6],[3.1,-21.0],[-10.8,-20.8],[-10.5,-19.8]],[]]]],[46.0,67.0,[[[[3.2,-5.4],[3.3,-21.1],[-10.9,-21.0],[-10.9,-19.2],[-14.2,-19.2],[-14.3,-3.4],[0.5,-3.4],[0.6,-5.3]],[]]]],[67.0,91.5,[[[[3.2,-5.4],[3.3,-21.1],[-10.9,-21.0],[-10.9,-19.2],[-14.2,-19.2],[-14.3,-3.4],[0.5,-3.4],[0.6,-5.3]],[]]]],[91.5,116.0,[[[[3.2,-5.4],[3.3,-21.1],[-10.9,-21.0],[-10.9,-19.2],[-14.2,-19.2],[-14.3,-3.4],[0.5,-3.4],[0.6,-5.3]],[]]]],[116.0,140.5,[[[[3.2,-5.4],[3.3,-21.1],[-10.9,-21.0],[-10.9,-19.2],[-14.2,-19.2],[-14.3,-3.4],[0.5,-3.4],[0.6,-5.3]],[]]]],[140.5,165.0,[[[[3.2,-5.4],[3.3,-21.1],[-10.9,-21.0],[-10.9,-19.2],[-14.2,-19.2],[-14.3,-3.4],[0.5,-3.4],[0.6,-5.3]],[]]]],[165.0,188.0,[[[[0.5,-3.4],[0.7,-19.1],[-14.2,-19.2],[-14.3,-3.4]],[]]]]]},"nyrosehill":{"r":[[15.1,10.0],[15.1,15.0],[-14.5,15.0],[-14.4,5.2],[-16.1,5.2],[-16.0,-8.6],[-14.3,-8.6],[-14.3,-12.0],[-14.2,-14.9],[15.2,-14.9],[15.2,-12.3],[15.2,-8.5],[15.2,5.3]],"p":[[0.0,11.0,[[-4.5,-12.0],[-4.6,-8.5],[5.4,-8.5],[5.6,-12.4],[15.3,-12.2],[15.3,-14.8],[-14.3,-14.8],[-14.2,-12.1]]],[0.0,11.0,[[15.0,15.0],[15.1,5.2],[-14.4,5.3],[-14.3,15.0]]],[0.0,16.0,[[-4.6,-8.5],[-4.5,-12.0],[-14.2,-12.1],[-14.3,-8.6]]],[0.0,16.0,[[15.3,-8.6],[15.3,-12.2],[5.6,-12.4],[5.4,-8.5]]],[0.0,155.0,[[-9.8,5.1],[-9.6,3.6],[-10.7,3.7],[-11.0,1.2],[-11.3,1.2],[-11.4,-4.2],[-10.8,-4.2],[-10.9,-7.0],[-9.7,-6.9],[-9.8,-8.6],[-14.3,-8.6],[-14.4,5.3]]],[0.0,155.0,[[15.1,5.2],[15.3,-8.6],[10.5,-8.5],[10.6,-6.2],[11.9,-6.4],[11.7,3.7],[10.6,3.7],[10.6,5.2]]],[60.0,155.0,[[-14.4,5.3],[-14.3,-8.6],[-16.1,-8.6],[-16.2,5.2]]],[0.0,195.0,[[-9.6,3.6],[-9.8,5.1],[10.6,5.2],[10.6,3.7],[11.7,3.7],[11.9,-6.4],[10.6,-6.2],[10.5,-8.5],[-9.8,-8.6],[-9.7,-6.9],[-10.9,-7.0],[-10.8,-4.2],[-11.4,-4.2],[-11.3,1.2],[-11.0,1.2],[-10.7,3.7]]]],"st":[[-5.0,11.0,[[[[-14.3,-14.8],[-14.3,15.0],[15.0,15.0],[15.3,-14.8]],[]]]],[11.0,16.0,[[[[-14.2,-12.1],[-14.4,5.3],[15.1,5.2],[15.3,-12.2],[5.6,-12.4],[5.4,-8.5],[-4.6,-8.5],[-4.5,-12.0]],[]]]],[16.0,155.0,[[[[-16.2,5.2],[15.1,5.2],[15.3,-8.6],[-16.1,-8.6]],[]]]],[155.0,195.0,[[[[-9.6,3.6],[-9.8,5.1],[10.6,5.2],[10.6,3.7],[11.7,3.7],[11.9,-6.4],[10.6,-6.2],[10.5,-8.5],[-9.8,-8.6],[-9.7,-6.9],[-10.9,-7.0],[-10.8,-4.2],[-11.4,-4.2],[-11.3,1.2],[-11.0,1.2],[-10.7,3.7]],[]]]]]},"ny41madison":{"r":[[27.4,-12.8],[-21.4,-12.8],[-21.4,-6.6],[-29.0,-6.6],[-29.0,12.2],[-15.0,12.2],[-5.0,12.2],[10.0,12.2],[27.3,12.2],[27.3,-6.6]],"p":[[0.0,38.0,[[27.4,-6.6],[27.4,-12.8],[-21.3,-12.8],[-21.4,-6.8]]],[0.0,175.6,[[27.4,12.3],[27.4,-6.6],[-29.1,-6.5],[-29.0,12.2]]]],"st":[[-5.0,38.0,[[[[27.4,12.3],[27.4,-12.8],[-21.3,-12.8],[-21.4,-6.5],[-29.1,-6.5],[-29.0,12.2]],[]]]],[38.0,175.6,[[[[27.4,12.3],[27.4,-6.6],[-29.1,-6.5],[-29.0,12.2]],[]]]]]},"nyeventi":{"r":[[-14.3,30.0],[-14.3,25.9],[-14.3,24.6],[-14.3,-24.2],[-14.3,-25.5],[-14.3,-29.9],[-1.1,-29.9],[14.3,-30.0],[14.3,-4.3],[14.3,29.9],[-0.5,29.9],[-9.8,29.9]],"p":[[0.0,10.0,[[-9.9,30.0],[-9.8,-21.0],[-1.0,-20.9],[-1.1,-29.9],[-14.3,-29.9],[-14.4,30.0]]],[0.0,18.0,[[-0.4,29.9],[-0.6,20.8],[-9.8,20.8],[-9.9,30.0]]],[0.0,23.0,[[14.5,29.9],[14.4,-29.9],[-1.1,-29.9],[-1.0,-20.9],[-0.5,-21.0],[-0.6,-17.2],[1.2,-17.0],[1.3,-24.6],[10.1,-24.6],[10.1,17.5],[1.2,17.3],[1.3,10.9],[-0.4,11.0],[-0.4,29.9]]],[0.0,170.0,[[-6.5,-13.9],[-6.5,-21.1],[-9.8,-21.0],[-9.8,-13.8]]],[0.0,170.0,[[-6.6,-0.7],[-6.7,-9.6],[-9.8,-9.6],[-9.7,-0.6]]],[0.0,170.0,[[-6.5,21.0],[-6.6,11.6],[-9.8,11.6],[-9.8,20.8]]],[0.0,175.0,[[-1.2,20.9],[-1.0,-20.9],[-6.5,-21.1],[-6.5,-13.9],[-9.8,-13.8],[-9.8,-9.6],[-6.7,-9.6],[-6.6,-0.7],[-9.7,-0.6],[-9.8,11.6],[-6.6,11.6],[-6.5,21.0]]],[0.0,180.0,[[10.1,17.5],[10.1,-24.6],[1.9,-24.6],[1.8,-16.0],[4.9,-16.0],[5.0,-8.1],[3.9,-8.0],[3.9,10.9],[1.8,10.9],[1.9,17.5]]],[0.0,187.0,[[-1.0,-7.6],[-1.1,-14.9],[-3.4,-15.0],[-3.3,-7.6]]],[0.0,187.0,[[-1.1,11.2],[-1.1,2.6],[-3.3,2.6],[-3.4,11.2]]],[0.0,187.0,[[3.9,10.9],[3.9,-8.0],[5.0,-8.1],[4.9,-16.0],[1.8,-16.0],[1.8,10.9]]],[0.0,187.0,[[1.3,10.9],[1.2,-17.0],[-0.6,-17.2],[-0.4,11.0]]],[0.0,190.0,[[-0.6,20.8],[-0.5,-21.0],[-1.0,-20.9],[-1.2,20.9]]],[0.0,190.0,[[1.9,17.5],[1.9,-24.6],[1.3,-24.6],[1.2,17.3]]]],"st":[[-5.0,10.0,[[[[-14.3,-29.9],[-14.4,30.0],[14.5,29.9],[14.4,-29.9]],[]]]],[10.0,18.0,[[[[-9.8,-21.0],[-9.9,30.0],[14.5,29.9],[14.4,-29.9],[-1.1,-29.9],[-1.0,-20.9]],[]]]],[18.0,23.0,[[[[-9.8,-21.0],[-9.8,20.8],[-0.4,20.8],[-0.4,29.9],[14.5,29.9],[14.4,-29.9],[-1.1,-29.9],[-1.0,-20.9]],[]]]],[23.0,170.0,[[[[-9.8,-21.0],[-9.8,20.8],[-0.6,20.8],[-0.6,11.0],[1.2,10.9],[1.2,17.3],[10.1,17.5],[10.1,-24.6],[1.3,-24.6],[1.3,-17.0],[-0.5,-17.1],[-0.5,-21.0]],[]]]],[170.0,175.0,[[[[-6.5,21.0],[-0.6,20.8],[-0.6,11.0],[1.2,10.9],[1.2,17.3],[10.1,17.5],[10.1,-24.6],[1.3,-24.6],[1.3,-17.0],[-0.5,-17.1],[-0.5,-21.0],[-6.5,-21.1],[-6.5,-13.9],[-9.8,-13.8],[-9.8,-9.6],[-6.7,-9.6],[-6.6,-0.7],[-9.7,-0.6],[-9.8,11.6],[-6.6,11.6]],[]]]],[175.0,180.0,[[[[-3.4,-15.0],[-3.3,-7.6],[-1.1,-7.6],[-1.1,2.6],[-3.3,2.6],[-3.4,11.2],[-1.1,11.2],[-1.2,20.9],[-0.6,20.8],[-0.6,11.0],[1.2,10.9],[1.2,17.3],[10.1,17.5],[10.1,-24.6],[1.3,-24.6],[1.3,-17.0],[-0.5,-17.1],[-0.5,-21.0],[-1.0,-20.9],[-1.0,-14.9]],[]]]],[180.0,187.0,[[[[-3.3,-7.6],[-1.1,-7.6],[-1.1,2.6],[-3.3,2.6],[-3.4,11.2],[-1.1,11.2],[-1.2,20.9],[-0.6,20.8],[-0.6,11.0],[1.2,10.9],[1.2,17.3],[1.9,17.5],[1.9,10.9],[3.9,10.9],[3.9,-8.0],[5.0,-8.1],[4.9,-16.0],[1.9,-16.0],[1.9,-24.6],[1.3,-24.6],[1.3,-17.0],[-0.5,-17.1],[-0.5,-21.0],[-1.0,-20.9],[-1.0,-14.9],[-3.4,-15.0]],[]]]],[187.0,190.0,[[[[1.9,-24.6],[1.3,-24.6],[1.2,17.3],[1.9,17.5]],[]],[[[-0.5,-21.0],[-1.0,-20.9],[-1.2,20.9],[-0.6,20.8]],[]]]]]},"nygilsey":{"r":[[22.6,-14.8],[22.6,11.9],[0.3,11.9],[-5.2,14.2],[-19.5,14.2],[-23.2,10.7],[-29.0,-4.3],[-19.6,-4.3],[-5.1,-14.8]],"nb":[[19.7,[[29.6,11.8],[29.6,-15.1],[22.5,-15.1],[22.6,12.0]],[]]]},"nystvartan":{"r":[[5.5,14.9],[5.5,15.8],[-1.9,15.8],[-8.2,15.8],[-8.2,11.8],[-13.9,11.8],[-13.8,-13.6],[11.1,-13.6],[11.1,-13.3],[11.4,-7.6],[14.8,-7.7],[17.7,-4.6],[18.1,-0.1],[15.1,3.9],[11.2,4.0],[11.4,11.1],[5.5,11.1]],"nb":[[37.2,[[26.8,46.1],[26.7,-13.3],[11.2,-13.3],[11.5,-7.8],[14.9,-7.7],[17.7,-4.7],[18.3,-0.1],[15.1,4.0],[11.2,4.1],[11.4,11.2],[5.6,11.2],[5.5,15.0],[8.0,14.8],[8.2,46.1]],[]]]},"ny55hy":{"r":[[26.3,28.2],[31.9,-24.0],[32.2,-27.5],[28.2,-27.5],[-23.6,-27.2],[-29.3,-27.2],[-29.4,-1.0],[-29.4,28.2]],"p":[[0.0,46.0,[[26.4,28.2],[32.2,-27.4],[-29.4,-27.1],[-29.4,28.4]]],[0.0,230.0,[[18.8,24.5],[18.8,-23.4],[-25.3,-23.5],[-25.4,24.7]]],[0.0,236.0,[[2.9,-3.1],[4.5,-2.8],[5.1,-3.2],[6.3,-5.2],[5.8,-6.7],[4.7,-7.5],[3.8,-7.6],[2.4,-7.0],[1.4,-5.7],[1.7,-4.2]]],[0.0,236.0,[[3.1,8.6],[5.3,8.5],[6.4,6.4],[6.0,4.9],[5.3,4.5],[4.0,4.1],[2.4,4.6],[1.6,6.0],[1.9,7.5]]],[230.0,237.4,[[18.8,24.5],[18.8,-23.4],[-25.3,-23.5],[-25.4,24.7]]],[0.0,238.0,[[-6.4,3.0],[-6.5,-12.2],[-13.2,-12.1],[-13.2,3.0]]],[0.0,242.5,[[-5.0,13.7],[-5.0,7.4],[-14.0,7.2],[-14.2,13.6]]]],"st":[[-5.0,46.0,[[[[-29.4,28.4],[26.4,28.2],[32.2,-27.4],[-29.4,-27.1]],[]]]],[46.0,230.0,[[[[-25.3,-23.5],[-25.4,24.7],[18.8,24.5],[18.8,-23.4]],[]]]],[230.0,236.0,[[[[-25.3,-23.5],[-25.4,24.7],[18.8,24.5],[18.8,-23.4]],[]]]],[236.0,237.4,[[[[-25.3,-23.5],[-25.4,24.7],[18.8,24.5],[18.8,-23.4]],[]]]],[237.4,238.0,[[[[-5.0,7.4],[-14.0,7.2],[-14.2,13.6],[-5.0,13.7]],[]],[[[-6.5,-12.2],[-13.2,-12.1],[-13.2,3.0],[-6.4,3.0]],[]]]],[238.0,242.5,[[[[-5.0,13.7],[-5.0,7.4],[-14.0,7.2],[-14.2,13.6]],[]]]]]},"nycunygc":{"r":[[48.4,29.7],[-48.5,29.7],[-48.5,-29.7],[48.5,-29.8],[48.5,-13.0],[48.5,-0.1]],"p":[[0.0,48.0,[[-12.3,18.8],[-12.5,5.7],[-41.3,5.7],[-41.4,18.9]]],[0.0,48.0,[[-12.6,-5.3],[-12.5,-18.6],[-41.4,-18.5],[-41.5,-5.3]]],[0.0,49.0,[[10.5,11.0],[10.4,-10.7],[-12.6,-10.5],[-12.5,11.2]]]],"st":[[-5.0,48.0,[[[[-12.5,-18.6],[-41.4,-18.5],[-41.5,-5.3],[-12.6,-5.3],[-12.6,5.7],[-41.3,5.7],[-41.4,18.9],[-12.3,18.8],[-12.4,11.2],[10.5,11.0],[10.4,-10.7],[-12.6,-10.5]],[]]]],[48.0,49.0,[[[[10.5,11.0],[10.4,-10.7],[-12.6,-10.5],[-12.5,11.2]],[]]]]]},"ny69regiment":{"r":[[-52.7,2.2],[-43.6,2.2],[-43.6,-3.3],[-43.5,-13.7],[-43.4,-30.1],[-41.6,-30.1],[-39.8,-30.1],[-31.6,-30.1],[-29.7,-30.1],[-27.9,-30.1],[-19.7,-30.1],[-17.9,-30.1],[-16.0,-30.1],[-7.8,-30.1],[-6.0,-30.1],[-4.2,-30.1],[4.1,-30.1],[5.9,-30.1],[7.7,-30.1],[15.9,-30.1],[17.7,-30.2],[19.6,-30.1],[26.3,-30.1],[26.3,-29.1],[42.5,-29.1],[42.5,-29.8],[48.9,-29.8],[48.9,-19.0],[47.9,-19.0],[47.9,17.7],[48.9,17.7],[48.8,28.7],[41.9,28.6],[42.0,27.9],[34.8,27.9],[26.1,27.9],[26.1,28.7],[19.2,28.7],[17.4,28.7],[15.6,28.7],[7.4,28.7],[5.6,28.7],[3.7,28.6],[-4.5,28.7],[-6.3,28.7],[-8.2,28.7],[-16.4,28.7],[-18.2,28.7],[-20.0,28.7],[-28.2,28.7],[-30.1,28.7],[-31.9,28.7],[-40.1,28.6],[-41.9,28.7],[-43.8,28.7],[-52.7,28.7],[-52.7,10.2]],"p":[[0.0,5.0,[[19.1,28.6],[19.5,-30.2],[-43.3,-30.1],[-43.7,28.7]]],[0.0,30.0,[[26.2,28.5],[26.2,28.0],[34.7,27.9],[42.1,27.9],[42.0,28.7],[48.8,28.7],[48.8,17.6],[48.0,17.8],[47.9,-18.9],[48.9,-19.1],[48.8,-29.7],[42.5,-29.9],[42.4,-29.0],[26.4,-29.1],[26.4,-30.2],[19.5,-30.2],[19.1,28.6]]],[5.0,34.0,[[15.6,27.7],[15.9,-29.1],[-39.7,-29.2],[-40.1,27.6]]],[0.0,35.0,[[-40.0,28.8],[-39.6,-30.1],[-43.3,-30.1],[-43.7,28.7]]],[5.0,35.0,[[19.1,28.6],[19.5,-30.2],[15.9,-30.2],[15.5,28.7]]],[5.0,35.0,[[-28.2,28.6],[-28.0,-30.2],[-31.7,-30.2],[-31.8,28.5]]],[5.0,35.0,[[7.5,28.7],[7.7,-30.0],[4.2,-30.1],[3.8,28.8]]],[5.0,35.0,[[-16.4,28.6],[-16.0,-30.2],[-19.7,-30.1],[-20.1,28.7]]],[5.0,35.0,[[-4.4,28.7],[-4.0,-30.1],[-7.8,-30.1],[-8.2,28.7]]],[0.0,37.0,[[19.4,11.8],[19.4,-13.7],[-43.5,-13.8],[-43.7,11.6]]]],"st":[[-5.0,5.0,[[[[-43.7,28.7],[19.1,28.6],[26.2,28.5],[26.2,28.0],[42.1,27.9],[42.0,28.7],[48.8,28.7],[48.8,17.6],[48.0,17.8],[47.9,-18.9],[48.9,-19.1],[48.8,-29.7],[42.5,-29.9],[42.4,-29.0],[26.4,-29.1],[26.4,-30.2],[-43.3,-30.1]],[]]]],[5.0,30.0,[[[[-43.3,-30.1],[-43.7,28.7],[-40.0,28.8],[-40.0,27.6],[-31.8,27.6],[-31.8,28.5],[-28.2,28.6],[-28.2,27.7],[-20.1,27.7],[-20.1,28.7],[-16.4,28.6],[-16.4,27.7],[-8.2,27.7],[-8.2,28.7],[-4.4,28.7],[-4.4,27.7],[3.9,27.7],[3.8,28.8],[7.5,28.7],[7.5,27.7],[15.5,27.7],[15.5,28.7],[26.2,28.5],[26.2,28.0],[42.1,27.9],[42.0,28.7],[48.8,28.7],[48.8,17.6],[48.0,17.8],[47.9,-18.9],[48.9,-19.1],[48.8,-29.7],[42.5,-29.9],[42.4,-29.0],[26.4,-29.1],[26.4,-30.2],[15.9,-30.2],[15.9,-29.1],[7.7,-29.1],[7.7,-30.0],[4.2,-30.1],[4.2,-29.1],[-4.0,-29.1],[-4.0,-30.1],[-7.8,-30.1],[-7.8,-29.1],[-16.0,-29.2],[-16.0,-30.2],[-19.7,-30.1],[-19.7,-29.2],[-28.0,-29.2],[-28.0,-30.2],[-31.7,-30.2],[-31.7,-29.2],[-39.6,-29.2],[-39.6,-30.1]],[]]]],[30.0,34.0,[[[[-43.3,-30.1],[-43.7,28.7],[-40.0,28.8],[-40.0,27.6],[-31.8,27.6],[-31.8,28.5],[-28.2,28.6],[-28.2,27.7],[-20.1,27.7],[-20.1,28.7],[-16.4,28.6],[-16.4,27.7],[-8.2,27.7],[-8.2,28.7],[-4.4,28.7],[-4.4,27.7],[3.9,27.7],[3.8,28.8],[7.5,28.7],[7.5,27.7],[15.5,27.7],[15.5,28.7],[19.1,28.6],[19.5,-30.2],[15.9,-30.2],[15.9,-29.1],[7.7,-29.1],[7.7,-30.0],[4.2,-30.1],[4.2,-29.1],[-4.0,-29.1],[-4.0,-30.1],[-7.8,-30.1],[-7.8,-29.1],[-16.0,-29.2],[-16.0,-30.2],[-19.7,-30.1],[-19.7,-29.2],[-28.0,-29.2],[-28.0,-30.2],[-31.7,-30.2],[-31.7,-29.2],[-39.6,-29.2],[-39.6,-30.1]],[]]]],[34.0,35.0,[[[[-43.3,-30.1],[-43.7,28.7],[-40.0,28.8],[-39.9,11.6],[-31.8,11.6],[-31.8,28.5],[-28.2,28.6],[-28.1,11.7],[-20.0,11.7],[-20.1,28.7],[-16.4,28.6],[-16.3,11.7],[-8.1,11.7],[-8.2,28.7],[-4.4,28.7],[-4.3,11.7],[4.0,11.7],[3.8,28.8],[7.5,28.7],[7.6,11.7],[15.6,11.7],[15.5,28.7],[19.1,28.6],[19.5,-30.2],[15.9,-30.2],[15.8,-13.7],[7.6,-13.7],[7.7,-30.0],[4.2,-30.1],[4.1,-13.7],[-4.1,-13.7],[-4.0,-30.1],[-7.8,-30.1],[-7.9,-13.7],[-16.1,-13.7],[-16.0,-30.2],[-19.7,-30.1],[-19.8,-13.7],[-28.0,-13.7],[-28.0,-30.2],[-31.7,-30.2],[-31.8,-13.7],[-39.8,-13.8],[-39.6,-30.1]],[]]]],[35.0,37.0,[[[[19.4,11.8],[19.4,-13.7],[-43.5,-13.8],[-43.7,11.6]],[]]]]]},"nybaruch":{"r":[[49.8,28.3],[-34.0,28.3],[-34.0,21.4],[-42.4,21.4],[-46.4,21.4],[-46.4,16.0],[-52.3,15.9],[-52.3,-27.0],[-14.4,-27.0],[2.5,-26.9],[49.8,-27.0],[49.9,-26.5],[49.8,-23.4],[49.8,-18.9],[49.8,16.2],[49.8,21.5]],"p":[[0.0,11.0,[[49.8,-23.5],[50.0,-27.0],[2.6,-26.8],[2.5,-23.3]]],[0.0,20.0,[[2.5,-23.3],[2.5,-25.0],[-14.5,-25.1],[-14.3,-23.5]]],[0.0,20.0,[[49.9,28.2],[49.9,21.5],[-33.9,21.4],[-34.1,28.3]]],[0.0,20.0,[[-46.6,16.0],[-46.7,-23.5],[-14.3,-23.5],[-14.3,-26.9],[-52.3,-27.1],[-52.2,16.1]]],[0.0,21.0,[[-42.2,15.7],[1.3,16.2],[2.2,15.7],[20.5,15.3],[20.1,12.6],[-42.3,12.8]]],[0.0,25.0,[[2.0,21.5],[2.1,20.3],[-15.6,20.4],[-15.5,21.5]]],[24.0,25.0,[[2.1,20.3],[2.1,16.3],[-15.5,16.4],[-15.6,20.4]]],[0.0,45.0,[[49.9,16.2],[49.8,-23.5],[31.4,-23.3],[31.5,-5.6],[21.2,-5.7],[21.0,16.4]]],[0.0,45.0,[[-42.4,21.5],[-42.5,16.1],[-46.6,16.0],[-46.4,21.4]]],[0.0,45.0,[[-15.5,21.5],[-15.5,16.4],[-42.5,16.1],[-42.4,21.5]]],[0.0,45.0,[[49.8,-23.5],[49.9,-26.4],[2.5,-26.5],[2.5,-23.3]]],[0.0,45.0,[[49.9,21.5],[49.9,16.2],[2.1,16.3],[2.0,21.5]]],[0.0,45.0,[[2.3,11.8],[20.3,12.0],[20.4,-5.0],[2.2,-4.9]]],[0.0,47.0,[[-41.0,12.1],[1.4,11.8],[1.5,-5.1],[-41.1,-4.7]]],[45.0,47.0,[[41.5,16.2],[41.7,-9.9],[39.2,-9.7],[39.7,-7.3],[40.0,-1.0],[39.5,2.7],[38.3,6.2],[35.5,10.4],[33.1,12.3],[30.7,13.1],[28.1,11.9],[26.1,9.3],[21.1,9.2],[21.2,12.6],[16.1,12.6],[16.3,16.1]]],[20.0,47.5,[[2.5,-23.3],[2.5,-26.5],[-48.4,-26.6],[-46.7,-23.5]]],[20.0,48.5,[[-46.6,-5.7],[-46.7,-23.5],[-48.4,-26.6],[-48.2,-5.6]]],[0.0,50.0,[[2.6,-7.4],[12.3,-7.3],[12.3,-19.6],[2.7,-18.9]]],[0.0,50.0,[[21.5,-20.1],[13.2,-19.5],[13.0,-7.4],[21.8,-7.7]]],[0.0,50.0,[[-43.1,-7.3],[1.9,-7.5],[1.9,-19.0],[-42.9,-16.3]]],[47.0,50.0,[[2.1,12.5],[2.0,-5.7],[-41.7,-5.8],[-41.8,12.6]]],[45.0,51.0,[[26.1,9.3],[28.1,11.9],[30.7,13.1],[32.0,12.9],[35.5,10.4],[38.3,6.2],[39.5,2.7],[40.0,-1.0],[39.7,-7.3],[38.8,-11.4],[36.9,-15.5],[35.3,-17.4],[33.4,-18.7],[31.4,-19.3],[31.5,-5.6],[21.2,-5.7],[21.1,9.2]]],[50.0,51.0,[[30.3,-6.7],[30.3,-21.3],[21.7,-20.8],[21.8,-6.6]]],[47.0,51.5,[[-42.4,12.6],[-42.3,-5.8],[-44.9,-5.7],[-44.7,12.5]]],[20.0,52.0,[[-44.7,12.5],[-44.9,-5.7],[-46.6,-5.7],[-46.6,16.0]]],[21.0,52.0,[[-42.5,16.1],[-42.4,12.6],[-44.7,12.5],[-46.6,16.0]]],[0.0,53.0,[[31.6,-6.6],[31.4,-21.4],[30.3,-21.3],[30.3,-6.7]]],[21.0,53.0,[[21.0,16.4],[21.2,12.6],[-42.4,12.6],[-42.5,16.1]]],[45.0,53.0,[[-41.8,12.6],[-41.7,-5.8],[-42.3,-5.8],[-42.4,12.6]]],[45.0,53.0,[[21.2,12.6],[21.2,-5.7],[2.0,-5.7],[2.1,12.5]]],[50.0,53.0,[[21.8,-6.6],[21.7,-20.8],[12.6,-20.3],[12.4,-6.5]]],[50.0,55.0,[[12.4,-6.5],[12.6,-20.3],[2.6,-19.7],[2.6,-6.6]]],[50.0,56.5,[[2.6,-6.6],[2.6,-19.7],[-43.7,-17.0],[-43.9,-6.6]]],[57.0,60.0,[[-27.7,-6.7],[-27.6,-12.4],[-34.3,-12.5],[-34.2,-6.8]]],[0.0,62.0,[[31.5,-5.6],[31.6,-6.6],[-43.9,-6.6],[-43.9,-5.7]]],[0.0,65.9,[[31.4,-21.4],[31.4,-23.3],[-46.7,-23.5],[-43.7,-17.0]]],[0.0,65.9,[[-43.9,-5.7],[-43.7,-17.0],[-46.7,-23.5],[-46.6,-5.7]]]],"st":[[-5.0,11.0,[[[[-52.3,-27.1],[-52.2,16.1],[-46.6,16.0],[-46.4,21.4],[-33.9,21.5],[-34.1,28.3],[49.9,28.2],[50.0,-27.0],[2.6,-26.8],[2.5,-25.0],[-14.3,-25.1],[-14.3,-26.9]],[[[-46.6,16.0],[-46.6,-5.7],[21.2,-5.6],[21.0,16.3],[2.1,16.3],[2.0,20.3],[-15.5,20.4],[-15.5,16.0],[1.3,16.2],[2.2,15.7],[20.5,15.3],[20.1,12.6],[-42.3,12.8],[-42.2,16.1]],[[-43.9,-6.6],[-43.7,-17.0],[30.3,-21.3],[30.3,-6.6]]]],[[[13.2,-19.5],[13.0,-7.4],[21.8,-7.7],[21.5,-20.1]],[]],[[[2.3,11.8],[20.3,12.0],[20.4,-5.0],[2.2,-4.9]],[]],[[[2.6,-7.4],[12.3,-7.3],[12.3,-19.6],[2.7,-18.9]],[]],[[[-43.1,-7.3],[1.9,-7.5],[1.9,-19.0],[-42.9,-16.3]],[]],[[[-41.0,12.1],[1.4,11.8],[1.5,-5.1],[-41.1,-4.7]],[]]]],[11.0,20.0,[[[[-46.6,16.0],[-46.4,21.4],[-33.9,21.5],[-34.1,28.3],[49.9,28.2],[49.9,-26.4],[2.5,-26.5],[2.5,-25.0],[-14.3,-25.1],[-14.3,-26.9],[-52.3,-27.1],[-52.2,16.1]],[[[-46.6,16.0],[-46.6,-5.7],[21.2,-5.6],[21.0,16.3],[2.1,16.3],[2.0,20.3],[-15.5,20.4],[-15.5,16.0],[1.3,16.2],[2.2,15.7],[20.5,15.3],[20.1,12.6],[-42.3,12.8],[-42.2,16.1]],[[-43.9,-6.6],[-43.7,-17.0],[30.3,-21.3],[30.3,-6.6]]]],[[[13.2,-19.5],[13.0,-7.4],[21.8,-7.7],[21.5,-20.1]],[]],[[[2.3,11.8],[20.3,12.0],[20.4,-5.0],[2.2,-4.9]],[]],[[[2.6,-7.4],[12.3,-7.3],[12.3,-19.6],[2.7,-18.9]],[]],[[[-43.1,-7.3],[1.9,-7.5],[1.9,-19.0],[-42.9,-16.3]],[]],[[[-41.0,12.1],[1.4,11.8],[1.5,-5.1],[-41.1,-4.7]],[]]]],[20.0,21.0,[[[[-48.4,-26.6],[-48.2,-5.6],[-46.6,-5.7],[-46.6,16.0],[-46.4,21.4],[49.9,21.5],[49.9,-26.4]],[[[-46.6,16.0],[-44.7,12.5],[-44.9,-5.7],[21.2,-5.6],[21.0,16.3],[2.1,16.3],[2.0,20.3],[-15.5,20.4],[-15.5,16.0],[1.3,16.2],[2.2,15.7],[20.5,15.3],[20.1,12.6],[-42.3,12.8],[-42.2,16.1]],[[-43.7,-17.0],[30.3,-21.3],[30.3,-6.6],[-43.9,-6.6]]]],[[[13.2,-19.5],[13.0,-7.4],[21.8,-7.7],[21.5,-20.1]],[]],[[[2.3,11.8],[20.3,12.0],[20.4,-5.0],[2.2,-4.9]],[]],[[[12.3,-7.3],[12.3,-19.6],[2.7,-18.9],[2.6,-7.4]],[]],[[[-43.1,-7.3],[1.9,-7.5],[1.9,-19.0],[-42.9,-16.3]],[]],[[[-41.0,12.1],[1.4,11.8],[1.5,-5.1],[-41.1,-4.7]],[]]]],[21.0,25.0,[[[[-48.4,-26.6],[-48.2,-5.6],[-46.6,-5.7],[-46.4,21.4],[49.9,21.5],[49.9,-26.4]],[[[-43.7,-17.0],[30.3,-21.3],[30.3,-6.6],[-43.9,-6.6]],[[-44.9,-5.7],[21.2,-5.6],[21.1,12.6],[-37.2,12.6],[-37.2,12.1],[1.4,11.8],[1.5,-5.1],[-41.1,-4.7],[-41.0,12.6],[-44.7,12.5]]]],[[[13.2,-19.5],[13.0,-7.4],[21.8,-7.7],[21.5,-20.1]],[]],[[[20.3,12.0],[20.4,-5.0],[2.2,-4.9],[2.3,11.8]],[]],[[[12.3,-7.3],[12.3,-19.6],[2.7,-18.9],[2.6,-7.4]],[]],[[[1.9,-7.5],[1.9,-19.0],[-42.9,-16.3],[-43.1,-7.3]],[]]]],[25.0,45.0,[[[[-48.4,-26.6],[-48.2,-5.6],[-46.6,-5.7],[-46.4,21.4],[-15.5,21.5],[-15.5,16.2],[2.1,16.3],[2.0,21.5],[49.9,21.5],[49.9,-26.4]],[[[-43.7,-17.0],[30.3,-21.3],[30.3,-6.6],[-43.9,-6.6]],[[-44.9,-5.7],[21.2,-5.6],[21.1,12.6],[-37.2,12.6],[-37.2,12.1],[1.4,11.8],[1.5,-5.1],[-41.1,-4.7],[-41.0,12.6],[-44.7,12.5]]]],[[[13.2,-19.5],[13.0,-7.4],[21.8,-7.7],[21.5,-20.1]],[]],[[[20.3,12.0],[20.4,-5.0],[2.2,-4.9],[2.3,11.8]],[]],[[[2.6,-7.4],[12.3,-7.3],[12.3,-19.6],[2.7,-18.9]],[]],[[[-43.1,-7.3],[1.9,-7.5],[1.9,-19.0],[-42.9,-16.3]],[]]]],[45.0,47.0,[[[[-48.4,-26.6],[-48.2,-5.6],[-46.6,-5.7],[-46.6,16.0],[41.5,16.2],[41.7,-9.9],[39.2,-9.7],[38.8,-11.4],[36.9,-15.5],[35.3,-17.4],[33.4,-18.7],[31.4,-19.3],[31.4,-23.3],[2.5,-23.4],[2.5,-26.5]],[[[-43.7,-17.0],[30.3,-21.3],[30.3,-6.6],[-43.9,-6.6]],[[1.4,11.8],[1.5,-4.2],[2.0,-4.2],[2.1,12.6],[-37.2,12.6],[-37.2,12.1]],[[-41.7,-5.7],[2.0,-5.7],[2.0,-5.1],[-41.1,-4.7],[-41.0,12.6],[-41.8,12.6]],[[-44.9,-5.7],[-42.3,-5.7],[-42.4,12.6],[-44.7,12.5]]]],[[[21.5,-20.1],[13.2,-19.5],[13.0,-7.4],[21.8,-7.7]],[]],[[[2.6,-7.4],[12.3,-7.3],[12.3,-19.6],[2.7,-18.9]],[]],[[[-43.1,-7.3],[1.9,-7.5],[1.9,-19.0],[-42.9,-16.3]],[]]]],[47.0,47.5,[[[[-48.4,-26.6],[-48.2,-5.6],[-46.6,-5.7],[-46.6,16.0],[21.0,16.4],[21.2,9.2],[26.1,9.3],[28.1,11.9],[30.7,13.1],[32.0,12.9],[35.5,10.4],[38.3,6.2],[39.5,2.7],[40.0,-1.0],[39.7,-7.3],[38.8,-11.4],[36.9,-15.5],[35.3,-17.4],[33.4,-18.7],[31.4,-19.3],[31.4,-23.3],[2.5,-23.4],[2.5,-26.5]],[[[-43.7,-17.0],[30.3,-21.3],[30.3,-6.6],[-43.9,-6.6]]]],[[[21.5,-20.1],[13.2,-19.5],[13.0,-7.4],[21.8,-7.7]],[]],[[[2.6,-7.4],[12.3,-7.3],[12.3,-19.6],[2.7,-18.9]],[]],[[[-43.1,-7.3],[1.9,-7.5],[1.9,-19.0],[-42.9,-16.3]],[]]]],[47.5,48.5,[[[[-46.6,16.0],[21.0,16.4],[21.2,9.2],[26.1,9.3],[28.1,11.9],[30.7,13.1],[32.0,12.9],[35.5,10.4],[38.3,6.2],[39.5,2.7],[40.0,-1.0],[39.7,-7.3],[38.8,-11.4],[36.9,-15.5],[35.3,-17.4],[33.4,-18.7],[31.4,-19.3],[31.4,-23.3],[-46.7,-23.5],[-48.4,-26.6],[-48.2,-5.6],[-46.6,-5.7]],[[[-43.7,-17.0],[30.3,-21.3],[30.3,-6.6],[-43.9,-6.6]]]],[[[21.5,-20.1],[13.2,-19.5],[13.0,-7.4],[21.8,-7.7]],[]],[[[2.6,-7.4],[12.3,-7.3],[12.3,-19.6],[2.7,-18.9]],[]],[[[-43.1,-7.3],[1.9,-7.5],[1.9,-19.0],[-42.9,-16.3]],[]]]],[48.5,50.0,[[[[-46.7,-23.5],[-46.6,16.0],[21.0,16.4],[21.2,9.2],[26.1,9.3],[28.1,11.9],[30.7,13.1],[32.0,12.9],[35.5,10.4],[38.3,6.2],[39.5,2.7],[40.0,-1.0],[39.7,-7.3],[38.8,-11.4],[36.9,-15.5],[35.3,-17.4],[33.4,-18.7],[31.4,-19.3],[31.4,-23.3]],[[[-43.7,-17.0],[30.3,-21.3],[30.3,-6.6],[-43.9,-6.6]]]],[[[21.5,-20.1],[13.2,-19.5],[13.0,-7.4],[21.8,-7.7]],[]],[[[2.6,-7.4],[12.3,-7.3],[12.3,-19.6],[2.7,-18.9]],[]],[[[-43.1,-7.3],[1.9,-7.5],[1.9,-19.0],[-42.9,-16.3]],[]]]],[50.0,51.0,[[[[-46.7,-23.5],[-46.6,16.0],[21.0,16.4],[21.2,9.2],[26.1,9.3],[28.1,11.9],[30.7,13.1],[32.0,12.9],[35.5,10.4],[38.3,6.2],[39.5,2.7],[40.0,-1.0],[39.7,-7.3],[38.8,-11.4],[36.9,-15.5],[35.3,-17.4],[33.4,-18.7],[31.4,-19.3],[31.4,-23.3]],[[[-41.7,-5.7],[2.0,-5.7],[2.1,12.6],[-41.8,12.6]]]]]],[51.0,51.5,[[[[-46.7,-23.5],[-46.6,16.0],[21.0,16.4],[21.2,-5.6],[31.5,-5.6],[31.4,-23.3]],[[[30.3,-6.6],[21.8,-6.6],[21.7,-20.8],[30.3,-21.3]],[[-41.7,-5.7],[2.0,-5.7],[2.1,12.6],[-41.8,12.6]]]]]],[51.5,52.0,[[[[-46.7,-23.5],[-46.6,16.0],[21.0,16.4],[21.2,-5.6],[31.5,-5.6],[31.4,-23.3]],[[[30.3,-21.3],[30.3,-6.6],[21.8,-6.6],[21.7,-20.8]],[[-41.8,12.6],[-41.7,-5.7],[2.0,-5.7],[2.1,12.6]],[[-44.9,-5.7],[-42.3,-5.7],[-42.4,12.6],[-44.7,12.5]]]]]],[52.0,53.0,[[[[-46.7,-23.5],[-46.6,-5.7],[-42.3,-5.7],[-42.5,16.1],[21.0,16.4],[21.2,-5.6],[31.5,-5.6],[31.4,-23.3]],[[[21.7,-20.8],[30.3,-21.3],[30.3,-6.6],[21.8,-6.6]],[[2.1,12.6],[-41.8,12.6],[-41.7,-5.7],[2.0,-5.7]]]]]],[53.0,55.0,[[[[-46.7,-23.5],[-46.6,-5.7],[31.5,-5.6],[31.6,-6.6],[12.4,-6.6],[12.6,-20.3],[31.4,-21.4],[31.4,-23.3]],[]]]],[55.0,56.5,[[[[-46.7,-23.5],[-46.6,-5.7],[31.5,-5.6],[31.6,-6.6],[2.6,-6.6],[2.6,-19.7],[31.4,-21.4],[31.4,-23.3]],[]]]],[56.5,60.0,[[[[-46.7,-23.5],[-46.6,-5.7],[31.5,-5.6],[31.6,-6.6],[-27.7,-6.6],[-27.6,-12.4],[-34.3,-12.5],[-34.2,-6.6],[-43.9,-6.6],[-43.7,-17.0],[31.4,-21.4],[31.4,-23.3]],[]]]],[60.0,62.0,[[[[-46.7,-23.5],[-46.6,-5.7],[31.5,-5.6],[31.6,-6.6],[-43.9,-6.6],[-43.7,-17.0],[31.4,-21.4],[31.4,-23.3]],[]]]],[62.0,65.9,[[[[-46.7,-23.5],[-46.6,-5.7],[-43.9,-5.7],[-43.7,-17.0],[31.4,-21.4],[31.4,-23.3]],[]]]]]},"nymasonic":{"r":[[11.6,6.1],[5.7,6.1],[-1.5,6.1],[-1.5,35.9],[-43.6,36.0],[-43.6,6.2],[-30.9,6.2],[-30.9,12.4],[-14.8,12.3],[-8.4,12.3],[-8.4,6.4],[-14.8,6.4],[-14.8,-23.7],[11.6,-23.7],[11.6,3.6]],"nb":[[18.4,[[5.8,36.0],[5.5,6.1],[-1.6,6.0],[-1.4,36.0]],[]]]},"nymaritime":{"r":[[15.0,28.1],[12.0,28.1],[3.5,28.1],[-15.1,28.1],[-15.0,-28.1],[15.0,-28.1]],"p":[[0.0,10.0,[[3.4,28.2],[3.7,-18.9],[12.2,-19.1],[11.9,28.1],[15.0,28.1],[15.0,-28.0],[-15.0,-28.1],[-15.2,28.2]]],[0.0,47.0,[[12.2,-17.1],[12.2,-19.1],[3.7,-18.9],[3.7,-17.0]]],[0.0,47.0,[[11.9,28.1],[12.0,26.2],[3.5,25.9],[3.4,28.2]]],[0.0,47.0,[[12.0,26.2],[12.2,-17.1],[3.7,-17.0],[3.5,25.9]]],[47.0,50.8,[[11.9,28.1],[12.2,-19.1],[3.7,-18.9],[3.4,28.2]]]],"st":[[-5.0,10.0,[[[[-15.2,28.2],[15.0,28.1],[15.0,-28.0],[-15.0,-28.1]],[]]]],[10.0,47.0,[[[[3.7,-18.9],[3.4,28.2],[11.9,28.1],[12.2,-19.1]],[]]]],[47.0,50.8,[[[[11.9,28.1],[12.2,-19.1],[3.7,-18.9],[3.4,28.2]],[]]]]]},"ny520w28":{"r":[[-22.6,38.7],[-22.6,-21.7],[31.1,-22.0],[30.9,8.2],[15.8,8.5],[8.6,8.6],[0.3,8.7],[-7.6,8.7],[-7.4,12.4],[-7.1,38.6]],"nb":[[8.0,[[16.1,38.5],[15.8,8.6],[8.7,8.6],[8.9,38.5]],[]],[10.1,[[0.7,38.5],[0.5,12.3],[-7.5,12.4],[-7.0,38.8]],[]],[6.5,[[8.7,8.6],[9.1,38.4],[0.7,38.5],[0.3,12.2],[0.2,8.7]],[[0.0,5.2,[[8.9,38.5],[8.7,8.6],[0.2,8.7],[0.7,38.5]]],[5.2,6.5,[[7.5,35.9],[7.3,13.9],[1.9,14.0],[2.3,35.9]]]]]]},"nyherald":{"r":[[28.1,31.5],[-9.5,31.5],[-17.5,31.5],[-31.9,-6.1],[-32.8,-12.4],[-32.8,-28.4],[-32.2,-28.4],[-30.1,-28.4],[-28.0,-28.4],[-23.9,-28.4],[-1.7,-28.5],[7.5,-28.5],[28.1,-28.5],[28.1,-25.8],[28.1,-13.8],[28.1,2.0],[28.1,3.7],[28.1,12.1]]},"nycorinthian":{"r":[[60.1,-4.5],[60.7,-2.9],[60.9,-1.7],[60.9,0.8],[60.7,2.2],[60.2,3.9],[58.8,6.2],[58.1,7.1],[56.3,8.6],[55.1,9.3],[53.8,9.8],[52.2,10.2],[49.8,10.2],[32.0,10.1],[32.1,12.5],[35.1,12.2],[37.0,12.6],[38.3,13.4],[39.0,14.4],[39.5,15.4],[39.6,16.7],[39.5,17.6],[38.9,19.1],[37.9,20.1],[37.2,20.6],[36.3,20.9],[35.3,21.0],[30.7,20.9],[30.7,21.8],[30.6,26.0],[30.5,29.8],[23.8,29.8],[19.5,29.8],[-1.5,29.8],[-7.3,29.8],[-33.4,29.8],[-35.8,29.8],[-43.9,29.7],[-43.8,23.0],[-43.8,18.7],[-44.2,-15.2],[-44.3,-21.9],[-44.3,-22.3],[-44.4,-30.4],[-36.1,-30.2],[-29.1,-30.2],[18.0,-29.7],[21.3,-29.7],[23.1,-29.6],[25.3,-29.2],[27.3,-28.5],[29.2,-27.4],[30.8,-25.9],[32.1,-24.2],[33.0,-22.2],[33.6,-20.1],[33.8,-18.0],[33.8,-15.5],[33.8,-11.1],[51.1,-11.0],[52.9,-10.7],[54.9,-10.2],[56.4,-9.3],[57.3,-8.5],[58.5,-7.2],[59.5,-5.8]],"p":[[0.0,3.0,[[23.4,-27.6],[27.3,-26.3],[30.1,-23.3],[31.1,-21.6],[31.6,-18.1],[33.8,-17.9],[33.0,-22.3],[30.6,-25.9],[29.2,-27.4],[25.3,-29.2],[21.3,-29.9],[21.4,-27.6]]],[0.0,4.0,[[30.4,29.8],[30.7,21.6],[30.2,21.7],[29.9,24.2],[27.6,27.4],[25.9,28.4],[23.8,29.3],[23.9,29.8]]],[0.0,4.0,[[-43.4,-23.9],[-38.0,-29.8],[-36.1,-30.3],[-44.4,-30.5],[-44.2,-22.3]]],[0.0,4.0,[[-35.8,29.7],[-35.9,29.2],[-38.1,28.7],[-40.0,28.1],[-41.4,26.9],[-42.5,24.9],[-43.1,22.9],[-43.9,23.1],[-43.9,29.7]]],[0.0,7.0,[[25.9,28.4],[27.6,27.4],[29.9,24.2],[30.2,21.7],[29.1,21.8],[28.9,23.6],[28.1,25.2],[26.7,26.8],[23.8,28.4],[23.8,29.3]]],[0.0,7.0,[[-41.4,26.9],[-40.0,28.1],[-38.1,28.7],[-35.9,29.2],[-35.8,28.4],[-37.3,28.1],[-39.4,27.1],[-40.8,26.0],[-42.2,23.0],[-43.1,22.9],[-42.5,24.9]]],[0.0,7.0,[[23.5,-25.0],[26.5,-23.6],[28.6,-21.0],[29.0,-18.1],[31.6,-18.1],[31.1,-21.6],[30.1,-23.3],[27.3,-26.3],[23.4,-27.6],[21.4,-27.6],[21.4,-25.0]]],[0.0,7.0,[[-38.6,-15.1],[-38.7,-18.2],[-42.4,-18.8],[-43.6,-20.3],[-43.7,-21.5],[-43.3,-22.5],[-37.4,-28.7],[-35.1,-29.2],[-34.2,-28.7],[-33.2,-26.8],[-33.0,-23.4],[-30.2,-23.5],[-30.2,-25.0],[-29.1,-26.8],[-29.1,-30.2],[-36.1,-30.3],[-38.0,-29.8],[-43.4,-23.9],[-44.0,-23.0],[-44.2,-22.3],[-44.1,-15.1]]],[0.0,7.0,[[-42.2,23.0],[-42.4,20.0],[-42.0,18.7],[-43.7,18.7],[-43.9,23.1]]],[0.0,7.0,[[33.9,-15.7],[33.8,-17.9],[29.0,-18.1],[28.7,-15.7]]],[0.0,7.0,[[21.4,-25.0],[21.3,-29.9],[18.0,-29.7],[18.1,-23.7]]],[0.0,7.0,[[23.9,29.8],[23.8,28.4],[20.9,28.6],[19.5,28.3],[19.4,29.7]]],[8.0,9.0,[[52.3,10.1],[56.2,8.5],[58.8,6.2],[60.3,3.9],[60.8,2.2],[60.8,-2.9],[59.5,-5.7],[56.3,-9.4],[53.0,-10.6],[51.0,-11.0],[33.8,-11.1],[33.5,-8.1],[35.6,-6.9],[36.5,-5.3],[36.4,4.1],[35.5,5.7],[34.0,6.6],[32.8,7.9],[31.9,8.1],[31.9,10.1]]],[0.0,10.0,[[22.9,28.7],[25.0,27.7],[26.7,26.8],[28.9,23.6],[29.1,20.8],[19.5,28.3]]],[0.0,10.0,[[-28.3,-27.3],[-26.0,-26.8],[-25.6,-25.9],[-25.0,-23.6],[-21.9,-23.6],[-21.8,-26.3],[-20.0,-27.3],[-18.9,-27.4],[-17.1,-26.1],[-16.8,-23.6],[-13.9,-23.5],[-13.7,-26.2],[-11.8,-27.6],[-10.9,-27.5],[-9.1,-26.2],[-8.7,-23.5],[-5.6,-23.6],[-5.1,-26.2],[-3.9,-27.2],[1.0,-27.3],[1.9,-27.0],[2.6,-25.3],[2.9,-21.2],[6.9,-21.2],[8.3,-20.3],[8.6,-19.3],[8.0,-17.8],[6.3,-17.1],[6.4,-12.9],[9.2,-13.0],[10.0,-12.2],[10.9,-13.1],[15.2,-13.2],[16.0,-12.8],[16.8,-11.3],[16.8,-10.3],[15.5,-9.0],[14.7,-8.9],[14.7,-4.9],[18.2,-4.8],[18.8,-4.0],[19.7,-4.5],[24.0,-4.6],[25.3,-3.7],[25.7,-2.7],[25.0,-1.2],[23.4,-0.6],[23.5,3.7],[26.4,3.8],[27.2,4.7],[28.6,3.6],[32.4,3.8],[33.7,5.1],[34.0,6.6],[34.8,6.5],[36.1,5.2],[36.5,3.3],[36.5,-5.3],[35.6,-6.9],[33.5,-8.1],[33.9,-15.7],[28.7,-15.7],[18.1,-23.7],[18.0,-29.7],[-29.1,-30.2],[-29.1,-26.8]]],[0.0,10.0,[[-40.8,26.0],[-37.3,28.1],[-35.3,28.3],[-33.3,28.1],[-42.0,18.7],[-42.5,22.0],[-41.9,24.0]]],[0.0,10.0,[[28.7,-15.7],[29.3,-17.7],[29.2,-19.4],[28.6,-21.0],[26.5,-23.6],[25.1,-24.5],[21.8,-24.9],[18.1,-23.7]]],[0.0,10.0,[[-42.4,-18.8],[-40.5,-18.4],[-33.2,-25.3],[-33.2,-26.8],[-34.2,-28.7],[-35.1,-29.2],[-37.4,-28.7],[-42.6,-23.2],[-43.7,-21.5],[-43.1,-19.5]]],[0.0,10.0,[[-42.0,18.7],[-33.3,28.1],[-33.5,29.9],[19.4,29.7],[19.5,28.3],[29.1,20.8],[21.6,20.8],[21.7,21.9],[20.2,23.3],[17.9,23.4],[16.7,21.8],[16.5,16.4],[12.9,16.1],[12.4,17.6],[10.3,18.5],[8.4,17.6],[7.8,15.6],[7.7,8.8],[4.3,8.9],[4.2,10.7],[4.0,11.8],[1.8,12.6],[0.9,12.4],[-0.7,10.6],[-0.5,4.8],[-4.2,4.9],[-4.3,6.9],[-4.9,7.8],[-5.8,8.3],[-8.0,8.4],[-9.2,6.8],[-9.4,-0.8],[-12.3,-0.9],[-12.3,14.0],[-12.5,16.1],[-13.8,19.5],[-16.1,21.5],[-19.9,23.4],[-22.3,23.9],[-25.4,23.3],[-27.5,22.2],[-29.6,20.5],[-31.3,18.0],[-32.2,15.4],[-32.1,-3.5],[-39.8,-3.8],[-42.0,-5.2],[-43.0,-7.5],[-43.0,-8.6],[-42.0,-10.9],[-41.1,-11.7],[-38.6,-12.5],[-38.6,-15.1],[-44.1,-15.1],[-43.7,18.7]]],[0.0,13.0,[[-29.6,20.5],[-27.5,22.2],[-25.4,23.3],[-22.3,23.9],[-19.9,23.4],[-16.1,21.5],[-13.8,19.5],[-12.5,16.1],[-12.3,8.9],[-16.9,8.8],[-16.9,15.1],[-17.9,16.8],[-18.9,18.0],[-20.9,19.1],[-22.2,19.2],[-23.9,19.0],[-26.4,17.6],[-27.6,14.8],[-27.9,-3.6],[-32.1,-3.5],[-32.2,15.4],[-31.3,18.0]]],[0.0,16.0,[[-23.9,19.0],[-20.9,19.1],[-18.9,18.0],[-17.9,16.8],[-16.9,15.1],[-16.9,8.8],[-6.8,8.6],[-8.0,8.4],[-9.2,6.8],[-9.4,-0.8],[-12.3,-0.9],[-12.6,1.2],[-13.2,2.2],[-15.1,3.0],[-16.2,3.0],[-17.5,1.1],[-17.3,-4.7],[-20.5,-4.7],[-20.7,-2.5],[-21.3,-1.6],[-23.2,-0.9],[-25.1,-1.7],[-25.7,-3.7],[-27.9,-3.6],[-27.6,14.8],[-26.4,17.6]]],[0.0,135.0,[[35.3,21.1],[37.2,20.6],[39.0,19.0],[39.6,16.6],[39.5,15.3],[38.3,13.3],[37.0,12.4],[35.2,12.2],[32.2,12.6],[31.9,8.1],[33.6,7.4],[34.0,6.6],[34.1,5.8],[33.2,4.2],[32.4,3.8],[28.6,3.6],[27.2,4.7],[26.4,3.8],[23.5,3.7],[23.5,7.7],[27.3,11.5],[29.0,12.1],[29.7,13.3],[29.6,14.2],[28.4,15.5],[21.3,16.0],[21.6,20.8]]],[0.0,145.0,[[16.5,16.4],[16.7,21.8],[17.9,23.4],[18.9,23.7],[20.2,23.3],[21.7,21.9],[21.3,16.0],[28.4,15.5],[29.6,14.2],[29.7,13.3],[29.0,12.1],[27.3,11.5],[23.5,7.7],[23.4,-0.6],[25.0,-1.2],[25.7,-2.7],[24.8,-4.3],[24.0,-4.6],[19.7,-4.5],[18.8,-4.0],[18.2,-4.8],[14.7,-4.9],[14.9,3.6],[18.8,3.4],[20.2,4.6],[20.4,5.4],[19.8,6.9],[18.3,7.7],[12.8,12.8],[12.9,16.1]]],[0.0,156.0,[[-42.0,-5.2],[-39.8,-3.8],[-25.7,-3.7],[-25.1,-1.7],[-23.2,-0.9],[-21.3,-1.6],[-20.7,-2.5],[-20.5,-4.7],[-17.3,-4.7],[-17.5,1.1],[-16.2,3.0],[-14.0,2.9],[-13.2,2.2],[-12.6,1.2],[-12.3,-0.9],[-9.4,-0.8],[-9.2,6.8],[-8.0,8.4],[-5.8,8.3],[-4.9,7.8],[-4.3,6.9],[-4.2,4.9],[-0.5,4.8],[-0.7,10.6],[0.9,12.4],[1.8,12.6],[4.0,11.8],[4.2,10.7],[4.3,8.9],[7.7,8.8],[7.9,16.7],[9.3,18.2],[10.3,18.5],[12.4,17.6],[13.0,16.7],[12.8,12.8],[18.3,7.7],[19.3,7.4],[20.4,6.2],[20.2,4.6],[18.8,3.4],[14.9,3.6],[14.7,-8.9],[16.3,-9.5],[16.8,-11.3],[16.7,-12.0],[15.2,-13.2],[10.9,-13.1],[10.0,-12.2],[9.2,-13.0],[6.4,-12.9],[6.3,-17.1],[8.0,-17.8],[8.6,-19.3],[8.3,-20.3],[6.9,-21.2],[2.9,-21.2],[2.6,-25.3],[2.4,-26.1],[1.0,-27.3],[-3.9,-27.2],[-4.5,-26.8],[-5.4,-25.4],[-5.6,-23.6],[-8.7,-23.5],[-9.1,-26.2],[-10.9,-27.5],[-11.8,-27.6],[-13.7,-26.2],[-13.9,-23.5],[-16.8,-23.6],[-17.1,-26.1],[-18.9,-27.4],[-20.0,-27.3],[-21.8,-26.3],[-21.9,-23.6],[-25.0,-23.6],[-25.6,-25.9],[-27.1,-27.3],[-28.3,-27.3],[-29.9,-26.0],[-30.2,-23.5],[-33.0,-23.4],[-33.2,-25.3],[-34.3,-26.8],[-35.0,-27.1],[-37.2,-26.8],[-41.8,-22.2],[-42.1,-21.2],[-41.5,-19.2],[-40.6,-18.6],[-38.7,-18.2],[-38.6,-12.5],[-41.1,-11.7],[-42.0,-10.9],[-43.0,-8.6],[-42.6,-6.2]]],[0.0,161.0,[[-6.8,8.6],[-5.8,8.3],[-4.3,6.9],[-4.1,5.6],[-4.5,-17.1],[-5.7,-18.7],[-6.7,-19.5],[-8.3,-19.8],[-10.5,-19.1],[-11.9,-17.5],[-12.2,-16.4],[-12.3,-6.4],[-11.2,-4.4],[-9.5,-3.4],[-9.2,5.6],[-8.7,7.6]]],[0.0,166.0,[[-9.5,-3.4],[-8.2,-3.2],[-6.7,-3.5],[-5.2,-4.9],[-4.4,-6.2],[-4.9,-9.1],[-6.7,-10.7],[-8.2,-11.0],[-10.5,-10.3],[-11.8,-8.6],[-12.3,-6.4],[-11.2,-4.4]]]],"st":[[-5.0,3.0,[[[[-44.4,-30.5],[-43.9,29.7],[-35.8,29.7],[-35.8,28.2],[-33.3,28.1],[-33.5,29.9],[30.4,29.8],[30.7,21.6],[29.1,21.8],[29.1,21.0],[35.3,21.1],[37.2,20.6],[39.0,19.0],[39.6,16.6],[39.5,15.3],[38.3,13.3],[37.0,12.4],[32.2,12.6],[31.9,8.1],[33.6,7.4],[34.0,6.6],[34.8,6.5],[36.1,5.2],[36.5,3.3],[36.5,-5.3],[35.6,-6.9],[33.5,-8.1],[33.9,-15.7],[33.0,-22.3],[29.2,-27.4],[25.3,-29.2],[21.3,-29.9]],[]]]],[3.0,4.0,[[[[-44.4,-30.5],[-43.9,29.7],[-35.8,29.7],[-35.8,28.2],[-33.3,28.1],[-33.5,29.9],[30.4,29.8],[30.7,21.6],[29.1,21.8],[29.1,21.0],[35.3,21.1],[37.2,20.6],[39.0,19.0],[39.6,16.6],[39.5,15.3],[38.3,13.3],[37.0,12.4],[32.2,12.6],[31.9,8.1],[33.6,7.4],[34.0,6.6],[34.8,6.5],[36.1,5.2],[36.5,3.3],[36.5,-5.3],[35.6,-6.9],[33.5,-8.1],[33.8,-17.9],[31.6,-18.0],[31.1,-21.6],[30.1,-23.3],[27.3,-26.3],[23.4,-27.6],[21.4,-27.6],[21.3,-29.9]],[]]]],[4.0,7.0,[[[[-44.0,-23.0],[-43.9,23.1],[-43.0,23.1],[-42.5,24.9],[-41.4,26.9],[-40.0,28.1],[-35.9,29.2],[-35.8,28.2],[-33.3,28.1],[-33.5,29.9],[23.9,29.8],[23.9,29.3],[27.6,27.4],[29.9,24.2],[30.2,21.7],[29.1,21.8],[29.1,21.0],[35.3,21.1],[37.2,20.6],[39.0,19.0],[39.6,16.6],[39.5,15.3],[38.3,13.3],[37.0,12.4],[32.2,12.6],[31.9,8.1],[33.6,7.4],[34.0,6.6],[34.8,6.5],[36.1,5.2],[36.5,3.3],[36.5,-5.3],[35.6,-6.9],[33.5,-8.1],[33.8,-17.9],[31.6,-18.0],[31.1,-21.6],[30.1,-23.3],[27.3,-26.3],[23.4,-27.6],[21.4,-27.6],[21.3,-29.9],[-36.1,-30.3],[-38.0,-29.8]],[]]]],[7.0,9.0,[[[[-38.7,-18.2],[-38.6,-15.1],[-44.1,-15.1],[-43.7,18.7],[-42.0,18.7],[-42.5,22.0],[-41.9,24.0],[-40.8,26.0],[-37.3,28.1],[-33.3,28.1],[-33.5,29.9],[19.4,29.7],[19.5,28.3],[22.9,28.7],[26.7,26.8],[28.9,23.6],[29.1,21.0],[35.3,21.1],[37.2,20.6],[39.0,19.0],[39.6,16.6],[39.5,15.3],[38.3,13.3],[37.0,12.4],[32.2,12.6],[32.0,10.1],[52.3,10.1],[56.2,8.5],[58.8,6.2],[60.3,3.9],[60.8,2.2],[60.8,-2.9],[59.5,-5.7],[56.3,-9.4],[51.0,-11.0],[33.7,-11.1],[33.9,-15.7],[28.7,-15.7],[29.3,-17.7],[29.2,-19.4],[28.6,-21.0],[26.5,-23.6],[25.1,-24.5],[21.8,-24.9],[18.1,-23.7],[18.0,-29.7],[-29.1,-30.2],[-29.1,-26.6],[-29.9,-26.0],[-30.2,-23.5],[-33.0,-23.4],[-33.2,-26.8],[-34.2,-28.7],[-35.1,-29.2],[-37.4,-28.7],[-42.6,-23.2],[-43.7,-21.5],[-43.1,-19.5],[-42.4,-18.8]],[]]]],[9.0,10.0,[[[[-38.7,-18.2],[-38.6,-15.1],[-44.1,-15.1],[-43.7,18.7],[-42.0,18.7],[-42.5,22.0],[-41.9,24.0],[-40.8,26.0],[-37.3,28.1],[-33.3,28.1],[-33.5,29.9],[19.4,29.7],[19.5,28.3],[22.9,28.7],[26.7,26.8],[28.9,23.6],[29.1,21.0],[35.3,21.1],[37.2,20.6],[39.0,19.0],[39.6,16.6],[39.5,15.3],[38.3,13.3],[37.0,12.4],[32.2,12.6],[31.9,8.1],[33.6,7.4],[34.0,6.6],[34.8,6.5],[36.1,5.2],[36.5,3.3],[36.5,-5.3],[35.6,-6.9],[33.5,-8.1],[33.9,-15.7],[28.7,-15.7],[29.3,-17.7],[28.6,-21.0],[26.5,-23.6],[25.1,-24.5],[21.8,-24.9],[18.1,-23.7],[18.0,-29.7],[-29.1,-30.2],[-29.1,-26.6],[-29.9,-26.0],[-30.2,-23.5],[-33.0,-23.4],[-33.2,-26.8],[-34.2,-28.7],[-35.1,-29.2],[-37.4,-28.7],[-42.6,-23.2],[-43.7,-21.5],[-43.1,-19.5],[-42.4,-18.8]],[]]]],[10.0,13.0,[[[[-6.8,8.6],[-4.9,7.8],[-4.3,6.9],[-4.1,4.9],[-0.5,4.8],[-0.7,10.6],[0.9,12.4],[1.8,12.6],[4.0,11.8],[4.3,8.9],[7.7,8.8],[7.9,16.7],[9.3,18.2],[10.3,18.5],[12.4,17.6],[13.0,16.1],[16.5,16.4],[16.7,21.8],[17.9,23.4],[18.9,23.7],[20.2,23.3],[21.7,21.9],[21.6,20.8],[35.3,21.1],[37.2,20.6],[39.0,19.0],[39.6,16.6],[39.5,15.3],[38.3,13.3],[37.0,12.4],[32.2,12.6],[31.9,8.1],[33.6,7.4],[34.0,6.6],[34.1,5.8],[33.2,4.2],[32.4,3.8],[28.6,3.6],[27.2,4.7],[26.4,3.8],[23.4,3.7],[23.4,-0.6],[25.0,-1.2],[25.7,-2.7],[24.8,-4.3],[24.0,-4.6],[19.7,-4.5],[18.8,-4.0],[18.2,-4.8],[14.8,-4.9],[14.7,-8.9],[16.3,-9.5],[16.8,-11.3],[16.7,-12.0],[15.2,-13.2],[10.9,-13.1],[10.0,-12.2],[9.2,-13.0],[6.4,-12.9],[6.3,-17.1],[8.0,-17.8],[8.6,-19.3],[8.3,-20.3],[6.9,-21.2],[2.9,-21.2],[2.4,-26.1],[1.0,-27.3],[-3.9,-27.2],[-5.4,-25.4],[-5.6,-23.6],[-8.7,-23.5],[-9.1,-26.2],[-10.9,-27.5],[-11.8,-27.6],[-13.7,-26.2],[-13.9,-23.5],[-16.8,-23.6],[-17.1,-26.1],[-18.9,-27.4],[-20.0,-27.3],[-21.8,-26.3],[-21.9,-23.6],[-25.0,-23.6],[-25.6,-25.9],[-27.1,-27.3],[-28.3,-27.3],[-29.9,-26.0],[-30.2,-23.5],[-33.0,-23.4],[-33.2,-25.3],[-34.3,-26.8],[-35.0,-27.1],[-37.2,-26.8],[-41.8,-22.2],[-42.1,-21.2],[-41.5,-19.2],[-40.6,-18.6],[-38.7,-18.2],[-38.6,-12.5],[-41.1,-11.7],[-42.0,-10.9],[-43.0,-8.6],[-42.6,-6.2],[-42.0,-5.2],[-39.8,-3.8],[-32.1,-3.8],[-32.2,15.4],[-31.3,18.0],[-29.6,20.5],[-25.4,23.3],[-22.3,23.9],[-19.9,23.4],[-16.1,21.5],[-13.8,19.5],[-12.5,16.1],[-12.3,8.7]],[]]]],[13.0,16.0,[[[[-6.8,8.6],[-4.9,7.8],[-4.3,6.9],[-4.1,4.9],[-0.5,4.8],[-0.7,10.6],[0.9,12.4],[1.8,12.6],[4.0,11.8],[4.3,8.9],[7.7,8.8],[7.9,16.7],[9.3,18.2],[10.3,18.5],[12.4,17.6],[13.0,16.1],[16.5,16.4],[16.7,21.8],[17.9,23.4],[18.9,23.7],[20.2,23.3],[21.7,21.9],[21.6,20.8],[35.3,21.1],[37.2,20.6],[39.0,19.0],[39.6,16.6],[39.5,15.3],[38.3,13.3],[37.0,12.4],[32.2,12.6],[31.9,8.1],[33.6,7.4],[34.0,6.6],[34.1,5.8],[33.2,4.2],[32.4,3.8],[28.6,3.6],[27.2,4.7],[26.4,3.8],[23.4,3.7],[23.4,-0.6],[25.0,-1.2],[25.7,-2.7],[24.8,-4.3],[24.0,-4.6],[19.7,-4.5],[18.8,-4.0],[18.2,-4.8],[14.8,-4.9],[14.7,-8.9],[16.3,-9.5],[16.8,-11.3],[16.7,-12.0],[15.2,-13.2],[10.9,-13.1],[10.0,-12.2],[9.2,-13.0],[6.4,-12.9],[6.3,-17.1],[8.0,-17.8],[8.6,-19.3],[8.3,-20.3],[6.9,-21.2],[2.9,-21.2],[2.4,-26.1],[1.0,-27.3],[-3.9,-27.2],[-5.4,-25.4],[-5.6,-23.6],[-8.7,-23.5],[-9.1,-26.2],[-10.9,-27.5],[-11.8,-27.6],[-13.7,-26.2],[-13.9,-23.5],[-16.8,-23.6],[-17.1,-26.1],[-18.9,-27.4],[-20.0,-27.3],[-21.8,-26.3],[-21.9,-23.6],[-25.0,-23.6],[-25.6,-25.9],[-27.1,-27.3],[-28.3,-27.3],[-29.9,-26.0],[-30.2,-23.5],[-33.0,-23.4],[-33.2,-25.3],[-34.3,-26.8],[-35.0,-27.1],[-37.2,-26.8],[-41.8,-22.2],[-42.1,-21.2],[-41.5,-19.2],[-40.6,-18.6],[-38.7,-18.2],[-38.6,-12.5],[-41.1,-11.7],[-42.0,-10.9],[-43.0,-8.6],[-42.6,-6.2],[-42.0,-5.2],[-39.8,-3.8],[-27.9,-3.7],[-27.6,14.8],[-26.4,17.6],[-23.9,19.0],[-20.9,19.1],[-18.9,18.0],[-16.9,15.1],[-16.9,8.8]],[]]]],[16.0,135.0,[[[[-9.2,5.6],[-8.7,7.6],[-8.0,8.4],[-6.8,8.6],[-4.9,7.8],[-4.3,6.9],[-4.1,4.9],[-0.5,4.8],[-0.7,10.6],[0.9,12.4],[1.8,12.6],[4.0,11.8],[4.3,8.9],[7.7,8.8],[7.9,16.7],[9.3,18.2],[10.3,18.5],[12.4,17.6],[13.0,16.1],[16.5,16.4],[16.7,21.8],[17.9,23.4],[18.9,23.7],[20.2,23.3],[21.7,21.9],[21.6,20.8],[35.3,21.1],[37.2,20.6],[39.0,19.0],[39.6,16.6],[39.5,15.3],[38.3,13.3],[37.0,12.4],[32.2,12.6],[31.9,8.1],[33.6,7.4],[34.0,6.6],[34.1,5.8],[33.2,4.2],[32.4,3.8],[28.6,3.6],[27.2,4.7],[26.4,3.8],[23.4,3.7],[23.4,-0.6],[25.0,-1.2],[25.7,-2.7],[24.8,-4.3],[24.0,-4.6],[19.7,-4.5],[18.8,-4.0],[18.2,-4.8],[14.8,-4.9],[14.7,-8.9],[16.3,-9.5],[16.8,-11.3],[16.7,-12.0],[15.2,-13.2],[10.9,-13.1],[10.0,-12.2],[9.2,-13.0],[6.4,-12.9],[6.3,-17.1],[8.0,-17.8],[8.6,-19.3],[8.3,-20.3],[6.9,-21.2],[2.9,-21.2],[2.4,-26.1],[1.0,-27.3],[-3.9,-27.2],[-5.4,-25.4],[-5.6,-23.6],[-8.7,-23.5],[-9.1,-26.2],[-10.9,-27.5],[-11.8,-27.6],[-13.7,-26.2],[-13.9,-23.5],[-16.8,-23.6],[-17.1,-26.1],[-18.9,-27.4],[-20.0,-27.3],[-21.8,-26.3],[-21.9,-23.6],[-25.0,-23.6],[-25.6,-25.9],[-27.1,-27.3],[-28.3,-27.3],[-29.9,-26.0],[-30.2,-23.5],[-33.0,-23.4],[-33.2,-25.3],[-34.3,-26.8],[-35.0,-27.1],[-37.2,-26.8],[-41.8,-22.2],[-42.1,-21.2],[-41.5,-19.2],[-40.6,-18.6],[-38.7,-18.2],[-38.6,-12.5],[-41.1,-11.7],[-42.0,-10.9],[-43.0,-8.6],[-42.6,-6.2],[-42.0,-5.2],[-39.8,-3.8],[-25.7,-3.7],[-25.1,-1.7],[-23.2,-0.9],[-21.3,-1.6],[-20.7,-2.5],[-20.5,-4.7],[-17.3,-4.7],[-17.5,1.1],[-16.2,3.0],[-14.0,2.9],[-12.6,1.2],[-12.3,-0.9],[-9.4,-0.8]],[]]]],[135.0,145.0,[[[[-9.2,5.6],[-8.7,7.6],[-8.0,8.4],[-6.8,8.6],[-4.9,7.8],[-4.3,6.9],[-4.1,4.9],[-0.5,4.8],[-0.7,10.6],[0.9,12.4],[1.8,12.6],[4.0,11.8],[4.3,8.9],[7.7,8.8],[7.9,16.7],[9.3,18.2],[10.3,18.5],[12.4,17.6],[13.0,16.1],[16.5,16.4],[16.7,21.8],[17.9,23.4],[18.9,23.7],[20.2,23.3],[21.7,21.9],[21.3,16.0],[28.4,15.5],[29.6,14.2],[29.7,13.3],[29.0,12.1],[27.3,11.5],[23.5,7.7],[23.4,-0.6],[25.0,-1.2],[25.7,-2.7],[24.8,-4.3],[24.0,-4.6],[19.7,-4.5],[18.8,-4.0],[18.2,-4.8],[14.8,-4.9],[14.7,-8.9],[16.3,-9.5],[16.8,-11.3],[16.7,-12.0],[15.2,-13.2],[10.9,-13.1],[10.0,-12.2],[9.2,-13.0],[6.4,-12.9],[6.3,-17.1],[8.0,-17.8],[8.6,-19.3],[8.3,-20.3],[6.9,-21.2],[2.9,-21.2],[2.4,-26.1],[1.0,-27.3],[-3.9,-27.2],[-5.4,-25.4],[-5.6,-23.6],[-8.7,-23.5],[-9.1,-26.2],[-10.9,-27.5],[-11.8,-27.6],[-13.7,-26.2],[-13.9,-23.5],[-16.8,-23.6],[-17.1,-26.1],[-18.9,-27.4],[-20.0,-27.3],[-21.8,-26.3],[-21.9,-23.6],[-25.0,-23.6],[-25.6,-25.9],[-27.1,-27.3],[-28.3,-27.3],[-29.9,-26.0],[-30.2,-23.5],[-33.0,-23.4],[-33.2,-25.3],[-34.3,-26.8],[-35.0,-27.1],[-37.2,-26.8],[-41.8,-22.2],[-42.1,-21.2],[-41.5,-19.2],[-40.6,-18.6],[-38.7,-18.2],[-38.6,-12.5],[-41.1,-11.7],[-42.0,-10.9],[-43.0,-8.6],[-42.6,-6.2],[-42.0,-5.2],[-39.8,-3.8],[-25.7,-3.7],[-25.1,-1.7],[-23.2,-0.9],[-21.3,-1.6],[-20.7,-2.5],[-20.5,-4.7],[-17.3,-4.7],[-17.5,1.1],[-16.2,3.0],[-14.0,2.9],[-12.6,1.2],[-12.3,-0.9],[-9.4,-0.8]],[]]]],[145.0,156.0,[[[[-5.8,8.3],[-4.3,6.9],[-4.1,4.9],[-0.5,4.8],[-0.7,10.6],[0.9,12.4],[1.8,12.6],[4.0,11.8],[4.3,8.9],[7.7,8.8],[7.9,16.7],[9.3,18.2],[10.3,18.5],[12.4,17.6],[13.0,16.7],[12.8,12.8],[20.4,6.2],[20.2,4.6],[18.8,3.4],[14.9,3.6],[14.7,-8.9],[16.3,-9.5],[16.8,-11.3],[16.7,-12.0],[15.2,-13.2],[10.9,-13.1],[10.0,-12.2],[9.2,-13.0],[6.4,-12.9],[6.3,-17.1],[8.0,-17.8],[8.6,-19.3],[8.3,-20.3],[6.9,-21.2],[2.9,-21.2],[2.4,-26.1],[1.0,-27.3],[-3.9,-27.2],[-5.4,-25.4],[-5.6,-23.6],[-8.7,-23.5],[-9.1,-26.2],[-10.9,-27.5],[-11.8,-27.6],[-13.7,-26.2],[-13.9,-23.5],[-16.8,-23.6],[-17.1,-26.1],[-18.9,-27.4],[-20.0,-27.3],[-21.8,-26.3],[-21.9,-23.6],[-25.0,-23.6],[-25.6,-25.9],[-27.1,-27.3],[-28.3,-27.3],[-29.9,-26.0],[-30.2,-23.5],[-33.0,-23.4],[-33.2,-25.3],[-34.3,-26.8],[-35.0,-27.1],[-37.2,-26.8],[-41.8,-22.2],[-42.1,-21.2],[-41.5,-19.2],[-40.6,-18.6],[-38.7,-18.2],[-38.6,-12.5],[-41.1,-11.7],[-42.0,-10.9],[-43.0,-8.6],[-42.6,-6.2],[-42.0,-5.2],[-39.8,-3.8],[-25.7,-3.7],[-25.1,-1.7],[-23.2,-0.9],[-21.3,-1.6],[-20.7,-2.5],[-20.5,-4.7],[-17.3,-4.7],[-17.5,1.1],[-16.2,3.0],[-14.0,2.9],[-12.6,1.2],[-12.3,-0.9],[-9.4,-0.8],[-9.2,6.8],[-8.0,8.4],[-6.8,8.6]],[]]]],[156.0,161.0,[[[[-12.3,-6.4],[-11.2,-4.4],[-9.5,-3.4],[-9.2,5.6],[-8.7,7.6],[-6.8,8.6],[-5.8,8.3],[-4.3,6.9],[-4.1,5.6],[-4.5,-17.1],[-6.7,-19.5],[-8.3,-19.8],[-10.5,-19.1],[-11.9,-17.5],[-12.2,-16.4]],[]]]],[161.0,166.0,[[[[-9.5,-3.4],[-8.2,-3.2],[-6.7,-3.5],[-5.2,-4.9],[-4.4,-6.2],[-4.9,-9.1],[-6.7,-10.7],[-8.2,-11.0],[-10.5,-10.3],[-11.8,-8.6],[-12.3,-6.4],[-11.2,-4.4]],[]]]]]},"nymorganmail":{"r":[[-103.0,29.7],[-121.4,29.8],[-121.8,-30.2],[51.7,-29.5],[121.7,-30.2],[122.0,29.4],[73.7,29.9],[53.2,30.1]],"p":[[0.0,20.0,[[103.2,8.8],[103.1,4.6],[96.8,4.6],[96.7,-5.9],[103.2,-6.1],[103.3,-10.2],[78.8,-9.9],[78.7,9.0]]],[0.0,40.0,[[53.2,30.0],[53.1,18.9],[59.5,18.8],[59.2,-19.4],[51.8,-19.3],[51.6,-29.5],[-121.9,-30.3],[-121.4,29.9]]],[0.0,44.0,[[-5.7,26.4],[-5.6,18.9],[-8.5,18.8],[-8.3,26.5]]],[0.0,44.0,[[-68.2,-19.2],[-68.3,-26.6],[-71.0,-26.7],[-71.1,-19.3]]],[0.0,44.0,[[-38.7,-6.2],[-38.8,-13.6],[-49.2,-13.2],[-49.2,-6.0]]],[0.0,44.0,[[-92.5,16.9],[-92.5,5.8],[-105.2,6.0],[-105.1,17.0]]],[0.0,44.0,[[59.6,15.2],[59.5,5.4],[47.5,5.4],[47.7,15.4]]],[0.0,44.0,[[53.3,-0.7],[53.3,-9.9],[59.4,-9.8],[59.2,-19.4],[51.8,-19.3],[51.8,-25.0],[40.9,-24.9],[41.2,-0.5]]],[0.0,47.0,[[-38.7,13.9],[-38.8,6.5],[-49.3,6.6],[-49.2,14.0]]],[0.0,55.0,[[122.1,29.5],[121.6,-30.1],[51.6,-29.5],[51.8,-19.3],[59.2,-19.4],[59.5,18.8],[53.1,18.9],[53.2,30.0]]],[0.0,61.6,[[113.1,4.4],[113.0,-6.1],[96.7,-5.9],[96.8,4.6]]]],"st":[[-5.0,20.0,[[[[-121.9,-30.3],[-121.4,29.9],[53.2,30.0],[122.1,29.5],[121.6,-30.1],[51.6,-29.5]],[]]]],[20.0,40.0,[[[[-121.9,-30.3],[-121.4,29.9],[53.2,30.0],[122.1,29.5],[121.6,-30.1],[51.6,-29.5]],[]]]],[40.0,44.0,[[[[40.9,-24.9],[41.2,-0.5],[53.3,-0.7],[53.3,-9.9],[59.3,-9.8],[59.4,5.4],[47.5,5.4],[47.7,15.4],[59.5,15.2],[59.5,18.8],[53.1,18.9],[53.2,30.0],[122.1,29.5],[121.6,-30.1],[51.6,-29.5],[51.7,-25.0]],[]],[[[-5.7,26.4],[-5.6,18.9],[-8.5,18.8],[-8.3,26.5]],[]],[[[-49.2,-6.0],[-38.7,-6.2],[-38.8,-13.6],[-49.2,-13.2]],[]],[[[-49.2,14.0],[-38.7,13.9],[-38.8,6.5],[-49.3,6.6]],[]],[[[-71.1,-19.3],[-68.2,-19.2],[-68.3,-26.6],[-71.0,-26.7]],[]],[[[-92.5,16.9],[-92.5,5.8],[-105.2,6.0],[-105.1,17.0]],[]]]],[44.0,47.0,[[[[51.6,-29.5],[51.8,-19.3],[59.2,-19.4],[59.5,18.8],[53.1,18.9],[53.2,30.0],[122.1,29.5],[121.6,-30.1]],[]],[[[-49.3,6.6],[-49.2,14.0],[-38.7,13.9],[-38.8,6.5]],[]]]],[47.0,55.0,[[[[121.6,-30.1],[51.6,-29.5],[51.8,-19.3],[59.2,-19.4],[59.5,18.8],[53.1,18.9],[53.2,30.0],[122.1,29.5]],[]]]],[55.0,61.6,[[[[113.1,4.4],[113.0,-6.1],[96.7,-5.9],[96.8,4.6]],[]]]]]},"nynyulangone":{"r":[[-40.1,40.8],[-32.9,-4.5],[-43.8,-5.9],[-44.8,-6.9],[-43.3,-17.9],[-41.9,-18.6],[-35.5,-17.8],[-33.1,-31.5],[-30.7,-45.2],[-25.4,-44.4],[-9.6,-41.9],[-9.4,-41.9],[22.6,-47.2],[21.9,-42.0],[37.4,-39.6],[36.7,-30.5],[36.3,-24.0],[36.0,-15.8],[36.0,-8.5],[35.7,-1.8],[35.5,4.5],[35.6,11.7],[35.8,18.2],[36.0,25.6],[36.4,32.9],[36.9,39.6],[37.4,47.2],[-21.7,38.1],[-22.5,43.4],[-25.2,43.0],[-36.2,41.4]],"p":[[0.0,4.6,[[-36.2,41.3],[-28.6,-4.7],[-25.2,-4.3],[-25.1,-7.3],[-26.7,-7.5],[-21.3,-39.7],[-9.3,-41.9],[-30.7,-45.2],[-35.5,-17.9],[-41.8,-18.5],[-43.2,-17.8],[-44.8,-6.8],[-43.7,-6.0],[-32.8,-4.6],[-40.1,40.9]]],[0.0,38.3,[[-22.5,43.3],[-21.6,38.2],[37.4,47.2],[36.0,25.7],[35.5,4.3],[36.2,-24.1],[37.5,-39.6],[21.8,-42.0],[16.4,-9.7],[14.7,-10.0],[14.5,-7.5],[20.1,-6.6],[14.9,26.1],[-29.1,33.2],[-22.8,-5.0],[-21.7,-4.8],[-21.2,-6.8],[-25.1,-7.3],[-25.2,-4.3],[-28.6,-4.7],[-36.2,41.3]]],[0.0,110.1,[[14.9,26.1],[19.2,-1.0],[2.7,-3.5],[0.7,9.7],[-24.4,5.5],[-29.1,33.2]]],[0.0,113.8,[[0.7,9.7],[1.3,5.5],[0.6,6.3],[-0.6,6.5],[-1.4,5.7],[-1.7,5.0],[-1.0,4.0],[0.1,3.6],[1.2,4.2],[1.4,4.9],[2.7,-3.5],[19.2,-1.0],[20.1,-6.6],[14.5,-7.5],[14.7,-10.0],[16.4,-9.7],[18.7,-23.9],[-23.0,-30.4],[-26.7,-7.5],[-21.2,-6.8],[-21.7,-4.8],[-22.8,-5.0],[-24.4,5.5]]],[0.0,113.8,[[-15.7,-29.3],[-14.5,-37.2],[5.1,-34.2],[3.8,-26.2],[18.7,-23.9],[22.6,-47.0],[-21.3,-39.7],[-23.0,-30.4]]],[0.0,117.0,[[3.8,-26.2],[5.1,-34.2],[-14.5,-37.2],[-15.7,-29.3]]],[0.0,122.0,[[-0.6,6.5],[0.6,6.3],[1.3,5.5],[1.4,4.7],[0.8,3.9],[-0.3,3.7],[-1.4,4.3],[-1.4,5.7]]]],"st":[[-5.0,4.6,[[[[-8.7,-41.8],[-30.7,-45.2],[-35.5,-17.9],[-41.8,-18.5],[-43.2,-17.8],[-44.8,-6.8],[-43.7,-6.0],[-32.8,-4.6],[-40.1,40.9],[-22.5,43.3],[-21.6,38.2],[37.4,47.2],[36.0,25.7],[35.5,4.3],[36.2,-24.1],[37.5,-39.6],[21.8,-42.0],[22.6,-47.0]],[]]]],[4.6,38.3,[[[[-21.3,-39.7],[-26.7,-7.5],[-25.1,-7.3],[-25.2,-4.3],[-28.6,-4.7],[-36.2,41.3],[-22.5,43.3],[-21.6,38.2],[37.4,47.2],[36.0,25.7],[35.5,4.3],[36.2,-24.1],[37.5,-39.6],[21.8,-42.0],[22.6,-47.0]],[]]]],[38.3,110.1,[[[[-21.3,-39.7],[-26.7,-7.5],[-21.2,-6.8],[-21.7,-4.8],[-22.8,-5.0],[-29.1,33.2],[14.9,26.1],[20.1,-6.6],[14.5,-7.5],[14.7,-10.0],[16.4,-9.7],[22.6,-47.0]],[]]]],[110.1,113.8,[[[[-21.3,-39.7],[-26.7,-7.5],[-21.2,-6.8],[-21.7,-4.8],[-22.8,-5.0],[-24.4,5.5],[0.7,9.7],[2.7,-3.5],[19.2,-1.0],[20.1,-6.6],[14.5,-7.5],[14.7,-10.0],[16.4,-9.7],[22.6,-47.0]],[]]]],[113.8,117.0,[[[[5.1,-34.2],[-14.5,-37.2],[-15.7,-29.3],[3.8,-26.2]],[]],[[[0.6,6.3],[1.3,5.5],[1.4,4.7],[0.8,3.9],[-0.3,3.7],[-1.4,4.3],[-1.4,5.7],[-0.6,6.5]],[]]]],[117.0,122.0,[[[[-0.6,6.5],[0.6,6.3],[1.3,5.5],[1.4,4.7],[0.8,3.9],[-0.3,3.7],[-1.4,4.3],[-1.4,5.7]],[]]]]]},"nywaterside":{"r":[[1.3,-14.1],[2.4,-18.8],[16.8,-15.6],[14.4,-4.9],[10.9,-5.7],[9.2,1.4],[18.2,3.4],[14.8,18.6],[3.7,16.1],[3.9,15.3],[-1.3,14.1],[-2.5,19.1],[-16.7,15.8],[-14.2,5.2],[-10.7,6.0],[-9.1,-1.1],[-13.8,-2.2],[-15.1,-2.5],[-18.2,-3.2],[-14.6,-18.8],[-3.4,-16.3],[-3.6,-15.2],[-1.5,-14.8]],"p":[[0.0,120.0,[[-3.4,16.3],[-2.0,10.2],[4.9,11.8],[4.6,13.4],[13.0,15.5],[15.0,7.9],[7.7,6.1],[7.5,7.2],[4.4,6.5],[7.5,-6.3],[9.7,-5.7],[11.3,-12.1],[5.1,-13.7],[3.6,-8.1],[-4.1,-9.7],[-3.7,-11.7],[-12.6,-13.8],[-14.4,-6.2],[-6.8,-4.6],[-6.8,-5.1],[-3.0,-4.1],[-6.0,8.2],[-9.7,7.2],[-11.5,14.5]]],[0.0,122.0,[[4.4,6.5],[6.4,-2.1],[-3.0,-4.1],[-5.1,4.3]]]],"st":[[-5.0,120.0,[[[[-3.0,-4.1],[-6.0,8.2],[-9.7,7.2],[-11.5,14.5],[-3.4,16.3],[-2.0,10.2],[4.9,11.8],[4.6,13.4],[13.0,15.5],[15.0,7.9],[7.7,6.1],[7.5,7.2],[4.4,6.5],[7.5,-6.3],[9.7,-5.7],[11.3,-12.1],[5.1,-13.7],[3.6,-8.1],[-4.1,-9.7],[-3.7,-11.7],[-12.6,-13.8],[-14.4,-6.2],[-6.8,-4.6],[-6.8,-5.1]],[]]]],[120.0,122.0,[[[[4.4,6.5],[6.4,-2.1],[-3.0,-4.1],[-5.1,4.3]],[]]]]],"nb":[[8.4,[[17.5,-18.6],[-13.1,-25.4],[-14.6,-19.0],[-3.4,-16.2],[-3.7,-15.4],[1.4,-14.2],[2.3,-18.9],[16.8,-15.5]],[]],[8.4,[[-13.1,-25.4],[-12.8,-25.2],[17.5,-18.6],[18.8,-24.1],[-11.7,-30.7]],[]]]},"nywaterside_b":{"r":[[18.7,-14.4],[16.4,-3.5],[15.2,-3.8],[14.1,1.3],[19.1,2.5],[16.9,10.9],[15.8,16.5],[5.4,14.1],[6.1,10.9],[-1.1,9.2],[-3.1,18.0],[-18.9,14.4],[-16.4,3.7],[-14.9,4.0],[-14.0,0.3],[-13.7,-1.2],[-18.9,-2.4],[-15.7,-16.6],[-4.9,-14.1],[-5.7,-10.7],[-3.2,-10.1],[1.3,-9.1],[3.4,-18.1]],"p":[[0.0,117.0,[[-6.3,14.8],[-4.5,7.5],[-5.3,7.5],[-4.3,3.6],[8.2,6.5],[7.2,10.4],[14.2,12.0],[16.3,4.0],[10.2,2.6],[12.1,-5.0],[13.8,-4.5],[15.8,-13.4],[8.5,-15.2],[6.7,-7.7],[7.3,-7.5],[6.6,-3.7],[-7.4,-7.0],[-6.5,-11.2],[-12.3,-12.3],[-14.2,-4.3],[-8.3,-2.8],[-10.0,4.7],[-11.9,4.4],[-13.9,13.1]]],[0.0,119.0,[[4.2,5.5],[6.6,-3.7],[-2.3,-5.6],[-4.3,3.6]]]],"st":[[-5.0,117.0,[[[[-4.5,7.5],[-5.3,7.5],[-4.3,3.6],[8.2,6.5],[7.2,10.4],[14.2,12.0],[16.3,4.0],[10.2,2.6],[12.1,-5.0],[13.8,-4.5],[15.8,-13.4],[8.5,-15.2],[6.7,-7.7],[7.3,-7.5],[6.6,-3.7],[-7.4,-7.0],[-6.5,-11.2],[-12.3,-12.3],[-14.2,-4.3],[-8.3,-2.8],[-10.0,4.7],[-11.9,4.4],[-13.9,13.1],[-6.3,14.8]],[]]]],[117.0,119.0,[[[[4.2,5.5],[6.6,-3.7],[-2.3,-5.6],[-4.3,3.6]],[]]]]]},"nywaterside_c":{"r":[[18.4,-14.9],[16.2,-3.5],[15.2,-3.8],[14.1,1.2],[19.1,2.3],[16.9,12.2],[15.9,16.6],[5.2,14.2],[5.9,10.8],[-1.3,9.2],[-3.3,18.1],[-18.9,14.7],[-16.4,3.7],[-15.3,4.0],[-14.8,1.4],[-14.1,-1.4],[-18.9,-2.5],[-15.7,-16.6],[-11.9,-15.8],[-5.2,-14.3],[-6.0,-10.7],[0.9,-9.2],[3.0,-18.2]],"p":[[0.0,114.0,[[-7.2,14.0],[-5.7,6.8],[-6.2,6.7],[-5.6,2.9],[7.0,5.6],[6.0,9.6],[13.3,11.1],[15.1,3.1],[9.2,1.7],[10.9,-5.9],[12.6,-5.6],[14.3,-12.8],[6.8,-14.6],[5.5,-8.5],[6.0,-8.3],[5.3,-4.5],[-7.2,-7.4],[-6.3,-11.5],[-13.6,-13.1],[-15.4,-5.0],[-9.3,-3.7],[-11.2,4.0],[-12.9,3.6],[-15.0,12.4]]],[0.0,116.0,[[3.1,4.7],[5.3,-4.5],[-3.4,-6.7],[-5.6,2.9]]]],"st":[[-5.0,114.0,[[[[5.3,-4.5],[-7.2,-7.4],[-6.3,-11.5],[-13.6,-13.1],[-15.4,-5.0],[-9.3,-3.7],[-11.2,4.0],[-12.9,3.6],[-15.0,12.4],[-7.2,14.0],[-5.7,6.8],[-6.2,6.7],[-5.6,2.9],[7.0,5.6],[6.0,9.6],[13.3,11.1],[15.1,3.1],[9.2,1.7],[10.9,-5.9],[12.6,-5.6],[14.3,-12.8],[6.8,-14.6],[5.5,-8.5],[6.0,-8.3]],[]]]],[114.0,116.0,[[[[3.1,4.7],[5.3,-4.5],[-3.4,-6.7],[-5.6,2.9]],[]]]]]},"nywaterside_d":{"r":[[8.5,-19.7],[9.1,-6.9],[7.5,-6.9],[7.4,-0.0],[18.1,0.3],[17.8,14.1],[17.6,17.8],[8.0,17.5],[8.1,15.4],[4.9,15.3],[3.3,15.3],[3.2,19.6],[-9.2,19.2],[-8.9,7.1],[-7.4,7.1],[-7.2,0.0],[-17.0,-0.2],[-18.2,-0.3],[-17.7,-17.7],[-16.4,-17.6],[-7.8,-17.4],[-7.8,-15.4],[-3.0,-15.2],[-2.8,-19.7]],"p":[[0.0,97.0,[[0.0,17.4],[0.2,13.4],[9.0,13.6],[8.9,15.1],[14.1,15.3],[14.3,4.4],[4.4,4.2],[4.4,5.3],[2.8,5.3],[3.1,-6.4],[4.5,-6.6],[4.9,-16.0],[-1.7,-16.3],[-1.8,-12.3],[-10.3,-12.4],[-10.4,-14.1],[-15.6,-14.2],[-16.2,-3.4],[-6.1,-3.0],[-6.1,-4.2],[-4.4,-4.2],[-4.8,7.6],[-6.3,7.4],[-6.6,17.2]]],[0.0,99.0,[[2.8,5.3],[3.1,-3.8],[-4.4,-4.2],[-4.8,5.0]]]],"st":[[-5.0,97.0,[[[[0.2,13.4],[9.0,13.6],[8.9,15.1],[14.1,15.3],[14.3,4.4],[4.4,4.2],[4.4,5.3],[2.8,5.3],[3.1,-6.4],[4.5,-6.6],[4.9,-16.0],[-1.7,-16.3],[-1.8,-12.3],[-10.3,-12.4],[-10.4,-14.1],[-15.6,-14.2],[-16.2,-3.4],[-6.1,-3.0],[-6.1,-4.2],[-4.4,-4.2],[-4.8,7.6],[-6.3,7.4],[-6.6,17.2],[0.0,17.4]],[]]]],[97.0,99.0,[[[[2.8,5.3],[3.1,-3.8],[-4.4,-4.2],[-4.8,5.0]],[]]]]]},"nybellevue":{"r":[[-37.1,19.8],[-36.5,-37.1],[-36.4,-41.0],[28.0,-41.0],[32.4,-40.9],[36.5,-41.0],[37.0,41.1],[32.3,41.1],[26.7,41.1],[17.0,40.9],[-1.5,40.7],[-19.1,40.6],[-37.3,40.4]],"p":[[0.0,86.0,[[26.2,12.5],[26.6,-6.2],[-31.6,-7.0],[-31.9,11.7]]]],"st":[[-5.0,86.0,[[[[26.2,12.5],[26.6,-6.2],[-31.6,-7.0],[-31.9,11.7]],[]]]]]},"nykipsbay":{"r":[[57.1,-11.0],[57.1,-10.4],[57.6,-10.3],[57.5,10.4],[57.3,10.4],[57.3,10.9],[0.1,11.0],[-57.0,11.0],[-57.0,10.2],[-57.6,10.2],[-57.6,-10.4],[-56.9,-10.4],[-56.9,-11.0],[-56.7,-11.0],[0.2,-10.9]],"p":[[0.0,67.0,[[42.3,5.9],[42.4,-5.3],[15.1,-5.6],[14.9,5.6]]],[0.0,67.0,[[-16.4,5.7],[-16.3,-5.4],[-43.5,-5.8],[-43.7,5.4]]]],"st":[[-5.0,67.0,[[[[42.4,-5.3],[15.1,-5.6],[14.9,5.6],[42.3,5.9]],[]],[[[-16.3,-5.4],[-43.5,-5.8],[-43.7,5.4],[-16.4,5.7]],[]]]]]},"nykipsbay_b":{"r":[[57.1,-10.9],[57.1,-10.3],[57.7,-10.3],[57.6,10.2],[57.0,10.2],[57.0,10.9],[0.3,10.9],[-57.1,10.9],[-57.1,10.3],[-57.6,10.3],[-57.6,-10.3],[-56.9,-10.3],[-56.9,-10.9],[0.1,-10.9]],"p":[[0.0,67.0,[[-16.3,5.9],[-16.1,-5.1],[-43.3,-5.4],[-43.4,5.9]]],[0.0,67.0,[[42.6,6.2],[42.6,-5.0],[15.3,-5.3],[15.2,6.0]]]],"st":[[-5.0,67.0,[[[[42.6,-5.0],[15.3,-5.3],[15.2,6.0],[42.6,6.2]],[]],[[[-16.1,-5.1],[-43.3,-5.4],[-43.4,5.9],[-16.3,5.9]],[]]]]]}};
+const PL = {"ny5ts":{"lat":40.7558432,"lon":-73.9875785,"rot":-0.49452},"ny11ts":{"lat":40.756621,"lon":-73.9895607,"rot":-0.50601},"nybushtower":{"lat":40.7549648,"lon":-73.985622,"rot":-0.50924},"nymacys":{"lat":40.7508232,"lon":-73.9891164,"rot":-0.50878},"nymetlifenorth":{"lat":40.7415114,"lon":-73.9864871,"rot":-0.50609},"nycopper":{"lat":40.7444631,"lon":-73.9720507,"rot":-0.5081},"ny111eighth":{"lat":40.7413586,"lon":-74.0032087,"rot":-0.50357},"ny45e22":{"lat":40.7399743,"lon":-73.9873347,"rot":-0.50357},"nyonemadison":{"lat":40.740517,"lon":-73.9881004,"rot":-0.50422},"nyrosehill":{"lat":40.7441572,"lon":-73.9847241,"rot":-0.49879},"ny41madison":{"lat":40.7423533,"lon":-73.9862646,"rot":-0.50451},"nyeventi":{"lat":40.747096,"lon":-73.9901498,"rot":-0.50806},"nygilsey":{"lat":40.7460782,"lon":-73.9881373,"rot":-0.50401},"nystvartan":{"lat":40.7451363,"lon":-73.9752229,"rot":-0.5073},"ny55hy":{"lat":40.7552283,"lon":-74.0017741,"rot":-0.50754},"nycunygc":{"lat":40.7485188,"lon":-73.9836394,"rot":-0.50779},"ny69regiment":{"lat":40.7413565,"lon":-73.9842223,"rot":-0.49907},"nybaruch":{"lat":40.7401876,"lon":-73.9833843,"rot":-0.50487},"nymasonic":{"lat":40.7430471,"lon":-73.9918932,"rot":-0.50489},"nymaritime":{"lat":40.7424358,"lon":-74.003867,"rot":-0.50311},"ny520w28":{"lat":40.7509866,"lon":-74.0030092,"rot":-0.50714},"nyherald":{"lat":40.7492428,"lon":-73.9875335,"rot":-0.50469},"nycorinthian":{"lat":40.746414,"lon":-73.9729027,"rot":-0.51142},"nymorganmail":{"lat":40.7511544,"lon":-73.9997882,"rot":-0.50743},"nynyulangone":{"lat":40.7428114,"lon":-73.9730151,"rot":-0.34537},"nywaterside":{"lat":40.7368445,"lon":-73.97398,"rot":-0.28066},"nywaterside_b":{"lat":40.736892,"lon":-73.9728751,"rot":-0.27958},"nywaterside_c":{"lat":40.7378456,"lon":-73.9729021,"rot":-0.28389},"nywaterside_d":{"lat":40.7386051,"lon":-73.9728593,"rot":-0.47679},"nybellevue":{"lat":40.7387763,"lon":-73.9742477,"rot":-0.49759},"nykipsbay":{"lat":40.7432303,"lon":-73.9757748,"rot":-0.50471},"nykipsbay_b":{"lat":40.7420883,"lon":-73.9758344,"rot":-0.50643}};
+const place = k => SG_PLACES.push({type:k, lat:PL[k].lat, lon:PL[k].lon, rot:PL[k].rot});
+// every batch material is double-sided (LTris), helpers below write triangles into colour batches
+const dsS = c => typeof c === 'string' ? {c, ds:true} : Object.assign({ds:true}, c);
+const lerp = (a, b, t) => a + (b - a)*t, cl01 = t => t < 0 ? 0 : t > 1 ? 1 : t;
+const mkB = () => { const M = new Map(); return {
+  p(col){ const k = typeof col === 'string' ? col : JSON.stringify(col); let e = M.get(k); if (!e){ e = {col, a:[]}; M.set(k, e); } return e.a; },
+  flush(g){ for (const e of M.values()) if (e.a.length) LTris(g, e.a, e.col); M.clear(); } }; };
+const quadP = (o, a, b, c, d) => o.push(...a, ...b, ...c, ...a, ...c, ...d);
+const triP = (o, a, b, c) => o.push(...a, ...b, ...c);
+function segP(o, a, b, r, n, r2){
+  n = n || 4; const dx = b[0]-a[0], dy = b[1]-a[1], dz = b[2]-a[2], L = Math.hypot(dx, dy, dz); if (L < 1e-4) return;
+  const d = [dx/L, dy/L, dz/L], up = Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  let ux = d[1]*up[2]-d[2]*up[1], uy = d[2]*up[0]-d[0]*up[2], uz = d[0]*up[1]-d[1]*up[0]; const ul = Math.hypot(ux, uy, uz); ux /= ul; uy /= ul; uz /= ul;
+  const vx = d[1]*uz-d[2]*uy, vy = d[2]*ux-d[0]*uz, vz = d[0]*uy-d[1]*ux;
+  const ring = (p, rr) => { const R = []; for (let i = 0; i < n; i++){ const t = (i + 0.5)/n*TAU, c = Math.cos(t)*rr, s = Math.sin(t)*rr; R.push([p[0]+ux*c+vx*s, p[1]+uy*c+vy*s, p[2]+uz*c+vz*s]); } return R; };
+  const A = ring(a, r), Bq = ring(b, r2 === undefined ? r : r2);
+  for (let i = 0; i < n; i++){ const j = (i+1) % n; quadP(o, A[i], A[j], Bq[j], Bq[i]); }
+}
+const rotQ = (cx, cz, ry) => { const c = Math.cos(ry || 0), s = Math.sin(ry || 0); return (x, y, z) => [cx + x*c + z*s, y, cz - x*s + z*c]; };
+function boxP(o, w, h, d, x, y, z, ry){
+  const R = rotQ(x, z, ry), hw = w/2, hd = d/2;
+  const P = [R(-hw, y, -hd), R(hw, y, -hd), R(hw, y, hd), R(-hw, y, hd), R(-hw, y+h, -hd), R(hw, y+h, -hd), R(hw, y+h, hd), R(-hw, y+h, hd)];
+  for (const [a, b, c, e] of [[0,1,2,3],[4,7,6,5],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]]) quadP(o, P[a], P[b], P[c], P[e]);
+}
+function loftP(o, secs, cap){
+  const n = secs[0].length;
+  for (let s = 0; s < secs.length - 1; s++) for (let i = 0; i < n; i++){ const j = (i+1) % n; quadP(o, secs[s][i], secs[s][j], secs[s+1][j], secs[s+1][i]); }
+  if (cap){ const t = secs[secs.length - 1], c = [0, 0, 0]; for (const p of t){ c[0] += p[0]/n; c[1] += p[1]/n; c[2] += p[2]/n; } for (let i = 0; i < n; i++) o.push(...c, ...t[i], ...t[(i+1) % n]); }
+}
+// ---- plan polygons ([x, z] points)
+const area2 = P => { let s = 0; for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length]; s += a[0]*b[1] - b[0]*a[1]; } return s/2; };
+const bbP = P => { let a = [1e9, 1e9, -1e9, -1e9]; for (const p of P){ a[0] = Math.min(a[0], p[0]); a[1] = Math.min(a[1], p[1]); a[2] = Math.max(a[2], p[0]); a[3] = Math.max(a[3], p[1]); } return a; };
+const rectP = (x0, x1, z0, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+const cenP = P => P.reduce((s, p) => [s[0] + p[0]/P.length, s[1] + p[1]/P.length], [0, 0]);
+// offset a polygon: d > 0 insets, d < 0 grows it (mitred, mitre length clamped)
+function offP(P, d){
+  const n = P.length, s = area2(P) > 0 ? 1 : -1, L = [];
+  for (let i = 0; i < n; i++){ const a = P[i], b = P[(i+1) % n], ex = b[0]-a[0], ez = b[1]-a[1], l = Math.hypot(ex, ez) || 1; L.push([a[0] - ez/l*s*d, a[1] + ex/l*s*d, ex, ez]); }
+  const out = [];
+  for (let i = 0; i < n; i++){ const p = L[(i + n - 1) % n], q = L[i], den = p[2]*q[3] - p[3]*q[2];
+    if (Math.abs(den) < 1e-6){ out.push([q[0], q[1]]); continue; }
+    const t = ((q[0]-p[0])*q[3] - (q[1]-p[1])*q[2])/den; let x = p[0] + p[2]*t, z = p[1] + p[3]*t;
+    const ox = P[i][0], oz = P[i][1], dd = Math.hypot(x - ox, z - oz), mx = Math.abs(d)*2.5;
+    if (dd > mx){ x = ox + (x - ox)/dd*mx; z = oz + (z - oz)/dd*mx; }
+    out.push([x, z]); }
+  return out;
+}
+const outN = (P, i) => { const s = area2(P) > 0 ? 1 : -1, a = P[i], b = P[(i+1) % P.length], ex = b[0]-a[0], ez = b[1]-a[1], l = Math.hypot(ex, ez) || 1; return [ez/l*s, -ex/l*s]; };
+const triang = P => THREE.ShapeUtils.triangulateShape(P.map(p => new THREE.Vector2(p[0], p[1])), []);
+// clean a ring: drop near-duplicate and collinear vertices (OSM rings carry many)
+function cleanP(P, tol){
+  tol = tol || 0.25; let Q = P.filter((p, i) => Math.hypot(p[0] - P[(i + 1) % P.length][0], p[1] - P[(i + 1) % P.length][1]) > 0.05);
+  let ch = true;
+  while (ch && Q.length > 3){ ch = false;
+    for (let i = 0; i < Q.length; i++){ const a = Q[(i + Q.length - 1) % Q.length], b = Q[i], c = Q[(i + 1) % Q.length];
+      const ex = c[0] - a[0], ez = c[1] - a[1], L = Math.hypot(ex, ez) || 1, d = Math.abs((b[0] - a[0])*ez - (b[1] - a[1])*ex)/L;
+      if (d < tol){ Q.splice(i, 1); ch = true; break; } } }
+  return Q;
+}
+function prismP(o, P, y0, ytop, noTop){
+  const f = typeof ytop === 'function' ? ytop : () => ytop;
+  for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length]; quadP(o, [a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], f(b[0], b[1]), b[1]], [a[0], f(a[0], a[1]), a[1]]); }
+  if (!noTop) for (const t of triang(P)) for (const k of t){ const p = P[k]; o.push(p[0], f(p[0], p[1]), p[1]); }
+}
+const flatP = (o, P, y) => { for (const t of triang(P)) for (const k of t){ const p = P[k]; o.push(p[0], y, p[1]); } };
+// floor bands round a plan polygon every `step` m between y0 and y1 (vertical quads just proud of the wall)
+function bandsP(o, P, y0, y1, step, bh, off, edges){
+  off = off || 0.12;
+  for (let i = 0; i < P.length; i++){ if (edges && !edges(i)) continue;
+    const a = P[i], b = P[(i+1) % P.length]; if (Math.hypot(b[0]-a[0], b[1]-a[1]) < 0.3) continue; const [nx, nz] = outN(P, i);
+    for (let y = y0 + step; y < y1 - 0.3; y += step) quadP(o, [a[0]+nx*off, y, a[1]+nz*off], [b[0]+nx*off, y, b[1]+nz*off], [b[0]+nx*off, y+bh, b[1]+nz*off], [a[0]+nx*off, y+bh, a[1]+nz*off]);
+  }
+}
+// vertical strips standing `off` proud of the walls, about `sp` apart, `w` wide (dep > 0: little fins of that depth)
+function mullP(o, P, y0, y1, sp, w, off, edges, dep){
+  for (let i = 0; i < P.length; i++){ if (edges && !edges(i)) continue;
+    const a = P[i], b = P[(i+1) % P.length], ex = b[0]-a[0], ez = b[1]-a[1], L = Math.hypot(ex, ez); if (L < sp*0.6) continue;
+    const [nx, nz] = outN(P, i), n = Math.max(1, Math.round(L/sp)), ux = ex/L, uz = ez/L;
+    for (let k = 0; k <= n; k++){
+      const t = k/n, x = a[0] + ex*t + nx*off, z = a[1] + ez*t + nz*off, p = [x - ux*w/2, z - uz*w/2], q = [x + ux*w/2, z + uz*w/2];
+      if (dep){ const P2 = [[p[0], p[1]], [q[0], q[1]], [q[0] + nx*dep, q[1] + nz*dep], [p[0] + nx*dep, p[1] + nz*dep]]; prismP(o, P2, y0, y1, true); }
+      else quadP(o, [p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]]); }
+  }
+}
+// window slots centred in bays along every edge (bay `sp`), rows every `fh`
+function winsP(o, P, y0, y1, fh, sp, ww, wh, off, edges){
+  for (let i = 0; i < P.length; i++){ if (edges && !edges(i)) continue;
+    const a = P[i], b = P[(i+1) % P.length], ex = b[0]-a[0], ez = b[1]-a[1], L = Math.hypot(ex, ez); if (L < sp) continue;
+    const [nx, nz] = outN(P, i), n = Math.floor(L/sp), ux = ex/L, uz = ez/L, s0 = (L - n*sp)/2 + sp/2;
+    for (let y = y0; y + wh <= y1 + 0.01; y += fh) for (let k = 0; k < n; k++){
+      const s = s0 + k*sp, x = a[0] + ux*s + nx*off, z = a[1] + uz*s + nz*off;
+      quadP(o, [x - ux*ww/2, y, z - uz*ww/2], [x + ux*ww/2, y, z + uz*ww/2], [x + ux*ww/2, y + wh, z + uz*ww/2], [x - ux*ww/2, y + wh, z - uz*ww/2]); }
+  }
+}
+// vertical window strips (piers between): one dark strip per bay from y0 to y1, `ww` wide
+function stripsP(o, P, y0, y1, sp, ww, off, edges){
+  for (let i = 0; i < P.length; i++){ if (edges && !edges(i)) continue;
+    const a = P[i], b = P[(i+1) % P.length], ex = b[0]-a[0], ez = b[1]-a[1], L = Math.hypot(ex, ez); if (L < sp*0.9) continue;
+    const [nx, nz] = outN(P, i), n = Math.max(1, Math.floor(L/sp)), ux = ex/L, uz = ez/L, s0 = (L - n*sp)/2 + sp/2;
+    for (let k = 0; k < n; k++){ const s = s0 + k*sp, x = a[0] + ux*s + nx*off, z = a[1] + uz*s + nz*off;
+      quadP(o, [x - ux*ww/2, y0, z - uz*ww/2], [x + ux*ww/2, y0, z + uz*ww/2], [x + ux*ww/2, y1, z + uz*ww/2], [x - ux*ww/2, y1, z - uz*ww/2]); }
+  }
+}
+// edge frame: f(u, y, d) = point at distance u along edge i of P, height y, d proud of the wall (outwards)
+function edgeF(P, i, off){
+  const a = P[i], b = P[(i+1) % P.length], L = Math.hypot(b[0]-a[0], b[1]-a[1]) || 1, ux = (b[0]-a[0])/L, uz = (b[1]-a[1])/L, [nx, nz] = outN(P, i);
+  off = off || 0;
+  return {L, ux, uz, nx, nz, f:(u, y, d) => [a[0] + ux*u + nx*(off + (d || 0)), y, a[1] + uz*u + nz*(off + (d || 0))]};
+}
+const longest = P => { let bi = 0, bl = 0; for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length], l = Math.hypot(b[0]-a[0], b[1]-a[1]); if (l > bl){ bl = l; bi = i; } } return bi; };
+// the edge of P whose outward normal points most along (dx, dz)
+const edgeTo = (P, dx, dz) => { let bi = 0, bv = -1e9; for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length], l = Math.hypot(b[0]-a[0], b[1]-a[1]), n = outN(P, i), v = (n[0]*dx + n[1]*dz)*Math.min(1, l/6); if (v > bv){ bv = v; bi = i; } } return bi; };
+// a round-headed opening on an edge frame: rectangle to hs, semicircle above
+function archP(o, F, u, y0, w, hs, d){
+  const hw = w/2; quadP(o, F.f(u - hw, y0, d), F.f(u + hw, y0, d), F.f(u + hw, y0 + hs, d), F.f(u - hw, y0 + hs, d));
+  for (let k = 0; k < 6; k++){ const t0 = PI*k/6, t1 = PI*(k+1)/6;
+    triP(o, F.f(u, y0 + hs, d), F.f(u + Math.cos(t0)*hw, y0 + hs + Math.sin(t0)*hw, d), F.f(u + Math.cos(t1)*hw, y0 + hs + Math.sin(t1)*hw, d)); }
+}
+// a pointed (Gothic) opening on an edge frame
+function gothP(o, F, u, y0, w, hs, d){
+  const hw = w/2, ht = hw*1.25; quadP(o, F.f(u - hw, y0, d), F.f(u + hw, y0, d), F.f(u + hw, y0 + hs, d), F.f(u - hw, y0 + hs, d));
+  triP(o, F.f(u - hw, y0 + hs, d), F.f(u + hw, y0 + hs, d), F.f(u, y0 + hs + ht, d));
+}
+// engaged / free columns along edge frame F from u0 to u1 (n columns), standing `d` proud, shafts y0..y1 with base and capital blocks
+function colsP(oS, oT, F, u0, u1, n, d, y0, y1, r, seg){
+  for (let k = 0; k < n; k++){ const u = n === 1 ? (u0 + u1)/2 : lerp(u0, u1, k/(n - 1)), p = F.f(u, 0, d);
+    segP(oS, [p[0], y0 + r*0.5, p[2]], [p[0], y1 - r*0.6, p[2]], r, seg || 8, r*0.88);
+    boxP(oT, r*2.6, r*0.5, r*2.6, p[0], y0, p[2], Math.atan2(-F.uz, F.ux)); boxP(oT, r*2.5, r*0.6, r*2.5, p[0], y1 - r*0.6, p[2], Math.atan2(-F.uz, F.ux)); }
+}
+// cornice: a slab grown `out` beyond P from y to y + h (top capped)
+const corP = (o, P, y, h, out) => prismP(o, offP(P, -out), y, y + h);
+// a roof rising from P at y0 to P inset by `ins` at y1 (hip / pyramid frustum), capped
+function hipP(o, P, y0, y1, ins){ const Q = offP(P, ins); loftP(o, [P.map(p => [p[0], y0, p[1]]), Q.map(p => [p[0], y1, p[1]])], true); }
+// a stepped pyramid: n steps of height dh, each inset by dIn; returns the top ring
+function stepPyrP(o, P, y0, n, dh, dIn){ let Q = P; for (let i = 0; i < n; i++){ prismP(o, Q, y0 + i*dh, y0 + (i + 1)*dh); Q = offP(Q, dIn); } return Q; }
+// a masonry / curtain-wall block: walls, windows, optional piers, floor bands and a coping
+function blockP(B, P, y0, y1, o){
+  prismP(B.p(o.wall), P, y0, y1, o.noTop);
+  const wy0 = Math.max(y0, o.wy0 === undefined ? y0 : o.wy0) + (o.wd === undefined ? 1.0 : o.wd), wy1 = y1 - (o.wt === undefined ? 1.6 : o.wt);
+  if (o.win && wy1 - wy0 > 2) winsP(B.p(o.win), P, wy0, wy1, o.fh, o.sp, o.ww, o.wh, 0.06, o.edges);
+  if (o.strip && wy1 - wy0 > 2) stripsP(B.p(o.strip), P, wy0, wy1, o.sp, o.ww, 0.06, o.edges);
+  if (o.pier) mullP(B.p(o.pier), P, Math.max(y0, o.py0 === undefined ? y0 : o.py0), y1 - (o.pt || 0.6), o.psp || o.sp, o.pw || 0.5, 0, o.edges, o.pd || 0.3);
+  if (o.band) bandsP(B.p(o.band), P, Math.max(y0, o.by0 === undefined ? y0 : o.by0), y1 - 1, o.bstep || o.fh, o.bh || 0.35, o.bo || 0.08, o.edges);
+  if (o.cop) corP(B.p(o.cop), P, y1 - (o.ch || 0.8), o.ch || 0.8, o.co === undefined ? 0.3 : o.co);
+}
+// low-poly lamp (wrought-iron lantern) on a bracket: a dark cage with a glowing core
+function lanternP(B, cage, glow, p, h){ boxP(B.p(cage), 0.9, h*0.12, 0.9, p[0], p[1], p[2]); boxP(B.p(glow), 0.7, h*0.7, 0.7, p[0], p[1] + h*0.12, p[2]); boxP(B.p(cage), 1.1, h*0.1, 1.1, p[0], p[1] + h*0.82, p[2]); segP(B.p(cage), [p[0], p[1] + h*0.92, p[2]], [p[0], p[1] + h*1.2, p[2]], 0.12, 4, 0.02); }
+const ring3 = (P, y) => P.map(p => [p[0], y, p[1]]);
+// real neighbours the app would hide under a model's hull (their outlines share many vertices with the model's lot line):
+// rebuilt plainly at their app heights / OSM part tiers so no hole opens in the street wall (FD[k].nb = [h, ring, parts])
+function nbP(B, list){
+  const wall = {c:'#c3bcae', m:1, fh:3.6, cw:1.8}, win = {c:'#4b5156', m:1, fh:3.6, cw:1.8}, roof = {c:'#7a7874', m:0, lk:0.2};
+  for (const [h, R, parts] of list || []){
+    const P = parts && parts.length ? parts : [[0, h, R]];
+    for (const [b, t, Q] of P){ prismP(B.p(wall), Q, b > 1 ? b : -5, t); flatP(B.p(roof), Q, t + 0.02); if (t - b > 6) winsP(B.p(win), Q, Math.max(b, 0) + 3, t - 1, 3.6, 1.8, 1.1, 2.0, 0.05); }
+  }
+}
+const refL = (k, e, s) => { const r = PL[k].rot, c = Math.cos(r), sn = Math.sin(r); return [e*c - s*sn, e*sn + s*c]; };
+// scale a ring towards its centroid
+const shrinkP = (P, k) => { const c = cenP(P); return P.map(p => [c[0] + (p[0] - c[0])*k, c[1] + (p[1] - c[1])*k]); };
+// thin finial / pinnacle
+const pinP = (o, x, y, z, w, h) => { loftP(o, [ring3(rectP(x - w/2, x + w/2, z - w/2, z + w/2), y), ring3(rectP(x - 0.02, x + 0.02, z - 0.02, z + 0.02), y + h)], false); };
+// ---- ny50c helpers
+// parts of FD[k] with top t (and base b when given), cleaned
+const partsT = (D, t, b) => D.p.filter(p => Math.abs(p[1] - t) < 0.05 && (b === undefined || Math.abs(p[0] - b) < 0.05)).map(p => cleanP(p[2], 0.2));
+const partT = (D, t, b) => partsT(D, t, b)[0];
+// a curtain-wall block: glass walls (lit windows at night), vertical mullions every sp, floor bands every fh, coping
+function curtP(B, P, y0, y1, o){
+  prismP(B.p(o.gl), P, y0, y1, o.noTop);
+  if (o.mul){ mullP(B.p(o.mul), P, y0, y1 - 0.3, o.sp || 1.5, o.mw || 0.1, 0.02, o.edges, o.md === undefined ? 0.15 : o.md);
+    if (o.fh) bandsP(B.p(o.mul), P, y0, y1 - 0.3, o.fh, o.bh || 0.16, 0.03, o.edges); }
+  if (o.cop) prismP(B.p(o.cop), offP(P, -0.12), y1 - (o.ch || 1.0), y1 + (o.cu || 0.3), true);
+  if (!o.noTop && o.roof) flatP(B.p(o.roof), offP(P, 0.3), y1 + 0.03);
+}
+// glazed lobby band at the foot of a tower: recessed glass, piers in front
+function lobbyP(B, P, y1, lob, pier, sp, rec){
+  prismP(B.p(lob), offP(P, rec === undefined ? 0.8 : rec), -5, y1 + 0.1);
+  if (pier) mullP(B.p(pier), offP(P, 0.3), -5, y1, sp || 6, 0.7, -0.35, null, 0.45);
+}
+// barrel vault along local x from x0 to x1, centred on z = zc, half-span hw, springing at ys, crown at yt (n segments), walls not included
+function vaultP(o, x0, x1, zc, hw, ys, yt, n, ends){
+  n = n || 12; const rise = yt - ys, pts = [];
+  for (let i = 0; i <= n; i++){ const a = PI*i/n; pts.push([zc - Math.cos(a)*hw, ys + Math.sin(a)*rise]); }
+  for (let i = 0; i < n; i++){ const a = pts[i], b = pts[i + 1]; quadP(o, [x0, a[1], a[0]], [x1, a[1], a[0]], [x1, b[1], b[0]], [x0, b[1], b[0]]); }
+  if (ends) for (const x of [x0, x1]) for (let i = 0; i < n; i++){ const a = pts[i], b = pts[i + 1]; triP(o, [x, ys, zc], [x, a[1], a[0]], [x, b[1], b[0]]); }
+}
+// vertical cylinder / cone frustum (n sides) from (cx, y0, cz) radius r0 to y1 radius r1, capped top
+function cylP(o, cx, cz, y0, y1, r0, r1, n, cap){
+  n = n || 16; const R = (y, r) => { const a = []; for (let i = 0; i < n; i++){ const t = TAU*i/n; a.push([cx + Math.cos(t)*r, y, cz + Math.sin(t)*r]); } return a; };
+  loftP(o, [R(y0, r0), R(y1, r1)], cap !== false);
+}
+// arc polyline in plan: centre (cx, cz), radius r, angles a0..a1 (radians, 0 = +x, pi/2 = +z), n segments
+const arcP = (cx, cz, r, a0, a1, n) => { const a = []; for (let i = 0; i <= n; i++){ const t = a0 + (a1 - a0)*i/n; a.push([cx + Math.cos(t)*r, cz + Math.sin(t)*r]); } return a; };
+// a rectangle in the frame of an edge: along edge i of P from u0 to u1, from the wall out to depth d (d < 0 = inwards)
+function edgeRect(P, i, u0, u1, d0, d1){ const F = edgeF(P, i, 0); return [F.f(u0, 0, d0), F.f(u1, 0, d0), F.f(u1, 0, d1), F.f(u0, 0, d1)].map(p => [p[0], p[2]]); }
+// plain signage panel (no letters): a flat coloured panel standing off a wall
+function panelP(o, F, u, y, w, h, d){ quadP(o, F.f(u - w/2, y, d), F.f(u + w/2, y, d), F.f(u + w/2, y + h, d), F.f(u - w/2, y + h, d)); }
+// clip polygon P (convex or not) to the half-plane a*x + b*z <= c (Sutherland-Hodgman, one plane)
+function clipHP(P, a, b, c){
+  const out = [], n = P.length;
+  for (let i = 0; i < n; i++){ const p = P[i], q = P[(i + 1) % n], fp = a*p[0] + b*p[1] - c, fq = a*q[0] + b*q[1] - c;
+    if (fp <= 0) out.push(p);
+    if ((fp < 0 && fq > 0) || (fp > 0 && fq < 0)){ const t = fp/(fp - fq); out.push([p[0] + (q[0] - p[0])*t, p[1] + (q[1] - p[1])*t]); } }
+  return out;
+}
+const clipX = (P, x0, x1) => clipHP(clipHP(P, -1, 0, -x0), 1, 0, x1);
+const clipZ = (P, z0, z1) => clipHP(clipHP(P, 0, -1, -z0), 0, 1, z1);
+// cap a ring with holes at height y
+function capH(o, R, H, y){
+  if (!H || !H.length) return flatP(o, R, y);
+  const V = R.concat(...H), T = THREE.ShapeUtils.triangulateShape(R.map(p => new THREE.Vector2(p[0], p[1])), H.map(h => h.map(p => new THREE.Vector2(p[0], p[1]))));
+  for (const t of T) for (const k of t){ const p = V[k]; o.push(p[0], y, p[1]); }
+}
+// draw a setback stack (FD[k].st): walls of every tier ring (and its holes), the tier caps, and the facade treatment per tier:
+//   o.wall (wall material), o.win {fh, sp, ww, wh} punched windows (o.winM material), o.strip {sp, ww} window strips (o.stripM),
+//   o.mul {sp, w, d, fh} curtain mullions (o.mulM), o.cop {h, out} coping per tier (o.copM), o.roof (cap material), o.y0 (lowest y),
+//   o.from / o.to (tier y range to treat), o.minE (shortest edge that gets windows), o.f(tierIndex, y0, y1) -> per-tier overrides
+function stackP(B, st, o){
+  st.forEach(([y0, y1, rings], ti) => {
+    const q = o.f ? Object.assign({}, o, o.f(ti, y0, y1) || {}) : o; if (q.skip) return;
+    const ya = ti === 0 ? (q.y0 === undefined ? -5 : q.y0) : y0, wy0 = Math.max(ya, q.wy0 === undefined ? 0 : q.wy0);
+    for (const [R, H] of rings){
+      prismP(B.p(q.wall), R, ya, y1, true); for (const h of H) prismP(B.p(q.wall), h, ya, y1, true);
+      capH(B.p(q.roof || q.wall), R, H, y1 + 0.02);
+      const edges = i => { const a = R[i], b = R[(i + 1) % R.length]; return Math.hypot(b[0] - a[0], b[1] - a[1]) >= (q.minE || 3); };
+      const top = y1 - (q.cop ? q.cop.h : 0.6);
+      if (top - wy0 > 2.4){
+        if (q.win) winsP(B.p(q.winM), R, wy0 + (q.win.y0 || 1.0), top - 0.4, q.win.fh, q.win.sp, q.win.ww, q.win.wh, 0.06, edges);
+        if (q.strip) stripsP(B.p(q.stripM), R, wy0 + (q.strip.y0 || 1.0), top - (q.strip.yt || 0.8), q.strip.sp, q.strip.ww, 0.06, edges);
+        if (q.mul){ mullP(B.p(q.mulM), R, wy0, top, q.mul.sp, q.mul.w || 0.12, 0.02, edges, q.mul.d === undefined ? 0.15 : q.mul.d);
+          if (q.mul.fh) bandsP(B.p(q.mulM), R, wy0, top, q.mul.fh, q.mul.bh || 0.16, 0.03, edges); }
+        if (q.band) bandsP(B.p(q.bandM || q.wall), R, wy0, top, q.band.fh, q.band.bh, q.band.off || 0.09, edges);
+      }
+      if (q.cop) corP(B.p(q.copM), R, y1 - q.cop.h, q.cop.h, q.cop.out);
+    }
+  });
+}
+// the longest edge of P whose outward normal points along (dx, dz) within cos > mn
+const edgeBy = (P, dx, dz, mn) => { let bi = -1, bl = 0; for (let i = 0; i < P.length; i++){ const n = outN(P, i), a = P[i], b = P[(i+1) % P.length], l = Math.hypot(b[0]-a[0], b[1]-a[1]); if (n[0]*dx + n[1]*dz > (mn === undefined ? 0.7 : mn) && l > bl){ bl = l; bi = i; } } return bi < 0 ? edgeTo(P, dx, dz) : bi; };
+
+// ===== Metropolitan Life North Building / Eleven Madison (Harvey Wiley Corbett and D. Everett Waid; 1929-33 east half, 1937-40 west
+// half), 11-25 Madison Avenue: the full block between Madison Avenue, Park Avenue South, 24th and 25th Streets. 30 storeys, 137.5 m
+// to the roof (enwiki); the stump of a planned 100-storey tower, its bulk broken by many polygonal setbacks (1916 zoning). Clad
+// entirely in Alabama limestone with marble details; three-over-three sash windows, limestone grilles at the 2nd storey; four
+// three-storey vaulted corner entrances (loggias either side of each corner, a ribbed pier at the corner) and a middle entrance on
+// 24th Street (enwiki). Massing = the app's OSM building:part tiers (45, 60, 70, 99, 105, 120, 123, 132.5, 137.5 m). Window-bay
+// spacing (1.9 m) is an estimate from photos. Night: lit offices, the floodlit top tiers.
+// Frame: rot -29 deg; -x = Madison Avenue (Madison Square Park), +x = Park Avenue South, -z = 25th Street, +z = 24th Street.
+LANDMARKS.nymetlifenorth = {zh:'大都会人寿北楼', en:'Metropolitan Life North Building', cat:'old', r:75, h:137.5,
+  lt:{m:1, c:'#fff0d8', k:0.5}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.nymetlifenorth;
+  const lime = {c:'#d9d3c4', m:1, fh:4.2, cw:1.9}, lime2 = {c:'#cfc8b8', m:0, lk:0.9}, win = {c:'#4a5058', m:1, fh:4.2, cw:1.9}, mar = {c:'#c9a9a0', m:0, lk:0.7};
+  const lob = {c:'#3c3a36', glow:'#ffdcae', gk:0.5}, roof = {c:'#8a8780', m:0, lk:0.2};
+  stackP(B, D.st, {wall:lime, roof, strip:{sp:1.9, ww:1.05, y0:6.5, yt:1.4}, stripM:win, band:{fh:4.2, bh:0.55, off:0.09}, bandM:lime2,
+    cop:{h:0.9, out:0.25}, copM:lime2, wy0:0, minE:3.2,
+    f:(ti, y0, y1) => ti === 0 ? {strip:{sp:1.9, ww:1.05, y0:15.5, yt:1.4}} : y1 >= 137 ? {strip:{sp:1.9, ww:0.8, y0:0.8, yt:1.2}} : null});
+  // base: the three-storey corner loggias (ribbed pier at each corner, a vaulted opening either side) and the 24th Street entrance
+  const L = cleanP(D.st[0][2][0][0]);
+  prismP(B.p(lime2), offP(L, -0.25), -5, 1.0, true); corP(B.p(lime2), L, 14.6, 0.9, 0.35);
+  for (let i = 0; i < L.length; i++){
+    const F = edgeF(L, i, 0.1), F2 = edgeF(L, (i + L.length - 1) % L.length, 0.1);
+    archP(B.p(lob), F, 6.2, 0.2, 7.6, 8.4, 0.05); archP(B.p(lob), F2, F2.L - 6.2, 0.2, 7.6, 8.4, 0.05);
+    for (const du of [1.4, 11.0]){ const p = F.f(du, 0, 0.35); boxP(B.p(lime2), 1.6, 14.4, 0.8, p[0], 0, p[2], Math.atan2(-F.uz, F.ux)); }
+    for (const du of [1.4, 11.0]){ const p = F2.f(F2.L - du, 0, 0.35); boxP(B.p(lime2), 1.6, 14.4, 0.8, p[0], 0, p[2], Math.atan2(-F2.uz, F2.ux)); }
+    // ground-floor multi-pane windows between the loggias
+    winsP(B.p(win), [F.f(13, 0, 0), F.f(F.L - 13, 0, 0)].map(p => [p[0], p[2]]).concat([F.f(F.L - 13, 0, -1), F.f(13, 0, -1)].map(p => [p[0], p[2]])), 1.6, 5.5, 4.2, 3.8, 2.6, 3.6, 0.07, j => j === 0);
+    // 2nd-storey limestone grilles
+    bandsP(B.p(lime2), L, 6.4, 7.6, 0.6, 0.18, 0.12, j => j === i);
+  }
+  { const i = edgeTo(L, 0, 1), F = edgeF(L, i, 0.1); archP(B.p(lob), F, F.L/2, 0.2, 6.0, 7.8, 0.05);
+    for (const du of [-4.2, 4.2]){ const p = F.f(F.L/2 + du, 0, 0.4); boxP(B.p(mar), 1.2, 10.5, 0.9, p[0], 0, p[2], Math.atan2(-F.uz, F.ux)); } }
+  B.flush(g);
+  return g; }};
+place('nymetlifenorth');
+
+// ===== 111 Eighth Avenue (Port Authority Commerce Building / Union Inland Terminal #1; Lusby Simpson of Abbott, Merkt & Co., 1932): the full block
+// between Eighth and Ninth Avenues, 15th and 16th Streets; 15 storeys (enwiki; OSM 18 levels), floors of nearly 4 acres with
+// 14.5 ft (4.4 m) ceilings; walls largely brick on granite bases, the first two storeys limestone, terracotta copings and finials;
+// penthouse floors at either end and a rooftop helipad (enwiki). As a freight terminal it rises with few setbacks: massing = the
+// app's OSM part tiers (main block 74 m, edge tiers 41-71 m, the end penthouses 77-84 m). Brick colour (buff) and the pier rhythm
+// are from photos (estimates). Night: lit floors, the penthouses floodlit.
+// Frame: rot -28.9 deg; -x = Ninth Avenue, +x = Eighth Avenue, -z = 16th Street, +z = 15th Street.
+LANDMARKS.ny111eighth = {zh:'第八大道111号', en:'111 Eighth Avenue', cat:'old', r:130, h:84,
+  lt:{m:1, c:'#fff2dc', k:0.45}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.ny111eighth;
+  const brick = {c:'#bba68a', m:1, fh:4.9, cw:2.2}, pier = {c:'#a99377', m:0, lk:0.6}, win = {c:'#454a4f', m:1, fh:4.9, cw:2.2}, lime = {c:'#d7cfbe', m:0, lk:0.8};
+  const gran = {c:'#8d8a85', m:0, lk:0.5}, tc = {c:'#cdbb9c', m:0, lk:0.8}, lob = {c:'#3d3b38', glow:'#ffe2b8', gk:0.4}, roof = {c:'#77736c', m:0, lk:0.2};
+  stackP(B, D.st, {wall:brick, roof, strip:{sp:3.2, ww:1.35, y0:1.0, yt:1.0}, stripM:win, band:{fh:4.9, bh:1.4, off:0.09}, bandM:brick,
+    cop:{h:1.0, out:0.3}, copM:tc, wy0:10.2, minE:3.5});
+  const L = cleanP(D.st[0][2][0][0]);
+  // granite base and the two limestone storeys with shop windows and loading bays
+  prismP(B.p(gran), offP(L, -0.2), -5, 1.4, true); prismP(B.p(lime), offP(L, -0.12), 1.4, 10.2, true); corP(B.p(tc), L, 9.8, 0.8, 0.4);
+  winsP(B.p(lob), offP(L, -0.12), 1.8, 9.0, 8.0, 6.4, 5.0, 3.8, 0.06); winsP(B.p(win), offP(L, -0.12), 6.6, 9.4, 8.0, 6.4, 5.0, 2.4, 0.08);
+  // brick piers every second bay up the long fronts (to the edge-tier tops) and the terracotta finials along the copings
+  mullP(B.p(pier), L, 10.2, 40.4, 6.4, 0.9, 0, i => edgeF(L, i).L > 30, 0.35);
+  for (const [y0, y1, rings] of D.st) if (y1 >= 68) for (const [R] of rings){ const P = cleanP(R, 0.4);
+    for (const p of P){ boxP(B.p(tc), 0.9, 1.8, 0.9, p[0], y1, p[1]); pinP(B.p(tc), p[0], y1 + 1.8, p[1], 0.7, 1.4); } }
+  B.flush(g);
+  return g; }};
+place('ny111eighth');
+
+// ===== American Copper Buildings / The Copper (SHoP Architects for JDS, 2014-18), 626 First Avenue: two residential towers on the
+// former Kips Bay Generating Station lot, the West Tower 540 ft (164.6 m, 48 floors) and the East Tower 470 ft (143.3 m) (enwiki);
+// north and south elevations clad in copper (staggered panels in patterns that radiate from the sky bridge), east and west
+// elevations floor-to-ceiling glass; the towers are shaped to appear to bend towards each other ("dance"); a three-storey glass
+// sky bridge (floors 27-29, 100 ft long, glass with an aluminium mesh interlayer that reads as opaque) links them, private terraces
+// on its roof; the copper starts about 20 ft (6 m) above the ground (enwiki). Plans, roof and bridge levels = the OSM parts (West
+// 154 m + roof box 164.7 m, East 132.5 m + roof box 143.1 m, bridge 82-93.6 m). The size of the bend (4.5 m at the bridge, easing
+// out 40 m below and 30 m above it) is an estimate from photos. Night: lit flats, the bridge glowing.
+// Frame: rot -29 deg; the West Tower at -x / -z, the East Tower at +x / +z, -z = 36th Street, +z = 35th Street, +x = the FDR Drive.
+LANDMARKS.nycopper = {zh:'美国铜楼', en:'American Copper Buildings', cat:'new', r:62, h:164.6,
+  lt:{m:1, c:'#ffe9cf', k:0.5}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.nycopper;
+  const cu = {c:'#9a5c3e', m:1, fh:3.05, cw:1.6}, cu2 = {c:'#7c4a33', m:0, lk:0.5}, cu3 = {c:'#b0714d', m:0, lk:0.5};
+  const gl = {c:'#5c6a72', m:1, fh:3.05, cw:1.5}, mul = {c:'#3a3f43', m:0, lk:0.3}, brg = {c:'#8d9396', m:1, fh:3.8, cw:2.0, glow:'#ffe2bb', gk:0.18};
+  const lob = {c:'#3f4448', glow:'#fff0d8', gk:0.45}, stone = {c:'#9c968c', m:0, lk:0.4}, roof = {c:'#6c6a66', m:0, lk:0.2};
+  const YB0 = 82, YB1 = 93.6, A = 4.5;
+  // bend profile of a tower's inner (facing) end: 0 below YB0 - 40, A from YB0 to YB1, back to 0 at YB1 + 30
+  const bend = y => y <= YB0 - 40 ? 0 : y < YB0 ? A*(y - YB0 + 40)/40 : y <= YB1 ? A : y < YB1 + 30 ? A*(1 - (y - YB1)/30) : 0;
+  const YS = [0, 6, YB0 - 40, YB0, YB1, YB1 + 30];
+  function tower(x0, x1, z0, z1, H, sgn, mech, Hm){
+    // sgn = +1: the inner end is at x1 (West Tower), -1: at x0 (East Tower)
+    const ys = YS.concat([H]).filter(y => y <= H).sort((a, b) => a - b), sec = y => { const d = bend(y)*sgn; return sgn > 0 ? rectP(x0, x1 + d, z0, z1) : rectP(x0 + d, x1, z0, z1); };
+    for (let i = 0; i < ys.length - 1; i++){ const ya = Math.max(ys[i], 6), yb = ys[i + 1]; if (yb <= 6) continue;
+      const Pa = sec(ya), Pb = sec(yb);
+      // copper long faces (z0 / z1 = north / south), glass ends
+      const face = (i0, i1, mat) => quadP(B.p(mat), [Pa[i0][0], ya, Pa[i0][1]], [Pa[i1][0], ya, Pa[i1][1]], [Pb[i1][0], yb, Pb[i1][1]], [Pb[i0][0], yb, Pb[i0][1]]);
+      face(0, 1, cu); face(2, 3, cu); face(1, 2, gl); face(3, 0, gl); }
+    // glass ends: mullions every 1.5 m (straight part), floor bands; copper faces: staggered panel bands in two tones
+    for (let y = 6 + 3.05; y < H - 1; y += 3.05){ const P = sec(y); prismP(B.p(mul), offP(P, -0.05), y - 0.12, y + 0.12, true);
+      const k = Math.round((y - 6)/3.05);
+      for (const [za, s] of [[z0, -1], [z1, 1]]){ const xa = P[0][0], xb = P[1][0], L = xb - xa, n = Math.floor(L/3.2);
+        for (let j = 0; j < n; j++){ if ((j*7 + k*3) % 5 > 1) continue; const u = xa + (j + 0.5)*L/n, w = L/n*0.9;
+          quadP(B.p((j + k) % 2 ? cu2 : cu3), [u - w/2, y + 0.15, za + s*0.06], [u + w/2, y + 0.15, za + s*0.06], [u + w/2, y + 2.9, za + s*0.06], [u - w/2, y + 2.9, za + s*0.06]); } } }
+    { const P = sec(H); flatP(B.p(roof), P, H + 0.02); prismP(B.p(cu2), offP(P, -0.1), H - 1.2, H + 1.0, true); }
+    // the glass base below the copper (6 m) and the roof box
+    { const P = sec(0); prismP(B.p(lob), offP(P, 0.6), -5, 6.1); prismP(B.p(stone), offP(P, -0.05), 5.4, 6.4, true); mullP(B.p(mul), P, -5, 6, 4.5, 0.6, -0.3, null, 0.35); }
+    prismP(B.p(cu2), mech, H, Hm); flatP(B.p(roof), mech, Hm + 0.02); prismP(B.p(cu3), offP(mech, -0.15), Hm - 1.0, Hm + 0.4, true);
+  }
+  tower(-52.45, 1.95, -22.76, -4.44, 154, 1, cleanP(partT(D, 164.7)), 164.6);
+  tower(1.8, 47.5, 6.1, 26.5, 132.5, -1, cleanP(partT(D, 143.1)), 143.3);
+  // the sky bridge: three storeys between the facing ends, glass that reads opaque, terrace rail on top
+  { const BR = cleanP(partT(D, 93.6, 82)), Q = offP(BR, 0.3);
+    prismP(B.p(brg), Q, YB0, YB1); mullP(B.p(mul), Q, YB0, YB1, 1.5, 0.08, 0.02, null, 0.1); bandsP(B.p(mul), Q, YB0, YB1, 3.85, 0.2, 0.03);
+    prismP(B.p(mul), offP(Q, -0.1), YB1, YB1 + 1.1, true); }
+  B.flush(g);
+  return g; }};
+place('nycopper');
+
+// ===== Macy's Herald Square (R. H. Macy & Co. Store; De Lemos & Cordes 1901-02, one storey added 1910; Seventh Avenue section by
+// Robert D. Kohn 1922-24 with later additions): almost the whole block between Broadway, Seventh Avenue, 34th and 35th Streets,
+// except the small corner buildings at 34th / Broadway (5 storeys) and 35th / Seventh. NRHP nomination (NHL 1978): the Broadway
+// section 9 storeys + 1 (1910), red brick on storeys 4-7, stone on 8-9 with round-arched Palladian windows on each exposed side,
+// brick top storey, seven projecting hexagonal bays on each of the middle three floors of the Broadway front; the Seventh Avenue
+// section 20 storeys, walls uniform for 13 floors then recessed irregularly through the next 7, red brick 5th-13th, grey-painted
+// brick above; a grey three-to-four-storey stone base on all sides but 35th Street (all brick, freight entrances); entrances under
+// large metal awnings; the 34th Street main entrance between two red marble pillars, a bronze clock and two pairs of caryatids
+// above. Estimates (not published): the split between the two sections (x = -20), the heights (Broadway section 50.8 m = the OSM
+// tag; Seventh Avenue section 61 m at the 13th floor, 92 m at the 20th) and the setback depths. Store signage = plain dark panels
+// (no name, no star). Night: lit floors, the floodlit Broadway front and the glowing show windows.
+// Frame: rot -29 deg; -x = Seventh Avenue, +x = Broadway / Herald Square, -z = 35th Street, +z = 34th Street.
+LANDMARKS.nymacys = {zh:'梅西百货先驱广场店', en:"Macy's Herald Square", cat:'old', r:124, h:92,
+  lt:{m:1, c:'#fff0d6', k:0.5}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.nymacys;
+  const red = {c:'#9b4f3d', m:1, fh:4.8, cw:2.0}, grey = {c:'#a9a7a1', m:1, fh:4.4, cw:2.0}, stone = {c:'#c8c3b6', m:1, fh:4.8, cw:2.0}, stone2 = {c:'#bdb7a8', m:0, lk:0.9};
+  const base = {c:'#a8a59d', m:0, lk:0.7}, marble = {c:'#8e4a43', m:0, lk:0.6}, win = {c:'#3e4246', m:1, fh:4.8, cw:2.0}, show = {c:'#4a4a45', glow:'#ffe6c0', gk:0.6};
+  const awn = {c:'#2f3133', m:0, lk:0.3}, panel = {c:'#3a3c3e', m:0, lk:0.6}, bronze = {c:'#6b5a3a', m:0, lk:0.6}, roof = {c:'#76736d', m:0, lk:0.2};
+  const L = cleanP(D.r, 0.5), XS = -20, YBw = 50.8, YB = 17.2;
+  const BW = clipX(L, XS, 200), SA = clipX(L, -200, XS);
+  // ---- the stone base (3-4 storeys) round the south, east and west fronts; brick on 35th Street
+  prismP(B.p(base), L, -5, YB, true);
+  const eN = i => { const n = outN(L, i); return n[1] < -0.7; };
+  winsP(B.p(show), offP(L, -0.06), 0.5, 5.4, 6, 4.2, 3.4, 4.6, 0.04, i => !eN(i));
+  winsP(B.p(win), offP(L, -0.06), 6.6, YB - 0.8, 3.6, 2.1, 1.4, 2.4, 0.04);
+  corP(B.p(stone2), L, YB - 0.8, 0.9, 0.35);
+  // ---- Broadway section: brick storeys 4-7, stone 8-9 (Palladian arches), brick 10th storey (1910), cornice
+  prismP(B.p(red), BW, YB, 36.4, true); prismP(B.p(stone), BW, 36.4, 46.0, true); prismP(B.p(red), BW, 46.0, YBw); flatP(B.p(roof), BW, YBw + 0.03);
+  const eSA = i => { const a = BW[i], b = BW[(i + 1) % BW.length]; return !(Math.abs(a[0] - XS) < 0.5 && Math.abs(b[0] - XS) < 0.5); };
+  winsP(B.p(win), BW, YB + 0.8, 35.8, 4.8, 2.0, 1.25, 2.6, 0.06, eSA);
+  for (let i = 0; i < BW.length; i++){ if (!eSA(i)) continue; const F = edgeF(BW, i, 0.06), n = Math.floor(F.L/4.0);
+    for (let k = 0; k < n; k++) archP(B.p(win), F, (k + 0.5)*F.L/n, 38.0, 2.0, 4.6, 0); }
+  winsP(B.p(win), BW, 46.8, YBw - 1.2, 4.0, 2.0, 1.25, 2.0, 0.06, eSA);
+  corP(B.p(stone2), BW, 36.0, 0.8, 0.3); corP(B.p(stone2), BW, 45.4, 1.0, 0.7); corP(B.p(stone2), BW, YBw - 0.6, 0.8, 0.5);
+  // seven projecting hexagonal bays on each of the middle three floors of the Broadway front
+  { const i = edgeBy(BW, 1, 0), F = edgeF(BW, i, 0); const n = 7;
+    for (let k = 0; k < n; k++){ const u = (k + 0.5)*F.L/n, w = 3.2, d = 0.9;
+      const Q = [F.f(u - w/2, 0, 0), F.f(u + w/2, 0, 0), F.f(u + w/2 - 0.7, 0, d), F.f(u - w/2 + 0.7, 0, d)].map(p => [p[0], p[2]]);
+      prismP(B.p(stone), Q, 22.0, 36.0); winsP(B.p(win), Q, 22.6, 35.6, 4.8, 1.8, 1.1, 2.6, 0.05, j => j === 1); }
+    // the store sign facing Herald Square: a plain dark panel above the cornice
+    panelP(B.p(panel), F, F.L/2, YBw + 0.2, 26, 6.5, 0.5); }
+  // ---- Seventh Avenue section: 13 uniform floors (red brick 5-13), then recessed irregularly to the 20th (grey-painted brick)
+  const Y13 = 61, FH = 4.4;
+  prismP(B.p(red), SA, YB, Y13);
+  const eE = i => { const a = SA[i], b = SA[(i + 1) % SA.length]; return !(Math.abs(a[0] - XS) < 0.5 && Math.abs(b[0] - XS) < 0.5); };
+  winsP(B.p(win), SA, YB + 0.8, Y13 - 1.2, FH, 2.0, 1.25, 2.4, 0.06, eE); corP(B.p(stone2), SA, Y13 - 0.8, 0.8, 0.35);
+  const bb = bbP(SA), T1 = rectP(bb[0] + 4.5, XS, bb[1] + 4.0, bb[3] - 4.5), T2 = rectP(bb[0] + 9.5, XS - 6, bb[1] + 9.0, bb[3] - 9.5), T3 = rectP(bb[0] + 16, XS - 14, bb[1] + 15, bb[3] - 16);
+  const tiers = [[T1, Y13, Y13 + 2*FH], [T2, Y13 + 2*FH, Y13 + 5*FH], [T3, Y13 + 5*FH, 92]];
+  for (const [T, y0, y1] of tiers){ prismP(B.p(grey), T, y0, y1); flatP(B.p(roof), T, y1 + 0.03); winsP(B.p(win), T, y0 + 0.8, y1 - 1.0, FH, 2.0, 1.25, 2.3, 0.06);
+    corP(B.p(stone2), T, y1 - 0.6, 0.6, 0.25); }
+  flatP(B.p(roof), SA, Y13 + 0.02);
+  // ---- 34th Street entrances: metal awnings; the main entrance (red marble pillars, round arch, bronze clock, two pairs of figures)
+  { const i = edgeBy(L, 0, 1), F = edgeF(L, i, 0); const x0 = L[i][0], ux = F.ux;
+    const at = x => (x - x0)/ux;   // distance along the 34th Street edge for a given x
+    const XM = (XS + 99)/2;
+    for (const x of [XS + 14, XM, 99 - 14, -88, -64, -41, XS - 6]){ const u = at(x), w = x === XM ? 14 : 9;
+      const Q = [F.f(u - w/2, 0, 0.1), F.f(u + w/2, 0, 0.1), F.f(u + w/2, 0, 3.0), F.f(u - w/2, 0, 3.0)].map(p => [p[0], p[2]]);
+      prismP(B.p(awn), Q, 4.9, 5.5); }
+    const u = at(XM);
+    for (const du of [-4.0, 4.0]){ const p = F.f(u + du, 0, 0.6); boxP(B.p(marble), 1.4, 7.0, 1.2, p[0], 0, p[2], Math.atan2(-F.uz, F.ux)); }
+    archP(B.p(show), F, u, 0.3, 6.0, 3.2, 0.12); segP(B.p(stone2), F.f(u - 5, 7.4, 0.8), F.f(u + 5, 7.4, 0.8), 0.45, 4);
+    { const c = F.f(u, 9.4, 0.5); const q = []; for (let k = 0; k < 12; k++){ const a0 = TAU*k/12, a1 = TAU*(k + 1)/12;
+        triP(q, F.f(u, 9.4, 0.55), F.f(u + Math.cos(a0)*1.1, 9.4 + Math.sin(a0)*1.1, 0.55), F.f(u + Math.cos(a1)*1.1, 9.4 + Math.sin(a1)*1.1, 0.55)); }
+      B.p(bronze).push(...q); }
+    for (const du of [-3.6, -2.6, 2.6, 3.6]){ const p = F.f(u + du, 7.9, 0.7); segP(B.p(stone2), [p[0], 7.9, p[2]], [p[0], 10.6, p[2]], 0.32, 6, 0.24); } }
+  // the corner buildings at 34th / Broadway and 35th / Seventh and a small shed (not Macy's; the hull would hide them): plain rebuilds
+  nbP(B, D.nb);
+  B.flush(g);
+  return g; }};
+place('nymacys');
+
+// ===== 5 Times Square (Kohn Pedersen Fox, 2002), Seventh Avenue at 41st Street: 38 storeys, 175.3 m to the roof (enwiki); a slab of
+// reflective-glass curtain wall with setback sections to the north and east; the 42nd Street Development rules put electronic
+// billboards over much of the 2nd-4th storeys, up to the 7th storey at the north-east corner (enwiki) - here abstract colour fields.
+// Massing = the app's OSM part tiers (175.5, 166.5, 163, 145, 100, 30 and 15 m). Night: lit offices, glowing screens.
+// Frame: rot -28.3 deg; +x = Seventh Avenue, -z = 41st Street, +z = 40th Street.
+LANDMARKS.ny5ts = {zh:'时代广场5号', en:'5 Times Square', cat:'new', r:41, h:175.3,
+  lt:{m:1, c:'#e9f1ff', k:0.5}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.ny5ts;
+  const gl = {c:'#6f8291', m:1, fh:4.1, cw:1.5}, mul = {c:'#a9b3ba', m:0, lk:0.4}, roof = {c:'#6f7376', m:0, lk:0.2}, lob = {c:'#46525c', glow:'#fff1dc', gk:0.45};
+  const scr = [{c:'#283b6a', glow:'#3d7bff', gk:0.9}, {c:'#5a2340', glow:'#ff4f8b', gk:0.9}, {c:'#2d4b2e', glow:'#52e07a', gk:0.8}];
+  stackP(B, D.st, {wall:gl, roof, mul:{sp:1.5, w:0.1, d:0.12, fh:4.1}, mulM:mul, cop:{h:1.2, out:0.1}, copM:mul, wy0:6});
+  const L = cleanP(D.st[0][2][0][0], 0.4); lobbyP(B, L, 5.8, lob, mul, 6.5, 0.6);
+  // screens on the 2nd-4th storeys of the Seventh Avenue and 41st Street fronts, to the 7th storey at the corner
+  { const iE = edgeBy(L, 1, 0), iN = edgeBy(L, 0, -1), FE = edgeF(L, iE, 0.4), FN = edgeF(L, iN, 0.4);
+    for (let k = 0, u = 1; u < FE.L - 4; k++, u += 9) panelP(B.p(scr[k % 3]), FE, u + 4, 5.2, 8.4, 11.6, 0);
+    for (let k = 1, u = 1; u < FN.L - 4; k++, u += 9) panelP(B.p(scr[k % 3]), FN, u + 4, 5.2, 8.4, 11.6, 0);
+    // the corner sign column (to the 7th storey) at the north-east corner (+x / -z)
+    const c = L.reduce((a, p) => p[0] - p[1] > a[0] - a[1] ? p : a, L[0]), a = L[iE], uE = (c[0] - a[0])*FE.ux + (c[1] - a[1])*FE.uz;
+    panelP(B.p(scr[1]), FE, uE < FE.L/2 ? 3 : FE.L - 3, 16.8, 5.6, 12.4, 0.1); }
+  B.flush(g);
+  return g; }};
+place('ny5ts');
+
+// ===== Eleven Times Square (Dan Kaplan of FXFowle, 2011), Eighth Avenue at 41st Street: 40 storeys, 183.2 m to the top, top floor
+// 161.5 m (enwiki); floor-to-ceiling glass with a stepped, faceted corner and private terraces. Massing = the app's OSM part tiers
+// (183, 168, 157, 145, 50, 40, 32 m). Night: lit offices.
+// Frame: rot -29 deg; -x = Eighth Avenue, -z = 42nd Street side, +z = 41st Street.
+LANDMARKS.ny11ts = {zh:'时代广场11号', en:'11 Times Square', cat:'new', r:53, h:183.2,
+  lt:{m:1, c:'#eaf2ff', k:0.5}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.ny11ts;
+  const gl = {c:'#7d93a3', m:1, fh:4.2, cw:1.5}, gl2 = {c:'#5d7282', m:1, fh:4.2, cw:1.5}, mul = {c:'#c6ced3', m:0, lk:0.45}, roof = {c:'#6f7376', m:0, lk:0.2};
+  const lob = {c:'#46525c', glow:'#fff1dc', gk:0.45};
+  stackP(B, D.st, {wall:gl, roof, mul:{sp:1.5, w:0.09, d:0.1, fh:4.2}, mulM:mul, cop:{h:1.0, out:0.08}, copM:mul, wy0:7,
+    f:(ti, y0, y1) => y0 >= 145 && y1 <= 168 ? {wall:gl2} : null});
+  for (const [R] of D.st[0][2]) lobbyP(B, cleanP(R, 0.4), 6.8, lob, mul, 6.0, 0.6);
+  nbP(B, D.nb);   // the AMC Empire 25 block on 42nd Street, inside the L-plan's hull: plain rebuild
+  // parapet frame round the 183 m top
+  { const T = cleanP(D.st[D.st.length - 1][2][0][0]); prismP(B.p(mul), offP(T, -0.1), 181.6, 183.2, true); }
+  B.flush(g);
+  return g; }};
+place('ny11ts');
+
+// ===== Bush Tower (Helmle & Corbett, 1916-18; 41st Street wing 1921), 130-132 West 42nd Street: 30 storeys (29 counting the double-
+// height top storey), 132 m to the roof (enwiki). Neo-Gothic: the shaft rises to the 22nd floor only 50 ft (15.2 m) wide on 42nd
+// Street and 90 ft (27.4 m) deep, a recessed light court in the middle of the east front; above it a six-storey octagonal shaft
+// set back from all sides and a two-storey roof pavilion under a copper mansard roof hiding the water tower; trompe-l'oeil brick
+// "ribs" give a false shade pattern; the ten-storey 41st Street wing has a light court on its eastern lot line and a penthouse
+// (enwiki). Storey heights (4.25 m) and the octagon inset (2.6 m) are estimates. Night: lit offices, the floodlit crown.
+// Frame: rot -29 deg; -z = 42nd Street, +z = 41st Street; the tower is at -z, x -3..12 (the wing = sub-key nybushtower_b).
+LANDMARKS.nybushtower = {zh:'布什大厦', en:'Bush Tower', cat:'old', r:42, h:132,
+  lt:{m:1, c:'#fff0d8', k:0.5}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.nybushtower;
+  const brick = {c:'#8f5d47', m:1, fh:4.25, cw:1.6}, rib = {c:'#a97a62', m:0, lk:0.6}, shade = {c:'#6f4636', m:0, lk:0.4}, tc = {c:'#d8cfbd', m:0, lk:0.9};
+  const win = {c:'#3c4146', m:1, fh:4.25, cw:1.6}, cu = {c:'#5f8a76', m:0, lk:0.6}, lob = {c:'#3c3a36', glow:'#ffdcae', gk:0.45}, roof = {c:'#76736d', m:0, lk:0.2};
+  const T = rectP(-3.0, 12.17, -35.3, -7.9), Y22 = 94;
+  // the shaft (light court on the east front) and the 41st Street wing
+  prismP(B.p(brick), T, -5, Y22);
+  { const Q = rectP(-2.9, 12.17, -7.95, -1.0); prismP(B.p(brick), Q, -5, 42.5, true); flatP(B.p(roof), Q, 42.53); winsP(B.p(win), Q, 4, 41, 4.1, 1.9, 1.05, 2.3, 0.06, i => outN(Q, i)[0] > 0.7); }
+  { const C = rectP(9.6, 12.25, -25.5, -17.0); prismP(B.p(shade), C, 14, Y22 - 4, true); }
+  winsP(B.p(win), T, 6, Y22 - 1.5, 4.25, 1.9, 1.05, 2.4, 0.06);
+  mullP(B.p(rib), T, 6, Y22 - 1, 1.9, 0.35, 0, i => true, 0.28); mullP(B.p(shade), T, 6, Y22 - 1, 1.9, 0.18, 0.28, i => true, 0.06);
+  prismP(B.p(tc), offP(T, -0.2), -5, 6.0, true); corP(B.p(tc), T, Y22 - 1.2, 1.2, 0.5);
+  { const i = edgeBy(T, 0, -1), F = edgeF(T, i, 0.1); gothP(B.p(lob), F, F.L/2, 0.2, 3.6, 3.6, 0.05); }
+  // the octagonal crown shaft (six storeys), the two-storey pavilion and the copper mansard
+  const oct = (cx, cz, wx, wz, ch) => [[cx - wx + ch, cz - wz], [cx + wx - ch, cz - wz], [cx + wx, cz - wz + ch], [cx + wx, cz + wz - ch], [cx + wx - ch, cz + wz], [cx - wx + ch, cz + wz], [cx - wx, cz + wz - ch], [cx - wx, cz - wz + ch]];
+  const cx = 4.58, cz = -21.6, O1 = oct(cx, cz, 5.0, 11.1, 2.6), O2 = oct(cx, cz, 4.2, 8.2, 2.2);
+  flatP(B.p(roof), T, Y22 + 0.02);
+  prismP(B.p(brick), O1, Y22, Y22 + 25.5); winsP(B.p(win), O1, Y22 + 1, Y22 + 24.5, 4.25, 1.9, 1.0, 2.5, 0.06);
+  mullP(B.p(rib), O1, Y22, Y22 + 25, 1.9, 0.35, 0, null, 0.3);
+  for (const p of O1) pinP(B.p(tc), p[0], Y22 + 25.5, p[1], 0.9, 3.0);
+  corP(B.p(tc), O1, Y22 + 24.6, 0.9, 0.3);
+  prismP(B.p(tc), O2, Y22 + 25.5, 126.2); winsP(B.p(win), O2, Y22 + 26.5, 125.6, 7.0, 2.0, 1.2, 5.0, 0.06); corP(B.p(tc), O2, 125.6, 0.6, 0.3);
+  hipP(B.p(cu), O2, 126.2, 132, 2.6);
+  B.flush(g);
+  return g; }};
+place('nybushtower');
+// the ten-storey 41st Street wing (1921) with its light court on the eastern lot line and the penthouse (enwiki; 42.5 m and the
+// penthouse size are estimates): sub-key, label:false, same placement as the tower.
+LANDMARKS.nybushtower_b = {zh:'布什大厦41街翼楼', en:'Bush Tower (41st Street wing)', cat:'old', r:42, h:46.5, label:false,
+  lt:{m:1, c:'#fff0d8', k:0.5}, build(){
+  const g = new THREE.Group(), B = mkB();
+  const brick = {c:'#8f5d47', m:1, fh:4.25, cw:1.6}, shade = {c:'#6f4636', m:0, lk:0.4}, tc = {c:'#d8cfbd', m:0, lk:0.9}, win = {c:'#3c4146', m:1, fh:4.25, cw:1.6};
+  const roof = {c:'#76736d', m:0, lk:0.2};
+  const W = [[12.17, 25.29], [-18.03, 25.41], [-18.08, 7.97], [-15.24, 7.96], [-15.27, -1.0], [12.17, -1.0]];
+  prismP(B.p(brick), W, -5, 42.5); flatP(B.p(roof), W, 42.53); winsP(B.p(win), W, 4, 41, 4.1, 1.9, 1.05, 2.3, 0.06); corP(B.p(tc), W, 41.8, 0.7, 0.3);
+  prismP(B.p(shade), rectP(9.8, 12.25, 2, 14), 6, 41, true);
+  prismP(B.p(brick), rectP(-14, -2, 6, 20), 42.5, 46.5); flatP(B.p(roof), rectP(-14, -2, 6, 20), 46.53); winsP(B.p(win), rectP(-14, -2, 6, 20), 43.2, 46, 3.5, 2.2, 1.1, 2.0, 0.05);
+  B.flush(g);
+  return g; }};
+SG_PLACES.push({type:'nybushtower_b', lat:PL.nybushtower.lat, lon:PL.nybushtower.lon, rot:PL.nybushtower.rot});
+
+// ===== Herald Towers (former Hotel McAlpin; Frank Mills Andrews, 1912), 1282-1300 Broadway: 25 storeys (enwiki; the owners cited 26);
+// three wings facing Broadway and Sixth Avenue with light courts between them (not modelled: their exact layout is not published);
+// a Bedford limestone base, an orange brick shaft, orange brick and terracotta upper storeys with multi-storey arched openings on
+// the top several storeys under a terracotta cornice and attic (enwiki). Height: the enwiki infobox 93.9 m (308 ft) and the text's
+// 390 ft above the curb disagree; the app's OSM height 99.2 m is used. Night: lit flats, warm floodlit cornice.
+// Frame: rot -28.9 deg; -x = Broadway / Sixth Avenue (Herald Square), -z = 34th Street side, +z = 33rd Street.
+LANDMARKS.nyherald = {zh:'先驱塔', en:'Herald Towers', cat:'old', r:48, h:99.2,
+  lt:{m:1, c:'#fff0d6', k:0.5}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.nyherald;
+  const brick = {c:'#b0683e', m:1, fh:3.75, cw:1.6}, lime = {c:'#d3cab6', m:0, lk:0.9}, tc = {c:'#c99a72', m:0, lk:0.9}, win = {c:'#3c4146', m:1, fh:3.75, cw:1.6};
+  const lob = {c:'#3c3a36', glow:'#ffe0b4', gk:0.5}, roof = {c:'#76736d', m:0, lk:0.2};
+  const L = cleanP(D.r, 0.5), H = 99.2, YB = 14.5, YA = 86;
+  prismP(B.p(lime), L, -5, YB, true); prismP(B.p(brick), L, YB, YA, true); prismP(B.p(tc), L, YA, H); flatP(B.p(roof), offP(L, 0.4), H + 0.03);
+  winsP(B.p(lob), offP(L, -0.05), 0.6, 5.4, 6, 4.0, 3.2, 4.6, 0.04); winsP(B.p(win), L, 6.6, YB - 0.8, 3.9, 2.0, 1.3, 2.6, 0.06);
+  winsP(B.p(win), L, YB + 0.8, YA - 1.6, 3.75, 2.0, 1.15, 2.2, 0.06);
+  for (let i = 0; i < L.length; i++){ const F = edgeF(L, i, 0.06); if (F.L < 6) continue; const n = Math.floor(F.L/4.0);
+    for (let k = 0; k < n; k++) archP(B.p(win), F, (k + 0.5)*F.L/n, YA + 0.6, 2.4, 6.4, 0); }
+  corP(B.p(lime), L, YB - 0.8, 0.9, 0.35); corP(B.p(tc), L, YA - 0.6, 0.7, 0.3); corP(B.p(tc), L, YA + 9.4, 1.4, 1.1);
+  winsP(B.p(win), L, YA + 11.3, H - 0.5, 3, 2.0, 1.0, 1.2, 0.06);
+  B.flush(g);
+  return g; }};
+place('nyherald');
+
+// ===== B. Altman and Company Building (Trowbridge & Livingston, opened in phases 1906-14; CUNY Graduate Center and others since 1999),
+// 365 Fifth Avenue between 34th and 35th Streets. Most of it eight storeys tall, the Madison Avenue end thirteen; French limestone;
+// on all sides a two-storey arcaded base with a colonnade, square windows on the 3rd-6th floors and an arched arcade on the 7th-8th;
+// nine bays on Fifth Avenue (enwiki). This key = the OSM footprint of the eight-storey part (w265301695, height tag 44.3 m,
+// unverified); the thirteen-storey Madison end is a separate OSM building (198 Madison Avenue, w265302084 / part w265301831,
+// 64.6 / 68.4 m) that the app keeps, so the east side here is a party wall. Night: lit floors, floodlit limestone.
+// Frame: rot -29 deg; -x = Fifth Avenue, +x = the Madison Avenue end, -z = 35th Street, +z = 34th Street.
+LANDMARKS.nycunygc = {zh:'B·奥尔特曼百货大楼', en:'B. Altman and Company Building', cat:'old', r:61, h:44.3,
+  lt:{m:1, c:'#fff0d8', k:0.5}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.nycunygc;
+  const lime = {c:'#dcd5c4', m:1, fh:4.8, cw:2.0}, lime2 = {c:'#cfc7b4', m:0, lk:0.9}, win = {c:'#3e4347', m:1, fh:4.8, cw:2.0};
+  const lob = {c:'#3c3a36', glow:'#ffe2b8', gk:0.5}, roof = {c:'#7a776f', m:0, lk:0.2};
+  const L = cleanP(D.r, 0.5), H8 = 44.3;
+  const street = i => outN(L, i)[0] < 0.7;   // Fifth Avenue, 34th and 35th Streets (not the party wall at the Madison end)
+  prismP(B.p(lime), L, -5, H8); flatP(B.p(roof), offP(L, 0.5), H8 + 0.03);
+  // arcaded two-storey base with columns, square windows 3rd-6th, arched arcade 7th-8th, cornice
+  for (let i = 0; i < L.length; i++){ if (!street(i)) continue; const F = edgeF(L, i, 0.06); if (F.L < 10) continue; const nb = Math.max(9, Math.round(F.L/6.4));
+    for (let k = 0; k < nb; k++){ const u = (k + 0.5)*F.L/nb; archP(B.p(lob), F, u, 0.4, F.L/nb*0.62, 6.2, 0);
+      archP(B.p(win), F, u, 33.6, F.L/nb*0.56, 4.6, 0); }
+    colsP(B.p(lime2), B.p(lime2), F, F.L/nb, F.L - F.L/nb, nb - 1, 0.55, 0, 9.4, 0.45, 8); }
+  winsP(B.p(win), L, 13.2, 31.6, 4.8, 3.2, 1.6, 2.4, 0.06, street);
+  corP(B.p(lime2), L, 10.2, 0.9, 0.4); corP(B.p(lime2), L, 31.8, 0.7, 0.3); corP(B.p(lime2), L, H8 - 1.5, 1.5, 1.0);
+  B.flush(g);
+  return g; }};
+place('nycunygc');
+
+// ===== Eventi, 851 Sixth Avenue at 30th Street: 46 floors, 187.1 m to the roof (enwiki); a hotel and residential
+// tower of blue glass with a faceted, stepped top (the app's OSM part tiers 170-190 m) over a low podium (10-23 m). Night: lit rooms.
+// Frame: rot -29 deg; -x = Sixth Avenue, -z = 31st Street, +z = 30th Street.
+LANDMARKS.nyeventi = {zh:'伊文迪', en:'Eventi', cat:'new', r:38, h:187.1,
+  lt:{m:1, c:'#e6f0ff', k:0.5}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.nyeventi;
+  const gl = {c:'#4f7896', m:1, fh:3.6, cw:1.5}, mul = {c:'#b8c6cf', m:0, lk:0.45}, pod = {c:'#7d8a92', m:1, fh:4.4, cw:1.8}, roof = {c:'#6f7376', m:0, lk:0.2};
+  const lob = {c:'#46525c', glow:'#fff1dc', gk:0.45};
+  stackP(B, D.st, {wall:gl, roof, mul:{sp:1.5, w:0.09, d:0.1, fh:3.6}, mulM:mul, cop:{h:0.8, out:0.06}, copM:mul, wy0:5,
+    f:(ti, y0, y1) => y1 <= 23 ? {wall:pod, mul:{sp:3.0, w:0.2, d:0.15, fh:4.4}} : null});
+  for (const [R] of D.st[0][2]) lobbyP(B, cleanP(R, 0.4), 4.8, lob, mul, 6.0, 0.5);
+  B.flush(g);
+  return g; }};
+place('nyeventi');
+
+// ===== Gilsey House (Stephen Decatur Hatch, 1869-71), 1200 Broadway at 29th Street: a Second Empire hotel with a cast-iron facade
+// (iron fabricated by Daniel D. Badger) and an "extraordinary" three-storey mansard roof; restored in 1992 (enwiki). Height = the
+// app's OSM value 37.4 m (to the mansard top); the split (cast-iron front to 26 m, mansard above), the cream paint of the iron and
+// the slate colour of the mansard are estimates from photos. Night: warm floodlight.
+// Frame: rot -28.9 deg; -x = Broadway, -z = 29th Street side, +z = 28th Street.
+LANDMARKS.nygilsey = {zh:'吉尔西大厦', en:'Gilsey House', cat:'old', r:34, h:37.4,
+  lt:{m:0, c:'#ffd9a0', k:0.7, anim:'breathe'}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.nygilsey;
+  const iron = {c:'#e2dccb', m:0, lk:0.8}, iron2 = {c:'#d2cab5', m:0, lk:0.8}, win = {c:'#3b3f43', m:1, fh:4.2, cw:1.6}, slate = {c:'#4b4f55', m:0, lk:0.3};
+  const dorm = {c:'#d8d1bf', m:0, lk:0.7}, lob = {c:'#3c3a36', glow:'#ffe0b4', gk:0.5}, roof = {c:'#5c5f63', m:0, lk:0.2};
+  const L = cleanP(D.r, 0.4), YM = 26, H = 37.4;
+  prismP(B.p(iron), L, -5, YM, true);
+  const street = i => { const n = outN(L, i); return n[0] < 0.6; };   // the three street fronts (not the east party wall)
+  winsP(B.p(lob), offP(L, -0.05), 0.5, 4.6, 5, 3.0, 2.3, 3.9, 0.04, street);
+  for (let i = 0; i < L.length; i++){ if (!street(i)) continue; const F = edgeF(L, i, 0.06); if (F.L < 4) continue; const n = Math.floor(F.L/2.6);
+    for (let r = 0; r < 4; r++) for (let k = 0; k < n; k++) archP(B.p(win), F, (k + 0.5)*F.L/n, 6.2 + r*4.8, 1.25, 2.6, 0);
+    colsP(B.p(iron2), B.p(iron2), F, 0.4, F.L - 0.4, n + 1, 0.3, 5.6, YM - 1.4, 0.22, 6); }
+  for (const y of [5.4, 10.6, 15.4, 20.2]) corP(B.p(iron2), L, y, 0.5, 0.35);
+  corP(B.p(iron2), L, YM - 1.2, 1.2, 0.8);
+  // the three-storey mansard: steep slate slopes, dormers, a crest
+  const T = offP(L, 3.0); loftP(B.p(slate), [ring3(L, YM), ring3(T, H - 1.2)], false); flatP(B.p(roof), T, H - 1.2); prismP(B.p(iron2), offP(T, -0.15), H - 1.2, H, true);
+  for (let i = 0; i < L.length; i++){ if (!street(i)) continue; const F = edgeF(L, i, 0); if (F.L < 4) continue; const n = Math.floor(F.L/3.2);
+    for (let r = 0; r < 2; r++) for (let k = 0; k < n; k++){ const u = (k + 0.5)*F.L/n, y = YM + 1.0 + r*4.4, d = -0.3 - r*1.3;
+      const p = F.f(u, y, d); boxP(B.p(dorm), 1.5, 3.0, 1.2, p[0], y, p[2], Math.atan2(-F.uz, F.ux)); const q = F.f(u, y + 0.5, d + 0.62);
+      quadP(B.p(win), F.f(u - 0.45, y + 0.5, d + 0.62), F.f(u + 0.45, y + 0.5, d + 0.62), F.f(u + 0.45, y + 2.3, d + 0.62), F.f(u - 0.45, y + 2.3, d + 0.62)); } }
+  nbP(B, D.nb);   // the small building in the 29th Street notch: plain rebuild
+  B.flush(g);
+  return g; }};
+place('nygilsey');
+
+// ===== Masonic Hall (completed in two phases, 1909 and 1913), 71 West 23rd Street:
+// the third Masonic Hall on the site (enwiki). Both wings at the app's OSM height (84.8 m; the storey counts and individual wing
+// heights are not published in the sources read). Buff brick over a limestone base with a deep cornice: colours are estimates from
+// photos. Night: lit windows, floodlit cornice.
+// Frame: rot -28.9 deg; +z = 23rd Street (the wide wing), -z = 24th Street (the narrow wing), -x = Sixth Avenue side.
+function masonic(P, front, nb){
+  const g = new THREE.Group(), B = mkB();
+  const brick = {c:'#c8b494', m:1, fh:3.8, cw:1.7}, lime = {c:'#d7cfbe', m:0, lk:0.9}, win = {c:'#3e4347', m:1, fh:3.8, cw:1.7};
+  const lob = {c:'#3c3a36', glow:'#ffe0b4', gk:0.5}, roof = {c:'#76736d', m:0, lk:0.2}, H = 84.8;
+  prismP(B.p(lime), offP(P, -0.12), -5, 11, true); prismP(B.p(brick), P, 11, H); flatP(B.p(roof), P, H + 0.03);
+  winsP(B.p(win), P, 12, H - 6, 3.8, 2.2, 1.25, 2.3, 0.06); corP(B.p(lime), P, 10.6, 0.8, 0.4); corP(B.p(lime), P, H - 4.8, 1.2, 1.0); corP(B.p(lime), P, H - 0.8, 0.8, 0.3);
+  winsP(B.p(win), P, H - 3.6, H - 1.2, 3, 2.2, 1.0, 1.6, 0.06);
+  { const F = edgeF(P, edgeBy(P, 0, front), 0.1); for (const du of front > 0 ? [-6, 0, 6] : [0]) archP(B.p(lob), F, F.L/2 + du, 0.3, 3.6, 4.8, 0.05);
+    winsP(B.p(lob), [F.f(2, 0, -0.05), F.f(F.L - 2, 0, -0.05)].map(q => [q[0], q[2]]).concat([F.f(F.L - 2, 0, -1), F.f(2, 0, -1)].map(q => [q[0], q[2]])), 1.0, 9.6, 9, 4.2, 2.8, 7.0, 0.05, j => j === 0); }
+  if (nb) nbP(B, nb);
+  B.flush(g);
+  return g;
+}
+// the 23rd Street wing (this key; the low building in the notch of its plan rebuilt plainly) and the 24th Street wing (sub-key
+// nymasonic_b, label:false, same placement), so no hull covers the buildings west of the 24th Street wing.
+LANDMARKS.nymasonic = {zh:'共济会会所', en:'Masonic Hall', cat:'old', r:61, h:84.8,
+  lt:{m:1, c:'#fff0d8', k:0.5}, build(){ return masonic(clipZ(cleanP(FD.nymasonic.r, 0.3), 6.14, 40), 1, FD.nymasonic.nb); }};
+place('nymasonic');
+LANDMARKS.nymasonic_b = {zh:'共济会会所24街翼楼', en:'Masonic Hall (24th Street wing)', cat:'old', r:61, h:84.8, label:false,
+  lt:{m:1, c:'#fff0d8', k:0.5}, build(){ return masonic(clipZ(cleanP(FD.nymasonic.r, 0.3), -40, 6.14), -1, null); }};
+SG_PLACES.push({type:'nymasonic_b', lat:PL.nymasonic.lat, lon:PL.nymasonic.lon, rot:PL.nymasonic.rot});
+
+// ===== 45 East 22nd Street / Madison Square Park Tower (Kohn Pedersen Fox with Goldstein, Hill & West, 2017): 60 floors, 237 m
+// (777 ft) to the top (enwiki); a granite base and above it a cantilevered tower that grows wider as it rises (enwiki): the app's
+// OSM parts give the base (15 m), the narrow stem (40 m) and the tower over it from 40 m, cantilevered west over the neighbours.
+// The flare of the cantilever soffit (40-58 m) follows photos (estimate); dark glass with fine vertical fins. Night: lit flats.
+// Frame: rot -28.9 deg; +z = 22nd Street, -x = towards Broadway (the cantilever side).
+LANDMARKS.ny45e22 = {zh:'东22街45号', en:'45 East 22nd Street', cat:'new', r:26, h:237,
+  lt:{m:1, c:'#eaf2ff', k:0.5}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.ny45e22;
+  const gl = {c:'#46525b', m:1, fh:3.7, cw:1.4}, fin = {c:'#9aa4ab', m:0, lk:0.45}, gran = {c:'#8f8b86', m:1, fh:4.2, cw:2.0}, lob = {c:'#46525c', glow:'#fff1dc', gk:0.45};
+  const roof = {c:'#6f7376', m:0, lk:0.2};
+  const P0 = cleanP(D.st[0][2][0][0]), S = cleanP(D.st[1][2][0][0]), T = cleanP(D.st[2][2][0][0]), H = 237, YF = 58;
+  prismP(B.p(gran), P0, -5, 15); flatP(B.p(roof), P0, 15.03); winsP(B.p(gran), P0, 1, 14, 4.6, 3.0, 2.0, 3.6, 0.06); lobbyP(B, P0, 5.0, lob, null, 0, 0.4);
+  prismP(B.p(gl), S, 15, 40, true); mullP(B.p(fin), S, 15, 40, 1.4, 0.08, 0.02, null, 0.25);
+  // the flaring soffit: from the stem outline at 40 m to the full tower plan at 58 m (the tower part ring)
+  const bS = bbP(S), Sx = T.map(p => [Math.max(p[0], bS[0]), p[1]]);
+  loftP(B.p(gl), [ring3(Sx, 40), ring3(T, YF)], false); flatP(B.p(fin), Sx, 40.02);
+  curtP(B, T, YF, H, {gl, mul:fin, sp:1.4, mw:0.08, md:0.3, fh:0, cop:fin, ch:1.6, roof});
+  bandsP(B.p(fin), T, YF, H - 2, 3.7*5, 0.25, 0.04);
+  B.flush(g);
+  return g; }};
+place('ny45e22');
+
+// ===== One Madison (CetraRuddy, 2013), 23 East 22nd Street: 60 storeys, 189.3 m (enwiki); a slim glass tower partly cantilevered over
+// a three-storey building to the east, with stacked multi-storey glass "boxes" projecting from it (the app's OSM parts: the shaft
+// 188 m and boxes every 24.5 m from 21.5 m to 165 m); a terracotta-and-glass entrance building on 22nd Street (enwiki). Glass
+// colour = the OSM building:colour (#92A39B). Night: lit flats.
+// Frame: rot -28.9 deg; +z = 22nd Street (the entrance building), -z = 23rd Street.
+LANDMARKS.nyonemadison = {zh:'麦迪逊一号', en:'One Madison', cat:'new', r:41, h:189.3,
+  lt:{m:1, c:'#eef4ff', k:0.5}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.nyonemadison;
+  const gl = {c:'#86978f', m:1, fh:3.1, cw:1.5}, gl2 = {c:'#6f8079', m:1, fh:3.1, cw:1.5}, mul = {c:'#c9d0cc', m:0, lk:0.45}, tc = {c:'#b98a6a', m:1, fh:4.0, cw:1.8};
+  const lob = {c:'#46525c', glow:'#fff1dc', gk:0.45}, roof = {c:'#6f7376', m:0, lk:0.2};
+  const SH = cleanP(partT(D, 188)), boxes = D.p.filter(p => p[1] - p[0] > 20 && p[1] < 170 && p[0] > 20).map(p => [p[0], p[1], cleanP(p[2])]);
+  curtP(B, SH, 22.1, 189.3, {gl, mul, sp:1.5, mw:0.08, md:0.12, fh:3.1, cop:mul, ch:1.4, roof});
+  for (const [y0, y1, Q] of boxes){ curtP(B, Q, y0, y1, {gl:gl2, mul, sp:1.5, mw:0.12, md:0.2, fh:3.1, roof}); prismP(B.p(mul), offP(Q, -0.15), y0 - 0.4, y0 + 0.2); prismP(B.p(mul), offP(Q, -0.15), y1 - 0.2, y1 + 0.4); }
+  // podium (22 m) and the 22nd Street entrance building (terracotta and glass, 26 m)
+  const PO = cleanP(partT(D, 22.1)), EB = cleanP(partT(D, 26));
+  prismP(B.p(gl2), PO, -5, 22.1); flatP(B.p(roof), PO, 22.13); mullP(B.p(mul), PO, 0, 22, 1.5, 0.1, 0.02, null, 0.15); bandsP(B.p(mul), PO, 0, 22, 4.4, 0.25, 0.03);
+  prismP(B.p(tc), EB, -5, 26); flatP(B.p(roof), EB, 26.03); winsP(B.p(gl2), EB, 1, 25, 4.0, 2.2, 1.5, 3.0, 0.06); lobbyP(B, EB, 4.5, lob, null, 0, 0.3);
+  B.flush(g);
+  return g; }};
+place('nyonemadison');
+
+// ===== Rose Hill, 30 East 29th Street: Art Deco-inspired residential tower. No enwiki article on the building;
+// height and tiers = the app's OSM data (195 m, unverified; side tiers 155 m, low wings 11-16 m). Bronze-toned metal fins and the
+// stepped crown (the 155-195 m tiers) are recognition hints from photos; colours are estimates. Night: lit flats, lit crown.
+// Frame: rot -28.6 deg; +z = 29th Street.
+LANDMARKS.nyrosehill = {zh:'玫瑰山', en:'Rose Hill', cat:'new', r:26, h:195,
+  lt:{m:1, c:'#ffe8c8', k:0.55}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.nyrosehill;
+  const gl = {c:'#5f645f', m:1, fh:3.3, cw:1.4}, brz = {c:'#8a6a4a', m:0, lk:0.6}, stone = {c:'#b9ae9b', m:1, fh:4.0, cw:1.8}, lob = {c:'#46525c', glow:'#fff1dc', gk:0.45};
+  const roof = {c:'#6f7376', m:0, lk:0.2};
+  stackP(B, D.st, {wall:gl, roof, mul:{sp:1.4, w:0.22, d:0.35, fh:3.3}, mulM:brz, cop:{h:1.2, out:0.12}, copM:brz, wy0:5,
+    f:(ti, y0, y1) => y1 <= 16 ? {wall:stone, mul:{sp:2.8, w:0.3, d:0.2, fh:4.0}} : null});
+  const top = cleanP(D.st[D.st.length - 1][2][0][0]); mullP(B.p(brz), top, 186, 195, 1.4, 0.4, 0.02, null, 0.6);
+  lobbyP(B, cleanP(D.st[0][2][0][0]), 4.6, lob, null, 0, 0.4);
+  B.flush(g);
+  return g; }};
+place('nyrosehill');
+
+// ===== 41 Madison Avenue (New York Merchandise Mart; Emery Roth & Sons, 1973), at 26th Street on Madison Square: 42 floors, 175.6 m
+// (enwiki); an International-style slab with an unadorned facade of brown aluminium and darkened black glass (enwiki); a 38 m wing on
+// the 26th Street side (the app's OSM parts). The existing Appellate Courthouse model stands on the south side; this key keeps to its
+// own OSM footprint. Night: lit offices.
+// Frame: rot -28.9 deg; -x = Madison Avenue, -z = 26th Street, +z = the Appellate Courthouse side (25th Street).
+LANDMARKS.ny41madison = {zh:'麦迪逊大道41号', en:'41 Madison Avenue', cat:'new', r:36, h:175.6,
+  lt:{m:1, c:'#fff2dc', k:0.45}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.ny41madison;
+  const gl = {c:'#23262a', m:1, fh:3.9, cw:1.5}, al = {c:'#5a4636', m:0, lk:0.4}, lob = {c:'#3e4448', glow:'#fff1dc', gk:0.45}, roof = {c:'#5d5b58', m:0, lk:0.2};
+  stackP(B, D.st, {wall:gl, roof, mul:{sp:1.5, w:0.3, d:0.25, fh:3.9}, mulM:al, cop:{h:2.4, out:0.15}, copM:al, wy0:7});
+  lobbyP(B, cleanP(D.st[0][2][0][0]), 6.8, lob, al, 7.5, 1.2);
+  B.flush(g);
+  return g; }};
+place('ny41madison');
+
+// ===== 69th Regiment Armory (Hunt & Hunt, 1906), 68 Lexington Avenue between 25th and 26th Streets: a Beaux-Arts armory of brick with
+// limestone trim. The drill shed in the middle of the block under a barrel vault; the three-storey administration building on
+// Lexington Avenue with a large limestone round arch (eagle keystone), a double-height mansard roof, five bays on Lexington,
+// quoins at the pavilions, a limestone water table and band course, narrow ground-storey windows behind iron grilles, tripartite
+// 2nd-storey windows (enwiki). Heights = the app's OSM parts (drill shed 34-37 m with roof ribs, the administration building 30 m);
+// the eave height of the shed (28 m) and of the administration block (21 m) are estimates. Night: warm floodlight.
+// Frame: rot -28.6 deg; +x = Lexington Avenue, -z = 26th Street, +z = 25th Street.
+LANDMARKS.ny69regiment = {zh:'第69团军械库', en:'69th Regiment Armory', cat:'old', r:65, h:37,
+  lt:{m:0, c:'#ffd9a0', k:0.7, anim:'breathe'}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.ny69regiment;
+  const brick = {c:'#8e5440', m:0, lk:0.7}, lime = {c:'#d6cdb9', m:0, lk:0.9}, win = {c:'#3a3d40', m:1, fh:4.0, cw:1.8}, slate = {c:'#4d5258', m:0, lk:0.3};
+  const vault = {c:'#6a6e70', m:0, lk:0.3}, lob = {c:'#3c3a36', glow:'#ffe0b4', gk:0.5}, roof = {c:'#5c5f63', m:0, lk:0.2};
+  const RG = cleanP(D.r, 0.3), SH = clipX(RG, -43.45, 19.3), AD = cleanP(partT(D, 30), 0.3), YE = 28, YT = 37;
+  // drill shed walls, roof vault (axis along x), ribs
+  prismP(B.p(brick), SH, -5, YE, true); corP(B.p(lime), SH, YE - 0.8, 0.8, 0.4); prismP(B.p(lime), offP(SH, -0.15), -5, 1.2, true);
+  winsP(B.p(win), SH, 9, 24, 15, 3.2, 1.4, 9.0, 0.06, i => outN(SH, i)[0] < 0.5);
+  vaultP(B.p(vault), -43.4, 19.3, -0.75, 29.4, YE, YT, 14, true);
+  for (let x = -40; x < 18; x += 11.9){ const pts = []; for (let i = 0; i <= 14; i++){ const a = PI*i/14; pts.push([x, YE + Math.sin(a)*(YT - YE) + 0.25, -0.75 - Math.cos(a)*29.45]); }
+    for (let i = 0; i < 14; i++) segP(B.p(lime), pts[i], pts[i + 1], 0.35, 4); }
+  // administration building on Lexington: brick, limestone trim, mansard, the great arch
+  prismP(B.p(brick), AD, -5, 21, true); prismP(B.p(lime), offP(AD, -0.2), -5, 1.6, true); corP(B.p(lime), AD, 20.2, 1.0, 0.5); corP(B.p(lime), AD, 7.0, 0.5, 0.25);
+  winsP(B.p(win), AD, 2.4, 6.2, 4, 3.0, 0.9, 3.4, 0.06); winsP(B.p(win), AD, 8.4, 19.6, 5.6, 3.4, 2.2, 3.2, 0.06);
+  const AT = offP(AD, 3.2); loftP(B.p(slate), [ring3(AD, 21), ring3(AT, 29.2)], false); flatP(B.p(roof), AT, 29.2); prismP(B.p(lime), offP(AT, -0.1), 29.2, 30, true);
+  { const i = edgeBy(AD, 1, 0), F = edgeF(AD, i, 0.05); archP(B.p(lob), F, F.L/2, 0, 7.5, 6.5, 0.05);
+    for (const s of [-1, 1]){ const p = F.f(F.L/2 + s*5.2, 0, 0.3); boxP(B.p(lime), 2.2, 12.0, 0.6, p[0], 0, p[2], Math.atan2(-F.uz, F.ux)); }
+    { const p = F.f(F.L/2, 10.4, 0.45); boxP(B.p(lime), 1.4, 1.6, 0.6, p[0], 10.4, p[2], Math.atan2(-F.uz, F.ux)); }
+    for (const u of [0.6, F.L - 0.6, F.L*0.3, F.L*0.7]) for (let y = 1.6; y < 20; y += 1.8){ const p = F.f(u, y, 0.15); boxP(B.p(lime), 1.4, 0.8, 0.3, p[0], y, p[2], Math.atan2(-F.uz, F.ux)); } }
+  B.flush(g);
+  return g; }};
+place('ny69regiment');
+// the four-storey infirmary wing on 25th Street (30 ft frontage, 90 ft deep, enwiki; 17 m estimate): sub-key, label:false, same
+// placement, so the armory's L-plan hull does not hide the building in the corner of the L.
+LANDMARKS.ny69regiment_b = {zh:'第69团军械库翼楼', en:'69th Regiment Armory (25th Street wing)', cat:'old', r:65, h:17, label:false,
+  lt:{m:0, c:'#ffd9a0', k:0.7, anim:'breathe'}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.ny69regiment;
+  const brick = {c:'#8e5440', m:0, lk:0.7}, lime = {c:'#d6cdb9', m:0, lk:0.9}, win = {c:'#3a3d40', m:1, fh:4.0, cw:1.8}, roof = {c:'#5c5f63', m:0, lk:0.2};
+  const WG = clipX(cleanP(D.r, 0.3), -60, -43.6);
+  prismP(B.p(brick), WG, -5, 17); flatP(B.p(roof), WG, 17.03); winsP(B.p(win), WG, 2, 16, 4.0, 2.4, 1.2, 2.4, 0.06); corP(B.p(lime), WG, 16.4, 0.6, 0.3);
+  prismP(B.p(lime), offP(WG, -0.15), -5, 1.2, true);
+  B.flush(g);
+  return g; }};
+SG_PLACES.push({type:'ny69regiment_b', lat:PL.ny69regiment.lat, lon:PL.ny69regiment.lon, rot:PL.ny69regiment.rot});
+
+// ===== Newman Vertical Campus, Baruch College, 55 Lexington Avenue at 24th Street: a vertical campus of
+// stacked teaching floors round a full-height atrium. Massing = the app's OSM part tiers (11-66 m, with the atrium voids as holes);
+// the precast and glass facade colours are estimates from photos. Night: lit floors.
+// Frame: rot -28.9 deg; +x = Lexington Avenue, -z = 25th Street, +z = 24th Street.
+LANDMARKS.nybaruch = {zh:'巴鲁克学院纽曼垂直校园', en:'Newman Vertical Campus', cat:'new', r:63, h:66,
+  lt:{m:1, c:'#f2f5ff', k:0.5}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.nybaruch;
+  const pc = {c:'#b9b4aa', m:1, fh:4.0, cw:1.6}, gl = {c:'#5c6a72', m:1, fh:4.0, cw:1.5}, mul = {c:'#9aa1a5', m:0, lk:0.4}, roof = {c:'#6f7376', m:0, lk:0.2};
+  const lob = {c:'#46525c', glow:'#fff1dc', gk:0.45};
+  stackP(B, D.st, {wall:pc, roof, strip:{sp:1.6, ww:1.05, y0:0.8, yt:0.8}, stripM:gl, band:{fh:4.0, bh:0.9, off:0.09}, bandM:pc,
+    cop:{h:0.8, out:0.15}, copM:mul, wy0:5.5, minE:4,
+    f:(ti, y0, y1) => y1 > 50 ? {wall:gl, strip:null, band:null, mul:{sp:1.5, w:0.08, d:0.1, fh:4.0}, mulM:mul} : null});
+  for (const [R] of D.st[0][2]) if (Math.abs(area2(R)) > 300) lobbyP(B, cleanP(R, 0.3), 5.4, lob, mul, 6.0, 0.5);
+  B.flush(g);
+  return g; }};
+place('nybaruch');
+
+// ===== Kips Bay Towers (I. M. Pei and S. J. Kessler with James Ingo Freed, completed 1965), East 30th-33rd Streets between First and Second Avenues: two
+// 20-storey apartment slabs on the north and south sides of a superblock (enwiki), built of exposed concrete - a deep load-bearing
+// grid with the windows set back in it, facade bays of 5.67 ft (1.73 m) (enwiki). Plans = the OSM footprints "Kips Bay Tower North"
+// (w278326016, this key) and "South" (w278326017, sub-key nykipsbay_b, label:false, so no hull covers the park between them);
+// height = the OSM tag 63 m (unverified); concrete colour = the OSM building:colour #CABA96. Night: lit flats.
+function kipsSlab(D){
+  const g = new THREE.Group(), B = mkB();
+  const con = {c:'#cabA96', m:1, fh:2.95, cw:1.73}, con2 = {c:'#bfae8a', m:0, lk:0.6}, win = {c:'#3b4044', m:1, fh:2.95, cw:1.73}, lob = {c:'#46525c', glow:'#fff1dc', gk:0.45};
+  const roof = {c:'#8a8578', m:0, lk:0.2};
+  const P = cleanP(D.r, 0.6), H = 63, Y1 = 4.2;
+  prismP(B.p(con), P, Y1, H); flatP(B.p(roof), P, H + 0.03); prismP(B.p(con2), offP(P, -0.1), H - 1.4, H + 0.3, true);
+  winsP(B.p(win), P, Y1 + 0.5, H - 1.6, 2.95, 1.73, 1.3, 2.0, 0.02);
+  mullP(B.p(con2), P, Y1, H - 1.4, 1.73, 0.38, 0.03, null, 0.42);
+  for (let y = Y1 + 2.65; y < H - 1.5; y += 2.95) prismP(B.p(con2), offP(P, -0.45), y, y + 0.3, true);
+  prismP(B.p(lob), offP(P, 1.6), -5, Y1 + 0.05); mullP(B.p(con2), offP(P, 0.2), -5, Y1, 1.73*4, 0.5, -0.25, null, 0.5);
+  B.flush(g);
+  return g;
+}
+// Frame: rot -29 deg; long sides on the cross streets, -x = Second Avenue, +x = First Avenue.
+LANDMARKS.nykipsbay = {zh:'基普斯湾大厦', en:'Kips Bay Towers', cat:'new', r:62, h:63,
+  lt:{m:1, c:'#fff2dc', k:0.45}, build(){ return kipsSlab(FD.nykipsbay); }};
+place('nykipsbay');
+LANDMARKS.nykipsbay_b = {zh:'基普斯湾大厦南楼', en:'Kips Bay Towers (south tower)', cat:'new', r:62, h:63, label:false,
+  lt:{m:1, c:'#fff2dc', k:0.45}, build(){ return kipsSlab(FD.nykipsbay_b); }};
+place('nykipsbay_b');
+
+// ===== Bellevue Hospital: the 25-storey patient care facility (enwiki), mapped in OSM as "The Cube" (w281376050, height tag 80 m,
+// unverified) with a central rooftop block (part w150365212, 86 m) - this key is re-anchored on that building (the target's
+// w150365209 is the hospital campus outline, not a building). Brown brick with punched windows: facade details and colour are
+// estimates from photos. Night: lit wards.
+// Frame: rot -28.5 deg; -x = First Avenue side, +x = the FDR Drive side.
+LANDMARKS.nybellevue = {zh:'贝尔维尤医院', en:'Bellevue Hospital', cat:'new', r:58, h:86,
+  lt:{m:1, c:'#f6f8ff', k:0.45}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.nybellevue;
+  const brick = {c:'#8a6a52', m:1, fh:3.2, cw:1.8}, pier = {c:'#7a5c47', m:0, lk:0.5}, win = {c:'#3b4044', m:1, fh:3.2, cw:1.8}, cap = {c:'#9b958c', m:1, fh:3.0, cw:2.0};
+  const lob = {c:'#46525c', glow:'#fff1dc', gk:0.45}, roof = {c:'#6f6c67', m:0, lk:0.2};
+  const P = cleanP(D.r, 0.6), PH = cleanP(partT(D, 86)), H = 80;
+  prismP(B.p(brick), P, -5, H); flatP(B.p(roof), P, H + 0.03); prismP(B.p(pier), offP(P, -0.15), H - 1.6, H + 0.4, true);
+  winsP(B.p(win), P, 6.5, H - 2.2, 3.2, 2.4, 1.5, 1.7, 0.06); mullP(B.p(pier), P, 6, H - 1.6, 9.6, 0.8, 0, null, 0.4);
+  lobbyP(B, P, 5.6, lob, pier, 7.2, 0.6);
+  prismP(B.p(cap), PH, H, 86); flatP(B.p(roof), PH, 86.03); bandsP(B.p(pier), PH, H, 86, 3.0, 0.4, 0.05);
+  B.flush(g);
+  return g; }};
+place('nybellevue');
+
+// ===== St. Vartan Armenian Cathedral (Walker O. Cain of Steinman, Cain & White; the Church names Rafayel Israyelian; consecrated
+// 1968), 630 Second Avenue at 34th Street, built to resemble Saint Hripsime Church in Etchmiadzin: two features of Armenian architecture - double-intersecting arches and a pyramidal (conical) dome
+// rising 120 ft (36.6 m) above the street; tall narrow stained-glass windows in the main walls under the dome (enwiki). Plan = the
+// OSM footprint (apse to the east). Wall height (15 m), the gabled cross arms, the drum (12 sides, r 5.4 m) follow photos (estimates);
+// the dome was regilded with 23-karat gold leaf in 1994 (enwiki). Respectful: plain stone, no figures. Night: warm floodlight, the dome glowing softly.
+// Frame: rot -29.1 deg; -x = Second Avenue (west front), +x = the apse, +z = 34th Street side.
+LANDMARKS.nystvartan = {zh:'圣瓦坦亚美尼亚大教堂', en:'St. Vartan Armenian Cathedral', cat:'old', r:56, h:36.6,
+  lt:{m:0, c:'#ffdcae', k:0.75, anim:'breathe'}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.nystvartan;
+  const st = {c:'#cfc2ad', m:0, lk:0.9}, st2 = {c:'#bcae96', m:0, lk:0.8}, glass = {c:'#384a5e', glow:'#ffcf8a', gk:0.35}, gold = {c:'#c49a45', m:0, lk:1.0};
+  const roofc = {c:'#8e8a83', m:0, lk:0.3}, lob = {c:'#3c3a36', glow:'#ffe0b4', gk:0.45};
+  const P = cleanP(D.r, 0.3), YW = 15, cx = -1.4, cz = -0.9;
+  prismP(B.p(st), P, -5, YW, true); prismP(B.p(st2), offP(P, -0.15), -5, 1.2, true); corP(B.p(st2), P, YW - 0.7, 0.7, 0.35);
+  // gabled cross arms meeting under the drum (ridge along x and along z)
+  const bb = bbP(P), gab = (x0, x1, z0, z1, alongX) => { const h = YW, r = alongX ? (z1 - z0)/2*0.55 : (x1 - x0)/2*0.55;
+    if (alongX){ const zm = (z0 + z1)/2; quadP(B.p(roofc), [x0, h, z0], [x1, h, z0], [x1, h + r, zm], [x0, h + r, zm]); quadP(B.p(roofc), [x0, h, z1], [x1, h, z1], [x1, h + r, zm], [x0, h + r, zm]);
+      for (const x of [x0, x1]) triP(B.p(st), [x, h, z0], [x, h, z1], [x, h + r, zm]); }
+    else { const xm = (x0 + x1)/2; quadP(B.p(roofc), [x0, h, z0], [x0, h, z1], [xm, h + r, z1], [xm, h + r, z0]); quadP(B.p(roofc), [x1, h, z0], [x1, h, z1], [xm, h + r, z1], [xm, h + r, z0]);
+      for (const z of [z0, z1]) triP(B.p(st), [x0, h, z], [x1, h, z], [xm, h + r, z]); } };
+  flatP(B.p(roofc), P, YW + 0.02);
+  gab(bb[0], 11.1, cz - 6.5, cz + 6.5, true); gab(cx - 6.5, cx + 6.5, bb[1], 11.8, false);
+  // apse half-cone roof
+  { const ap = [[11.1, -7.6], [14.8, -7.7], [17.7, -4.6], [18.1, -0.1], [15.1, 3.9], [11.2, 4.0]]; const c = [11.1, YW + 3.0, -1.8];
+    for (let i = 0; i < ap.length - 1; i++) triP(B.p(roofc), [ap[i][0], YW, ap[i][1]], [ap[i + 1][0], YW, ap[i + 1][1]], c); }
+  // drum, stained-glass slits, gilded conical dome
+  const n = 12; cylP(B.p(st), cx, cz, YW, 26.5, 5.4, 5.4, n, false);
+  for (let k = 0; k < n; k++){ const a = TAU*(k + 0.5)/n, x = cx + Math.cos(a)*5.45, z = cz + Math.sin(a)*5.45, tx = -Math.sin(a), tz = Math.cos(a);
+    quadP(B.p(glass), [x - tx*0.35, 18.5, z - tz*0.35], [x + tx*0.35, 18.5, z + tz*0.35], [x + tx*0.35, 24.6, z + tz*0.35], [x - tx*0.35, 24.6, z - tz*0.35]); }
+  cylP(B.p(st2), cx, cz, 26.3, 27.0, 5.9, 5.9, n, false); cylP(B.p(gold), cx, cz, 27.0, 36.6, 5.9, 0.05, n, false);
+  // tall narrow windows in the main walls and the west portal
+  for (let i = 0; i < P.length; i++){ const F = edgeF(P, i, 0.05); if (F.L < 6) continue; const m = Math.floor(F.L/4.2);
+    for (let k = 0; k < m; k++) archP(B.p(glass), F, (k + 0.5)*F.L/m, 4.0, 0.9, 7.5, 0); }
+  { const F = edgeF(P, edgeBy(P, -1, 0), 0.05); archP(B.p(lob), F, F.L/2, 0, 3.2, 3.6, 0.1); }
+  nbP(B, D.nb);   // the adjoining diocesan building (shares the lot line, so the app would hide it): plain rebuild
+  B.flush(g);
+  return g; }};
+place('nystvartan');
+
+// ===== Waterside Plaza (Davis, Brody & Associates, 1974), on a deck over the FDR Drive at 25th-30th Streets: four residential towers
+// clad in brown brickwork round a plaza on the East River; 10, 20 and 30 Waterside Plaza 37 storeys, 40 Waterside Plaza 31 storeys
+// (enwiki). Plans = the OSM footprints matched by address (w250172272 / w250124741 / w250124743 / w250124748; this key = 10, sub-keys
+// _b / _c / _d = 20 / 30 / 40, label:false, one hull each so the deck buildings between them stay); heights = their OSM tags 118 /
+// 115 / 112 / 95 m (unverified). Brick colour and the window rhythm are estimates from photos. Night: lit flats.
+function watersideTower(D, H, nfl){
+  const g = new THREE.Group(), B = mkB();
+  const fh = (H - 4)/nfl, brick = {c:'#7b5440', m:1, fh, cw:1.7}, brick2 = {c:'#6a4636', m:0, lk:0.5}, win = {c:'#3a3e42', m:1, fh, cw:1.7};
+  const lob = {c:'#46525c', glow:'#fff1dc', gk:0.45}, roof = {c:'#6f6a64', m:0, lk:0.2};
+  const P = cleanP(D.r, 0.3);
+  prismP(B.p(brick), P, -5, H); flatP(B.p(roof), P, H + 0.03); prismP(B.p(brick2), offP(P, -0.12), H - 2.2, H + 0.3, true);
+  winsP(B.p(win), P, 5.0, H - 2.8, fh, 2.3, 1.5, fh*0.55, 0.06, i => edgeF(P, i).L > 3.2);
+  lobbyP(B, P, 4.2, lob, brick2, 4.5, 0.6);
+  nbP(B, D.nb);   // a low plaza building next to 10 Waterside Plaza: plain rebuild
+  B.flush(g);
+  return g;
+}
+LANDMARKS.nywaterside = {zh:'滨水广场', en:'Waterside Plaza', cat:'new', r:35, h:118,
+  lt:{m:1, c:'#fff2dc', k:0.45}, build(){ return watersideTower(FD.nywaterside, 118, 37); }};
+place('nywaterside');
+LANDMARKS.nywaterside_b = {zh:'滨水广场20号', en:'20 Waterside Plaza', cat:'new', r:27, h:115, label:false,
+  lt:{m:1, c:'#fff2dc', k:0.45}, build(){ return watersideTower(FD.nywaterside_b, 115, 37); }};
+place('nywaterside_b');
+LANDMARKS.nywaterside_c = {zh:'滨水广场30号', en:'30 Waterside Plaza', cat:'new', r:27, h:112, label:false,
+  lt:{m:1, c:'#fff2dc', k:0.45}, build(){ return watersideTower(FD.nywaterside_c, 112, 37); }};
+place('nywaterside_c');
+LANDMARKS.nywaterside_d = {zh:'滨水广场40号', en:'40 Waterside Plaza', cat:'new', r:27, h:95, label:false,
+  lt:{m:1, c:'#fff2dc', k:0.45}, build(){ return watersideTower(FD.nywaterside_d, 95, 31); }};
+place('nywaterside_d');
+
+// ===== The Corinthian (Der Scutt, 1988), 330 East 38th Street at First Avenue: 57 floors, 166.4 m (enwiki); groups of fluted towers -
+// semicircular bay windows giving every apartment a 180-degree view - over a commercial base whose corners were rounded off from
+// the former East Side Airlines Terminal (enwiki). Massing = the app's OSM part tiers with the fluted plans (156 / 161 / 166 m main
+// tiers, 135 / 145 m side tiers, base 3-16 m). Light precast walls with dark ribbon windows (colours from photos). Night: lit flats.
+// Frame: rot -29.3 deg; +x = First Avenue, -z = 39th Street, +z = 38th Street.
+LANDMARKS.nycorinthian = {zh:'科林斯大厦', en:'The Corinthian', cat:'new', r:65, h:166.4,
+  lt:{m:1, c:'#fff2dc', k:0.45}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.nycorinthian;
+  const pc = {c:'#d6d2c8', m:1, fh:2.92, cw:1.6}, gl = {c:'#3d464d', m:1, fh:2.92, cw:1.6}, pc2 = {c:'#c4bfb3', m:0, lk:0.6}, roof = {c:'#7a7872', m:0, lk:0.2};
+  const lob = {c:'#46525c', glow:'#fff1dc', gk:0.45};
+  stackP(B, D.st, {wall:pc, roof, band:{fh:2.92, bh:1.55, off:0.06}, bandM:gl, cop:{h:0.9, out:0.15}, copM:pc2, wy0:10.5, minE:0.3,
+    f:(ti, y0, y1) => y1 <= 16 ? {wall:pc2, band:{fh:5.0, bh:3.2, off:0.06}, wy0:0.6} : null});
+  B.flush(g);
+  return g; }};
+place('nycorinthian');
+
+// ===== NYU Langone Health, Helen L. and Martin S. Kimmel Pavilion, East 34th Street at First
+// Avenue: a glass hospital tower over a podium. No enwiki article on the building; heights = the app's OSM parts (main tiers
+// 110.1 / 113.8 m, crown 117-122 m, podium 38.3 m; the OSM height tag 113.8 m, unverified). Glass colour from photos (estimate).
+// Night: lit floors.
+// Frame: rot -19.8 deg (the footprint follows the FDR Drive); -x = First Avenue side, -z = 34th Street side.
+LANDMARKS.nynyulangone = {zh:'纽约大学朗格尼医院金梅尔馆', en:'NYU Langone Kimmel Pavilion', cat:'new', r:65, h:122,
+  lt:{m:1, c:'#f6f9ff', k:0.5}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.nynyulangone;
+  const gl = {c:'#8ea3ae', m:1, fh:4.6, cw:1.5}, mul = {c:'#d5dbde', m:0, lk:0.5}, pod = {c:'#9aa3a6', m:1, fh:4.6, cw:1.8}, roof = {c:'#6f7376', m:0, lk:0.2};
+  const lob = {c:'#46525c', glow:'#fff1dc', gk:0.45};
+  stackP(B, D.st, {wall:gl, roof, mul:{sp:1.5, w:0.1, d:0.15, fh:4.6}, mulM:mul, cop:{h:1.0, out:0.1}, copM:mul, wy0:5,
+    f:(ti, y0, y1) => y1 <= 38.3 ? {wall:pod, mul:{sp:3.0, w:0.25, d:0.25, fh:4.6}} : null});
+  for (const [R] of D.st[0][2]) lobbyP(B, cleanP(R, 0.3), 4.4, lob, null, 0, 0.3);
+  B.flush(g);
+  return g; }};
+place('nynyulangone');
+
+// ===== 55 Hudson Yards (Kohn Pedersen Fox / Eugene Kohn with Kevin Roche, completed 2019), Eleventh Avenue at 34th Street: 51 floors,
+// 237.7 m to the roof (enwiki); an office tower over a full-lot podium (46 m), the shaft set back from it, a gridded facade of dark
+// metal frames (grid colour from photos, estimate). Massing = the app's OSM parts (podium 46, shaft 230, crown 237.4, roof
+// structures to 242.5 m). Night: lit offices.
+// Frame: rot -29.1 deg; -x = Eleventh Avenue, -z = 34th Street, +z = 33rd Street.
+LANDMARKS.ny55hy = {zh:'哈德逊广场55号', en:'55 Hudson Yards', cat:'new', r:47, h:237.7,
+  lt:{m:1, c:'#eef3ff', k:0.5}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.ny55hy;
+  const gl = {c:'#47545c', m:1, fh:4.5, cw:1.5}, grid = {c:'#2f2b27', m:0, lk:0.35}, grid2 = {c:'#4a433b', m:0, lk:0.4}, lob = {c:'#46525c', glow:'#fff1dc', gk:0.45};
+  const roof = {c:'#6f7376', m:0, lk:0.2};
+  stackP(B, D.st, {wall:gl, roof, mul:{sp:1.5, w:0.08, d:0.08, fh:4.5}, mulM:grid2, cop:{h:1.4, out:0.15}, copM:grid, wy0:9,
+    f:(ti, y0, y1) => y1 - y0 < 3 ? {mul:null} : null});
+  // the bold grid: piers every 6 m and spandrels every second floor, standing proud of the glass
+  for (const [y0, y1, rings] of D.st) if (y1 - y0 > 20) for (const [R] of rings){ const P = cleanP(R, 0.3);
+    mullP(B.p(grid), P, Math.max(y0, 9), y1 - 1.4, 6.0, 0.6, 0.0, null, 0.55);
+    for (let y = Math.max(y0, 9) + 9; y < y1 - 2; y += 9) prismP(B.p(grid), offP(P, -0.5), y - 0.35, y + 0.35, true); }
+  lobbyP(B, cleanP(D.st[0][2][0][0], 0.3), 8.8, lob, grid, 6.0, 0.8);
+  B.flush(g);
+  return g; }};
+place('ny55hy');
+
+// ===== Maritime Hotel (Albert C. Ledner for the National Maritime Union; the Ninth Avenue building, completed a few years after the
+// 1966 17th Street annex), 363 West 16th Street: a white building whose facade is studded with porthole windows (enwiki). Massing =
+// the app's OSM parts (the full-lot base to 10 m, the slab tower to 47 m, its top to 50.8 m). Porthole size and spacing (one per
+// 2.3 m bay per 3.6 m floor) are estimates from photos. Night: lit portholes.
+// Frame: rot -28.8 deg; +x = Ninth Avenue (the slab), -z = 17th Street, +z = 16th Street.
+LANDMARKS.nymaritime = {zh:'海事酒店', en:'Maritime Hotel', cat:'old', r:36, h:50.8,
+  lt:{m:1, c:'#fff0d8', k:0.5}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.nymaritime;
+  const wh = {c:'#eceae4', m:0, lk:0.7}, win = {c:'#2f3a44', glow:'#ffe2b8', gk:0.3}, rim = {c:'#cfcdc6', m:0, lk:0.6}, lob = {c:'#46525c', glow:'#fff1dc', gk:0.45};
+  const roof = {c:'#7a7872', m:0, lk:0.2};
+  const BA = cleanP(D.st[0][2][0][0]), T = cleanP(D.st[1][2][0][0]), TT = cleanP(D.st[2][2][0][0]);
+  prismP(B.p(wh), BA, -5, 10); flatP(B.p(roof), BA, 10.03); lobbyP(B, BA, 4.4, lob, rim, 5.0, 0.4); corP(B.p(rim), BA, 9.4, 0.6, 0.2);
+  prismP(B.p(wh), T, 10, 47); prismP(B.p(wh), TT, 47, 50.8); flatP(B.p(roof), TT, 50.83);
+  for (let i = 0; i < T.length; i++){ const F = edgeF(T, i, 0.05); const n = Math.floor(F.L/2.3); if (n < 1) continue;
+    for (let y = 12.2; y < 45.5; y += 3.6) for (let k = 0; k < n; k++){ const u = (k + 0.5)*F.L/n, cy = y + 1.0;
+      for (let s = 0; s < 10; s++){ const a0 = TAU*s/10, a1 = TAU*(s + 1)/10;
+        triP(B.p(win), F.f(u, cy, 0), F.f(u + Math.cos(a0)*0.62, cy + Math.sin(a0)*0.62, 0), F.f(u + Math.cos(a1)*0.62, cy + Math.sin(a1)*0.62, 0)); } } }
+  corP(B.p(rim), T, 46.6, 0.5, 0.15);
+  B.flush(g);
+  return g; }};
+place('nymaritime');
+
+// ===== 520 West 28th Street (Zaha Hadid, completed 2017), along the High Line: 11 floors, 135 ft (41 m) (enwiki); L-shaped, with a
+// recessed duplex penthouse; laser-cut stainless-steel trim with curvilinear motifs (enwiki); the flowing split-level bands are drawn
+// as chevron-like steel bands (an approximation from photos). The existing High Line model passes along the east side; this key
+// keeps to its OSM footprint (w315298215), split into two keys below. Night: lit flats.
+// Frame: rot -29.1 deg; -z = 28th Street, +x = the High Line.
+function w28(P, PH, nb){
+  const g = new THREE.Group(), B = mkB();
+  const gl = {c:'#56636b', m:1, fh:3.6, cw:1.6}, ss = {c:'#c9ced2', m:0, lk:0.7}, lob = {c:'#46525c', glow:'#fff1dc', gk:0.45}, roof = {c:'#6f7376', m:0, lk:0.2};
+  const H = 41, YP = 33.8;
+  prismP(B.p(gl), P, -5, YP); flatP(B.p(roof), P, YP + 0.03); lobbyP(B, P, 4.0, lob, null, 0, 0.3);
+  // chevron steel bands: per floor, each edge split into segments whose band rises and falls by 0.9 m (skip the shared edge)
+  const open = i => { const a = P[i], b = P[(i + 1) % P.length]; return !(Math.abs(a[1] - 8.6) < 0.4 && Math.abs(b[1] - 8.6) < 0.4 && Math.min(a[0], b[0]) < -7.5 + 0.5 && Math.max(a[0], b[0]) < -6.5); };
+  for (let f = 1; f <= 8; f++){ const y = f*3.7 + 0.5;
+    for (let i = 0; i < P.length; i++){ if (!open(i)) continue; const F = edgeF(P, i, 0.25); const n = Math.max(1, Math.round(F.L/7));
+      for (let k = 0; k < n; k++){ const ua = k*F.L/n, ub = (k + 1)*F.L/n, um = (ua + ub)/2, dy = (f % 2 ? 0.9 : -0.9);
+        quadP(B.p(ss), F.f(ua, y, 0), F.f(um, y + dy, 0), F.f(um, y + dy + 0.7, 0), F.f(ua, y + 0.7, 0));
+        quadP(B.p(ss), F.f(um, y + dy, 0), F.f(ub, y, 0), F.f(ub, y + 0.7, 0), F.f(um, y + dy + 0.7, 0)); } } }
+  mullP(B.p(ss), P, 4, YP, 3.5, 0.08, 0.05, null, 0.08); prismP(B.p(ss), offP(P, -0.1), YP - 0.4, YP + 1.0, true);
+  if (PH){ prismP(B.p(gl), PH, YP, H); flatP(B.p(roof), PH, H + 0.03); prismP(B.p(ss), offP(PH, -0.1), H - 0.8, H + 0.2, true); }
+  if (nb) nbP(B, nb);   // the low buildings in the corner of the L, next to the south wing: plain rebuilds
+  B.flush(g);
+  return g;
+}
+// the bar on 28th Street (with the recessed duplex penthouse) and the arm to the south (sub-key ny520w28_b, label:false, same
+// placement): two convex plans; the three low buildings in the corner of the L share the wing's lot line and are rebuilt plainly.
+LANDMARKS.ny520w28 = {zh:'西28街520号', en:'520 West 28th', cat:'new', r:49, h:41,
+  lt:{m:1, c:'#eef4ff', k:0.5}, build(){ const P = clipZ(cleanP(FD.ny520w28.r, 0.4), -40, 8.6); return w28(P, offP(P, 3.0)); }};
+place('ny520w28');
+LANDMARKS.ny520w28_b = {zh:'西28街520号南翼', en:'520 West 28th (south wing)', cat:'new', r:49, h:33.8, label:false,
+  lt:{m:1, c:'#eef4ff', k:0.5}, build(){ return w28(clipZ(cleanP(FD.ny520w28.r, 0.4), 8.6, 50), null, FD.ny520w28.nb); }};
+SG_PLACES.push({type:'ny520w28_b', lat:PL.ny520w28.lat, lon:PL.ny520w28.lon, rot:PL.ny520w28.rot});
+
+// ===== Morgan General Mail Facility (James A. Wetmore, Supervising Architect's office, 1933), the block between Ninth and Tenth
+// Avenues, 29th and 30th Streets: ten storeys on Ninth Avenue, six on Tenth; a two-storey limestone base, a seven-storey beige-brick
+// midsection, the 10th floor above and behind a substantial stone cornice; bronze doors and a full-height bronze grille at the Ninth
+// Avenue entrance (Daytonian in Manhattan, 2023). Heights = the app's OSM parts (Tenth Avenue section 40 m, Ninth Avenue section
+// 55 m, roof structures 44-61.6 m). Night: lit floors.
+// Frame: rot -29.1 deg; +x = Ninth Avenue, -x = Tenth Avenue, -z = 30th Street, +z = 29th Street.
+LANDMARKS.nymorganmail = {zh:'摩根邮件处理中心', en:'Morgan General Mail Facility', cat:'old', r:130, h:61.6,
+  lt:{m:1, c:'#fff2dc', k:0.45}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.nymorganmail;
+  const brick = {c:'#c3ae8b', m:1, fh:5.2, cw:2.0}, lime = {c:'#d5cdbb', m:0, lk:0.9}, win = {c:'#40464b', m:1, fh:5.2, cw:2.0}, brz = {c:'#5e4b33', m:0, lk:0.5};
+  const roof = {c:'#7a776f', m:0, lk:0.2};
+  stackP(B, D.st, {wall:brick, roof, strip:{sp:3.4, ww:2.0, y0:1.0, yt:1.0}, stripM:win, band:{fh:5.2, bh:1.2, off:0.09}, bandM:brick,
+    cop:{h:0.8, out:0.2}, copM:lime, wy0:12, minE:4});
+  const L = cleanP(D.r, 0.5);
+  prismP(B.p(lime), offP(L, -0.15), -5, 12, true); corP(B.p(lime), L, 11.4, 0.9, 0.4);
+  winsP(B.p(win), offP(L, -0.15), 1.5, 10.6, 5.2, 3.4, 2.0, 3.6, 0.06);
+  // the stone cornice under the Ninth Avenue section's 10th floor and the Ninth Avenue entrance grille
+  const E = cleanP(partT(D, 55)); corP(B.p(lime), E, 48.0, 1.4, 1.1);
+  { const F = edgeF(L, edgeBy(L, 1, 0), 0.2); panelP(B.p(brz), F, F.L/2, 0.2, 6.0, 26.0, 0.05); }
+  B.flush(g);
+  return g; }};
+place('nymorganmail');
 }
 
 // ===== nyc/ny50e: Lower Manhattan (City Brush lm50 / v48, New York 1:1): the Financial District, the Civic Center and Battery Park City.

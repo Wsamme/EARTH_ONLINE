@@ -596,7 +596,7 @@ podKey('hkroyalascot_p', 'hkroyalascot', 'pod', 'pod', {zh:'骏景广场', en:'P
 // towers base 23.8, tops 156.9 (6-11), 153.8 (3, 5), 150.6 (1, 2) mPD. The podium is the unlabelled key hkpalazzo_p (the page draws it as two slabs
 // at 137 m); the target key is The Palazzo shopping arcade (OSM w255994237) as part of it, Tower 8 is the tallest group's middle tower (unlabelled).
 resSet('hkpalazzo', 5.9, [1, 2, 3, 5, 6, 7, 8, 9, 10, 11].map(n => ['hkpalazzo_t' + n, 't' + n, 'The Palazzo Tower ' + n, '御龙山第' + ZN(n) + '座']),
-  {r:20, h:151, pw:'#d8d1c3', t:{w:'#ece6dc', g:{c:'#43555e', m:1}, ac:'#d6d0c4', st:'#bfae92', fh:3.1, gh:1.9, sp:3.6}});
+  {r:20, h:151, pw:'#d8d1c3', t:{w:'#ece4d4', g:{c:'#56666c', m:1}, ac:'#d6d0c4', st:'#c9b896', fh:3.1, gh:1.3, sp:3.6}});
 // the LandsD podium ring runs on north-east along the railway past Jubilee Garden: cut 20 m north of Tower 11 (z >= -108 m)
 podKey('hkpalazzo_p', 'hkpalazzo', 'pod', 'pod', {zh:'御龙山平台', en:'The Palazzo podium', h:18, pw:'#d8d1c3', fh:4.5, gh:1.3, clip:[[0, 1, 108]]});
 // Fo Tan Railway House (MTR offices between the arcade and the station; inside the podium's hull, so modelled too): LandsD base 6.5 top 29.5 mPD
@@ -785,6 +785,22 @@ place('hktaofongshan', ...TGT.hktaofongshan);
       segP(B.p('#c9a23c'), [q0[0], yT - 0.3, q0[1]], [q0[0], yT + 0.4, q0[1]], 0.18, 6);
       B.flush(g); return g; }};
   placeSub('hktaofongshan_b', 'hktaofongshan', c); }
+
+// ELCHK Tao Fong Shan Lutheran Church (unlabelled key hktaofongshan_c, OSM w507688355, 486 m2), part of the centre's compound: LandsD base 134.3 top
+// 142.6 mPD (8.3 m; the page draws it 35 m tall). Modelled in the compound's manner (white walls, red columns, a hipped tile roof); the eave height
+// and roof form are approximations (no description found).
+{ const c = cenA(D.hktaofongshan.lco);
+  LANDMARKS.hktaofongshan_c = {zh:'基督教香港信义会道风山堂', en:'Tao Fong Shan Lutheran Church', label:false, cat:'old', r:22, h:8, lt:{m:0, c:'#ffe4c0', k:0.6, anim:'breathe'},
+    build(){
+      const g = new THREE.Group(), B = mkB(), Z = mkZ('hktaofongshan', 'ph', c), O = shiftP(D.hktaofongshan.lco, -c[0], -c[1]);
+      const yS = gMin(Z.G, O) + 0.15, yT = yS + (DI.hktaofongshan.lc[1] - DI.hktaofongshan.lc[0]), yE = yS + 4.4, ob = obE(O);
+      found(B, '#8e8a84', O, {foot:(Q, y) => Math.min(gMin(Z.G, Q), y) - 8}, yS);
+      prismP(B.p('#b9b3a6'), offO(O, 0.4), yS - 0.6, yS + 0.5); prismP(B.p('#f0ece2'), O, yS + 0.5, yE, true);
+      winsP(B.p({c:'#4a3a2e', glow:'#ffd9a0', gk:0.5}), O, yS + 1.4, yE - 0.6, 10, 3.0, 1.1, 2.0, 0.06);
+      bandsP(B.p('#9a3b2c'), O, yE - 0.5, yE, 0.5, 0.4, 0.07);
+      tfsRoof(B, O, yE, yT - yE, {ov:0.7, ins:2.2});
+      B.flush(g); return g; }};
+  placeSub('hktaofongshan_c', 'hktaofongshan', c); }
 
 // Hong Kong Railway Museum: the Old Tai Po Market Railway Station building (station opened 1910, building erected 1913; Wikipedia: "of indigenous
 // Chinese architectural style, with a pitched roof with decorative ridges", ornament of peonies, red bats and magpies as on southern Chinese temples).

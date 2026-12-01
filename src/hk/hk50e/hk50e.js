@@ -501,7 +501,9 @@ SG_PLACES.push({type:'hkymttheatre_b', lat:RBB.lat, lon:RBB.lon, rot:0});
 
 // ---- generic pieces for the medium-detail keys
 // a roof that slopes in from every edge of any plan (eaves y, rise h, inset ins) with a flat top: reads as a hip roof on odd plans
-function hipAny(o, P, y, h, ins){ const Q = offP(P, -ins), n = P.length;
+function hipAny(o, P, y, h, ins){ let per = 0; for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length]; per += Math.hypot(b[0]-a[0], b[1]-a[1]); }
+  ins = Math.min(ins, 0.95*Math.abs(area2(P))/(per || 1));   // v48 fix: offP insets for d > 0; never inset past the narrowest part (A/P <= half-width)
+  const Q = offP(P, ins), n = P.length;
   for (let i = 0; i < n; i++){ const j = (i+1) % n; quadP(o, [P[i][0], y, P[i][1]], [P[j][0], y, P[j][1]], [Q[j][0], y + h, Q[j][1]], [Q[i][0], y + h, Q[i][1]]); }
   flatP(o, Q, y + h); }
 function parP(o, P, y, h, t){ for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length]; wallP(o, a, b, t || 0.25, y, y + h); } }

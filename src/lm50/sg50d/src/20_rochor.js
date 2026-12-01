@@ -1,7 +1,6 @@
 // ================= Rochor, Little India and Farrer Park (medium detail on the real OSM plans) =================
 // Heights: no verified heights for this group (targets h null); app / OSM data heights (OSM levels x storey heights) are used and
 // labelled as data. Colours from OSM building:colour where tagged, otherwise estimates (neutral, no liveries, no signs).
-const rOf = L => { let m = 0; for (const P of L) for (const p of P) m = Math.max(m, Math.hypot(p[0], p[1])); return Math.ceil(m + 2); };
 
 // ---- Sim Lim Square, 1 Rochor Canal Road (sgsimlim): OSM w30527021 (6 levels) + the two strips the app draws beside it on the
 // north-west (one standing on the ground, one raised from 4.2 m over a passage); app top 21 m (data).
@@ -49,13 +48,13 @@ K50('sgcitysquare', '城市广场', 'City Square Mall', D.citysq.A, C0, {r:rOf([
 }
 // ---- Kampong Kapor Methodist Church, 1 Kampong Kapor Road (sgkgkapor): 1929-30 by Swan and Maclaren, stripped Art Deco with Gothic
 // touches (finials, spire), bell tower about 88 ft (26.8 m) with a spire, round clerestory windows, enlarged window over the central
-// entrance (Wikipedia). Plan OSM w178437065. Estimates: tower position (the south street end), wall heights, cream render, tiled roof.
+// entrance (Wikipedia). Plan OSM w178437065. Estimates: tower position (the north end, by the road junction), wall heights, cream render, tiled roof.
 {
 const C0 = pcen(D.kgk.B[0].r), [M] = PD('kgk', C0);
 K50('sgkgkapor', '甘榜加贝卫理公会', 'Kampong Kapor Methodist Church', D.kgk.A, C0, {r:rOf([M.r]), h:28, lt:{m:0, c:'#ffe7c4', k:0.6}, build(){
   const g = new THREE.Group(), B = mkB();
   const WALL = {c:'#ece4d2', m:0, lk:0.6}, TRIM = {c:'#f7f3ea', m:0, lk:0.6}, ROOF = '#8f5a46', WIN = {c:'#3a3f4a', m:0, glow:'#ffd9a0', gk:0.8}, DOOR = '#4a3426';
-  // the long sanctuary axis from the plan: S end (3.7, -25.3)-(18.5, -21.3), N end (-24.5, 20.5)-(-1.8, 24.0)
+  // the long sanctuary axis from the plan: N end (3.7, -25.3)-(18.5, -21.3), S end (-24.5, 20.5)-(-1.8, 24.0); u runs N -> S... the tower at u1 is the north end
   const P = M.r, ax = Math.atan2(-23.3 - 22.25, 11.1 - -13.15), f = frame(0, 0, ax);
   foundP(B.p(FOUND50), P); wallP(B.p(WALL), P, 0.3, 8.5); capP(B.p(ROOF50), P, 8.5); bandAtP(B.p(TRIM), P, 7.9, 0.6, 0.15);
   winP(B, P, 1.2, 7.6, 6.4, 4.2, 1.3, 3.6, WIN, {minL:6});
@@ -65,7 +64,7 @@ K50('sgkgkapor', '甘榜加贝卫理公会', 'Kampong Kapor Methodist Church', D
   bxF(B.p(WALL), f, u0 + 3, u1 - 9, 8.5, 11.5, vm - hw, vm + hw);
   for (const s of [-1, 1]) for (let u = u0 + 6; u < u1 - 10; u += 4.5){ const F = (t, y, w) => f(u + t, y, vm + s*(hw + (w || 0))); shapeP(B.p(WIN), ringPts(0, 10, 0.55, 10), F, 0.05); }
   hipF(B.p(ROOF), f, u0 + 3, u1 - 9, vm - hw, vm + hw, 11.5, 4.2, 0.4, true);
-  // bell tower with a spire at the south (street) end
+  // bell tower with a spire at the north end (u1)
   const tu = u1 - 4.5, tv = vm; const T = polyF(f, rectO(tu - 3.2, tu + 3.2, tv - 3.2, tv + 3.2));
   wallP(B.p(WALL), T, 0.3, 19.5); capP(B.p(ROOF50), T, 19.5); bandAtP(B.p(TRIM), T, 11.2, 0.5, 0.12); bandAtP(B.p(TRIM), T, 18.8, 0.8, 0.25);
   for (const e of edgesF(T)){ shapeP(B.p(WIN), [[e.L/2 - 0.25, 13.5], [e.L/2 + 0.25, 13.5], [e.L/2 + 0.25, 14.6], [e.L/2 + 0.8, 14.6], [e.L/2 + 0.8, 15.1], [e.L/2 + 0.25, 15.1], [e.L/2 + 0.25, 16.6], [e.L/2 - 0.25, 16.6], [e.L/2 - 0.25, 15.1], [e.L/2 - 0.8, 15.1], [e.L/2 - 0.8, 14.6], [e.L/2 - 0.25, 14.6]], e.F, 0.05);

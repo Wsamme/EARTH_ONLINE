@@ -513,7 +513,7 @@ defT('tysupremecourt', '最高法院', 'Supreme Court of Japan', 52, 124, {m:0, 
   const yW = 25;                                                          // the wings' roof (5 floors; estimate)
   const big = H.filter(h => Math.abs(area2(h)) > 1000), slots = H.filter(h => Math.abs(area2(h)) <= 1000);
   // foundations and granite walls from the (sloping) ground to the wing roof; courtyard walls (double-sided)
-  prismP(B.p(FND), P, d.fd || -20, -0.2); for (const h of H) flatP(B.p(FND), h, -0.15);
+  prismP(B.p(FND), IN(P, 0.4), d.fd || -20, -0.2); for (const h of H) flatP(B.p(FND), h, -0.15);
   prismP(B.p(GR), P, g0, yW, true);
   for (const h of H) prismP(B.p(dsS(GR2)), h, g0, yW, true);
   flatH(B.p(GR2), P, H, yW);

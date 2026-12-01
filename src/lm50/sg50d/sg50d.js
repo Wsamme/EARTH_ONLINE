@@ -330,6 +330,8 @@ function chhatriP(B, x, y, z, a, POST, DOME, FIN){
   latheP(B.p(DOME), dm, x, z, 10); latheP(B.p(FIN || DOME), [[a*0.06, y + h + a*0.66], [a*0.1, y + h + a*0.75], [0.01, y + h + a*0.95]], x, z, 6); }
 // onion / bulbous dome profile: radius r at y, height k*r, drum lip
 const onionPr = (r, y, k, n) => { const P = []; n = n || 10; for (let i = 0; i <= n; i++){ const t = i/n, a = t*PI; P.push([r*(Math.sin(a*0.85 + 0.25)*(1 - t*0.88) + 0.0), y + k*r*t]); } P[P.length - 1][0] = 0.02; return P; };
+// key radius from its rings (farthest vertex + 2 m)
+const rOf = L => { let m = 0; for (const P of L) for (const p of P) m = Math.max(m, Math.hypot(p[0], p[1])); return Math.ceil(m + 2); };
 // ---- footprints from R/lm50/ref_sg50d.json and SC/lm50/sg50d/ref_sg50d_{1,2}.json (local m round the ref anchor A, +x east, +z south) ----
 // B[i] = {o: OSM id, h: app top, b: app base, r: ring, p: parts [{r, b, t, o}]}
 const D = {};
@@ -359,10 +361,279 @@ D.sq2 = {"A":[1.320754,103.844122],"B":[{"o":"w172529121","h":40.2,"b":0.0,"r":[
 D.siv = {"A":[1.318393,103.888683],"B":[{"o":"w683687914","h":14.2,"b":0.0,"r":[[1.7,16.7],[9.0,13.7],[14.2,7.2],[15.0,-0.6],[12.0,-7.8],[14.2,-10.8],[9.5,-15.6],[1.0,-18.6],[-5.0,-17.8],[-5.0,-13.1],[-9.8,-10.8],[-15.3,-4.1],[-15.8,3.4],[-15.0,7.2],[-9.8,13.7],[-2.5,16.7]],"p":[]},{"o":"w683687913","h":10.9,"b":0.0,"r":[[-21.0,7.7],[-17.5,-17.8],[12.5,-24.3],[10.7,-34.3],[-19.3,-28.6],[-25.8,-25.6],[-29.3,-22.1],[-26.3,-20.1],[-30.5,1.2]],"p":[]}]};
 D.khal = {"A":[1.313549,103.899094],"B":[{"o":"w308900485","h":11.1,"b":0.0,"r":[[-2.4,8.8],[1.9,9.8],[3.6,5.8],[9.1,7.6],[12.1,-0.7],[9.6,-1.4],[14.9,-14.9],[7.9,-17.9],[3.1,-7.2],[-4.1,-10.2],[-6.4,-4.9],[-9.4,-6.2],[-14.4,5.8],[-11.4,7.1],[-13.6,14.1],[-5.9,17.1]],"p":[]}]};
 D.mdk = {"A":[1.30421,103.86837],"L":[[2,"Nicoll Highway",[[-220.4,135.9,7.2],[-200.6,123.2,7.2],[-180.9,110.2,7.2],[-161.1,97.4,7.2],[-141.6,84.4,7.2],[-121.9,71.7,7.2],[-102.1,58.9,7.2],[-82.4,45.9,7.2],[-62.6,33.2,7.2],[-43.1,20.2,7.2],[-23.4,7.4,7.2],[-3.6,-5.6,7.2],[16.1,-18.3,7.2],[35.9,-31.3,7.2],[55.4,-44.1,7.2],[75.1,-57.1,7.2],[94.9,-69.8,7.2],[114.6,-82.8,7.2]]],[12,null,[[154.6,-119.6,6.6],[137.9,-107.6,6.6],[121.4,-95.3,6.6],[104.6,-83.3,6.6],[84.1,-70.1,6.6],[63.6,-56.8,6.6],[42.9,-43.6,6.6],[22.4,-30.1,6.6],[1.6,-16.8,6.6],[-18.9,-3.6,6.6],[-39.6,9.7,6.6],[-60.1,23.2,6.6],[-80.9,36.4,6.6],[-101.4,49.7,6.6],[-122.1,62.9,6.6],[-142.6,76.2,6.6],[-163.4,89.7,6.6],[-183.9,102.9,6.6],[-204.4,116.2,6.6],[-225.1,129.4,6.6]]],[12,null,[[269.1,-149.3,6.6],[255.1,-142.3,6.6],[241.1,-135.3,6.6],[220.1,-122.1,6.6],[199.1,-109.1,6.6],[177.9,-96.1,6.6],[156.9,-82.8,6.6],[135.9,-69.8,6.6],[114.9,-56.8,6.6],[93.6,-43.6,6.6],[75.4,-32.1,6.6],[57.1,-20.3,6.6],[38.9,-8.8,6.6],[20.6,2.9,6.6],[2.1,14.7,6.6],[-16.1,26.2,6.6],[-34.4,37.9,6.6],[-53.6,50.7,6.6],[-72.9,63.2,6.6],[-92.1,75.9,6.6],[-111.4,88.7,6.6],[-130.6,101.4,6.6],[-149.9,113.9,6.6],[-169.4,126.7,6.6],[-188.6,139.4,6.6],[-207.9,151.9,6.6]]],[2,"Nicoll Highway",[[254.4,-155.3,7.2],[236.9,-143.6,7.2],[219.4,-131.8,7.2],[201.6,-120.1,7.2],[184.1,-108.1,7.2],[166.6,-96.3,7.2],[149.1,-84.6,7.2],[129.1,-71.8,7.2],[109.1,-59.1,7.2],[88.9,-46.3,7.2],[68.9,-33.3,7.2],[48.9,-20.6,7.2],[28.6,-7.8,7.2],[8.6,4.9,7.2],[-11.4,17.7,7.2],[-31.6,30.4,7.2],[-51.6,43.2,7.2],[-71.6,55.9,7.2],[-91.9,68.9,7.2],[-111.9,81.7,7.2],[-131.9,94.4,7.2],[-152.1,107.2,7.2],[-172.1,119.9,7.2],[-192.1,132.7,7.2],[-212.4,145.4,7.2]]],[12,null,[[-240.4,-164.3,0.6],[-254.9,-144.1,3.6],[-269.6,-124.1,0.6]]],[2,"Nicoll Highway",[[114.6,-82.8,7.2],[131.1,-93.6,6.2],[147.6,-104.1,5.0],[164.1,-114.8,4.0],[184.6,-128.8,2.6],[205.4,-143.1,1.2]]],[12,null,[[152.4,-122.6,6.4],[154.6,-119.6,6.6]]],[12,null,[[244.4,-187.6,5.6],[226.4,-173.8,5.6],[208.4,-160.3,5.6],[190.6,-146.8,5.6],[172.6,-133.1,5.6],[154.6,-119.6,5.6]]],[2,"Nicoll Highway",[[205.4,-143.1,1.2],[221.4,-153.1,0.2],[224.1,-154.6,0.0],[237.6,-162.8,0.0],[253.6,-172.8,0.0]]],[3,null,[[205.4,-143.1,1.2],[219.6,-155.3,0.2],[222.1,-157.3,0.0],[233.9,-167.6,0.0],[248.4,-179.8,0.0]]]]};
+// ================= Jalan Besar Stadium, 100 Tyrwhitt Road (sgjbstadium, hero) =================
+// Verified: opened 26 Dec 1929, closed Dec 1999 for rebuilding, reopened June 2003 with 6,000 seats (6,500 today), the pitch kept in its
+// original position, 98 x 63.5 m (Wikipedia; roots.gov.sg); the Grandstand and the Gallery stand, with screens at the Grandstand's two
+// ends and an LED scoreboard on the Gallery stand (2012, Wikipedia); "the defining feature is an arched steel roof that resembles a
+// suspension bridge", curving over the south-west grandstand (wonderwall.sg, 2022).
+// Plan: anchor = OSM leisure=stadium w420392222 (target row). The grandstand is the curved OSM w407288204 on the south-west side (the
+// unnamed footprint 30 m from the anchor that the row's `unc` points to), the gallery stand OSM w407288206 (building=stadium) on the
+// north-east side, the pitch OSM w433784770 between them; the block behind the north-west goal (OSM w420392225, app 17.5 m) and the
+// low structure behind the south-east goal (app 6.3 m) stand inside the stadium hull and are modelled plainly at their data heights.
+// Estimates (not published): stand section (rake, 11 m top row, 14.9 m back block = app height), roof height ~18 m, the arch's rise
+// (~34 m) and hanger spacing, the open (unroofed) gallery terrace, seat and steel colours, floodlight rows on the roof edge. The screens
+// and scoreboard show plain dark panels (no text).
+{
+const C0 = [0, 0], L = PD('jbs', C0), [GS, GA, NB] = L;
+K50('sgjbstadium', '惹兰勿刹体育场', 'Jalan Besar Stadium', D.jbs.A, C0, {r:rOf(L.map(b => b.r)), h:36, lt:{m:0, c:'#f2f6ff', k:0.8}, build(){
+  const g = new THREE.Group(), B = mkB();
+  const CON = {c:'#d7d4cc', m:0, lk:0.45}, CON2 = {c:'#bdb9b0', m:0, lk:0.4}, SEAT = {c:'#3f5f86', m:0, lk:0.2}, SEAT2 = {c:'#5d7da3', m:0, lk:0.2},
+    STEEL = {c:'#eef0f1', m:0, lc:'#f4f8ff', lk:0.9}, ROOFS = {c:'#e4e7e8', m:0, lk:0.5}, CAB = '#9aa0a4', GLA = GLs('#47555e', 3.6, 2.4),
+    SCR = {c:'#16191c', m:0, glow:'#3a4a66', gk:0.6}, FL = {c:'#fffbe8', glow:'#fff6d8', gk:1.6}, DOOR = '#5c6166';
+  // ---- grandstand: sections lofted between the pitch-side front edge and the curved back edge of OSM w407288204 ----
+  const FR = [[31.9, 82.9], [-11.6, 28.9], [-62.3, -16.9], [-78.6, -32.9]], BK = [[16.9, 98.4], [-20.1, 71.6], [-39.8, 55.6], [-54.1, 40.1], [-72.6, 18.1], [-88.6, -7.9], [-96.3, -15.6]];
+  const arcL = P => { const s = [0]; for (let i = 1; i < P.length; i++) s.push(s[i-1] + Math.hypot(P[i][0] - P[i-1][0], P[i][1] - P[i-1][1])); return s; };
+  const at = (P, S, t) => { const d = t*S[S.length - 1]; let i = 1; while (i < S.length - 1 && S[i] < d) i++; const k = (d - S[i-1])/((S[i] - S[i-1]) || 1); return [P[i-1][0] + (P[i][0] - P[i-1][0])*k, P[i-1][1] + (P[i][1] - P[i-1][1])*k]; };
+  const SF = arcL(FR), SB = arcL(BK), N = 28;
+  const sec = []; for (let i = 0; i <= N; i++){ const t = i/N, a = at(FR, SF, t), b = at(BK, SB, t); sec.push({a, b, t}); }
+  const P3 = (s, w, y) => [s.a[0] + (s.b[0] - s.a[0])*w, y, s.a[1] + (s.b[1] - s.a[1])*w];
+  foundP(B.p(FOUND50), GS.r, 0.3);
+  // seating rake: front wall 0.3-1.6 m, 18 stepped rows rising to 11 m at w = 0.6
+  const NR = 18, W1 = 0.6, YF = 1.6, YR = 11.0;
+  for (let i = 0; i < N; i++){ const s0 = sec[i], s1 = sec[i+1];
+    quadP(B.p(CON2), P3(s0, 0, 0.3), P3(s1, 0, 0.3), P3(s1, 0, YF), P3(s0, 0, YF));
+    for (let r = 0; r < NR; r++){ const wa = r/NR*W1, wb = (r + 1)/NR*W1, ya = YF + (YR - YF)*r/NR, yb = YF + (YR - YF)*(r + 1)/NR, C = r % 6 === 5 ? CON : (r < 9 ? SEAT : SEAT2);
+      quadP(B.p(CON), P3(s0, wa, ya), P3(s1, wa, ya), P3(s1, wa, yb), P3(s0, wa, yb));
+      quadP(B.p(C), P3(s0, wa, yb), P3(s1, wa, yb), P3(s1, wb, yb), P3(s0, wb, yb));
+      if (C !== CON) quadP(B.p(C), P3(s0, wa + 0.004, yb), P3(s1, wa + 0.004, yb), P3(s1, wa + 0.004, yb + 0.45), P3(s0, wa + 0.004, yb + 0.45)); }
+    // back block (concourse, offices) from the top row to the back edge, to the app height 14.9 m; glazed back wall
+    quadP(B.p(CON), P3(s0, W1, YR), P3(s1, W1, YR), P3(s1, W1, 14.9), P3(s0, W1, 14.9));
+    quadP(B.p(ROOF50), P3(s0, W1, 14.9), P3(s1, W1, 14.9), P3(s1, 1, 14.9), P3(s0, 1, 14.9));
+    quadP(B.p(CON), P3(s0, 1, 0.3), P3(s1, 1, 0.3), P3(s1, 1, 14.9), P3(s0, 1, 14.9));
+    for (const y of [4.2, 7.8, 11.4]){ const F = (u, v, w) => { const a = P3(s0, 1 + (w || 0)*0.004, v), b = P3(s1, 1 + (w || 0)*0.004, v); return [a[0] + (b[0] - a[0])*u, v, a[2] + (b[2] - a[2])*u]; };
+      quadP(B.p(GLA), F(0.08, y - 2.6, 1), F(0.92, y - 2.6, 1), F(0.92, y, 1), F(0.08, y, 1)); }
+  }
+  // end walls of the stand
+  for (const s of [sec[0], sec[N]]){ const P = [[0, 0.3], [0, YF], [W1, YR], [W1, 14.9], [1, 14.9], [1, 0.3]].map(([w, y]) => P3(s, w, y)); for (let i = 1; i < P.length - 1; i++) triP(B.p(CON2), P[0], P[i], P[i+1]); }
+  // the two screens at the grandstand's ends (dark panels on posts)
+  for (const s of [sec[1], sec[N - 1]]){ const p = P3(s, -0.06, 0), q = [s.b[0] - s.a[0], s.b[1] - s.a[1]], ang = Math.atan2(q[1], q[0]) + HP;
+    for (const d of [-2.2, 2.2]) boxP(B.p(CAB), 0.3, 6, 0.3, p[0] + Math.cos(ang)*d, 0.3, p[2] + Math.sin(ang)*d); boxP(B.p(SCR), 5.6, 3.2, 0.4, p[0], 5.5, p[2], -ang); }
+  // ---- roof: a light deck over the seating, from the back block (18.5 m) to just beyond the front edge (17.2 m) ----
+  const YRB = 18.5, YRF = 17.2, WF = -0.08;
+  for (let i = 0; i < N; i++){ const s0 = sec[i], s1 = sec[i+1];
+    quadP(B.p(ROOFS), P3(s0, WF, YRF), P3(s1, WF, YRF), P3(s1, 0.78, YRB), P3(s0, 0.78, YRB));
+    quadP(B.p(STEEL), P3(s0, WF, YRF - 0.9), P3(s1, WF, YRF - 0.9), P3(s1, WF, YRF), P3(s0, WF, YRF));
+    quadP(B.p(ROOFS), P3(s0, WF, YRF - 0.9), P3(s1, WF, YRF - 0.9), P3(s1, 0.78, YRB - 0.6), P3(s0, 0.78, YRB - 0.6));
+    if (i % 2 === 0){ segP(B.p(STEEL), P3(s0, 0.78, 14.9), P3(s0, 0.78, YRB), 0.22, 6);
+      for (let k = 0; k < 3; k++){ const p = P3(s0, WF + 0.02, YRF - 1.0); boxP(B.p(FL), 0.9, 0.45, 0.5, p[0] + (s1.a[0] - s0.a[0])*(k + 0.5)/3, YRF - 1.45, p[2] + (s1.a[1] - s0.a[1])*(k + 0.5)/3); } } }
+  // ---- the arch: a triangular steel truss springing from the ground beyond both stand ends, peaking ~34 m over the roof's middle line ----
+  const WA = 0.42, ends = [P3(sec[0], WA, 0), P3(sec[N], WA, 0)], e0 = [ends[0][0] + (ends[0][0] - ends[1][0])*0.05, ends[0][2] + (ends[0][2] - ends[1][2])*0.05], e1 = [ends[1][0] + (ends[1][0] - ends[0][0])*0.05, ends[1][2] + (ends[1][2] - ends[0][2])*0.05];
+  const arch = []; const NA = 40; for (let i = 0; i <= NA; i++){ const t = i/NA, s = sec[Math.round(t*N)], m = P3(s, WA, 0), k = Math.min(1, Math.abs(t - 0.5)*2);
+    const x = t < 0.03 ? e0[0] + (m[0] - e0[0])*t/0.03 : t > 0.97 ? m[0] + (e1[0] - m[0])*(t - 0.97)/0.03 : m[0], z = t < 0.03 ? e0[1] + (m[2] - e0[1])*t/0.03 : t > 0.97 ? m[2] + (e1[1] - m[2])*(t - 0.97)/0.03 : m[2];
+    arch.push([x, 0.3 + 33.7*Math.sin(PI*t)*(1 - 0.12*k*k), z]); }
+  for (const [dw, dy] of [[-1.1, 0], [1.1, 0], [0, 1.6]]){ const A = arch.map((p, i) => { const s = sec[Math.round(i/NA*N)], n = [s.b[0] - s.a[0], s.b[1] - s.a[1]], l = Math.hypot(...n); return [p[0] + n[0]/l*dw, p[1] + dy*Math.sin(PI*i/NA), p[2] + n[1]/l*dw]; });
+    for (let i = 0; i < NA; i++) segP(B.p(STEEL), A[i], A[i+1], 0.35, 6); }
+  for (let i = 1; i < NA; i++){ const p = arch[i]; segP(B.p(STEEL), [p[0], p[1], p[2]], [p[0], p[1] + 1.6*Math.sin(PI*i/NA), p[2]], 0.12, 4); }
+  // hangers: from the arch to the roof's front and back edges (cables)
+  for (let i = 3; i < NA - 2; i += 2){ const t = i/NA, s = sec[Math.round(t*N)], p = arch[i]; if (p[1] < YRB + 1) continue;
+    segP(B.p(CAB), p, P3(s, WF + 0.02, YRF), 0.06, 4); segP(B.p(CAB), p, P3(s, 0.76, YRB), 0.06, 4); }
+  // ---- gallery stand (OSM w407288206): an open raked terrace facing the pitch, the LED scoreboard on a frame at its middle ----
+  { const fa = [-1.8, -74.6], fb = [81.0, 13.5], ba = [6.7, -82.5], bb = [89.5, 5.7], P = (u, w, y) => [fa[0] + (fb[0] - fa[0])*u + (ba[0] - fa[0])*w, y, fa[1] + (fb[1] - fa[1])*u + (ba[1] - fa[1])*w];
+    foundP(B.p(FOUND50), GA.r, 0.3); const NG = 10, YG = 7.0;
+    for (let r = 0; r < NG; r++){ const wa = r/NG, wb = (r + 1)/NG, ya = 1.2 + (YG - 1.2)*r/NG, yb = 1.2 + (YG - 1.2)*(r + 1)/NG;
+      quadP(B.p(CON), P(0, wa, ya), P(1, wa, ya), P(1, wa, yb), P(0, wa, yb)); quadP(B.p(r % 5 === 4 ? CON : SEAT), P(0, wa, yb), P(1, wa, yb), P(1, wb, yb), P(0, wb, yb)); }
+    quadP(B.p(CON2), P(0, 0, 0.3), P(1, 0, 0.3), P(1, 0, 1.2), P(0, 0, 1.2)); quadP(B.p(CON2), P(0, 1, 0.3), P(1, 1, 0.3), P(1, 1, YG + 1.1), P(0, 1, YG + 1.1));
+    for (const u of [0, 1]){ const Q = [P(u, 0, 0.3), P(u, 0, 1.2), P(u, 1, YG), P(u, 1, YG + 1.1), P(u, 1, 0.3)]; for (let i = 1; i < Q.length - 1; i++) triP(B.p(CON2), Q[0], Q[i], Q[i+1]); }
+    for (let u = 0.04; u < 1; u += 0.07){ const a = P(u, 1, YG + 1.1); segP(B.p(CAB), a, [a[0], YG + 2.1, a[2]], 0.04, 3); }
+    const m = P(0.5, 1.02, 0), ang = Math.atan2(fb[1] - fa[1], fb[0] - fa[0]);
+    for (const d of [-4.5, 4.5]) boxP(B.p(CAB), 0.5, 13, 0.5, m[0] + Math.cos(ang)*d, 0.3, m[2] + Math.sin(ang)*d);
+    boxP(B.p(SCR), 11, 5.2, 0.6, m[0], 8.2, m[2], -ang); boxP(B.p(CAB), 11.6, 0.4, 0.8, m[0], 13.4, m[2], -ang); }
+  // ---- the block behind the north-west goal (OSM w420392225, app 17.5 m) and the low structure behind the south-east goal (app 6.3 m) ----
+  foundP(B.p(FOUND50), NB.r, 0.3); wallP(B.p(CON), NB.r, 0.3, 17.5); capP(B.p(ROOF50), NB.r, 17.5); winP(B, NB.r, 1.0, 17, 3.6, 3.0, 1.8, 1.6, GLA, {minL:5}); wallP(B.p(CON), offP(NB.r, -0.1), 17.5, 18.4);
+  { const S = [[69.4, 26.6], [67.2, 23.6], [25.9, 65.1], [28.4, 67.4]]; foundP(B.p(FOUND50), S, 0.3); wallP(B.p(CON2), S, 0.3, 6.3); capP(B.p(ROOF50), S, 6.3);
+    for (const e of edgesF(S)) if (e.L > 20) for (let u = 3; u < e.L - 2; u += 6) shapeP(B.p(DOOR), rectO(u - 1.2, u + 1.2, 0.3, 3.0), e.F, 0.05); }
+  B.flush(g); return g; }});
+}
+// ================= Central Sikh Temple, 2 Towner Road (sgcentralsikh, hero) =================
+// Verified (NLB Infopedia SIP_1721; roots.gov.sg "Central Sikh Gurdwara"): foundation stone 1 April 1983, built 1984-86, opened
+// 16 November 1986; a modern reinforced-concrete building with classical features: two storeys (dining hall and kitchen below, the
+// columnless prayer hall for 400-500 above) joined to a seven-storey annex (offices, dormitory, library, classrooms); exterior mainly
+// Sardinian pink granite; a hemispherical main dome about 13 m wide clad in plain white mosaic outside, plus several secondary domes of
+// various sizes on the roof; multifoil parapet walls, canopies, window frames and ornamented bay windows.
+// Plan (OSM w700265587 and its parts): main block w439336839 (2 levels, 46 x 24.5 m), annex w700265593 (7 levels) at the north-west end,
+// the dome's drum w700265592 (level 3), the dome w700265591 (r 6.2 m, roof:shape dome) and the finial w700265590, centred on the
+// south-east half. Front: the south-east end faces the Serangoon Road / Towner Road junction (refs).
+// Estimates: storey heights (main block 8.4 m + parapet, annex 3.4 m storeys), drum and dome heights (dome top ~18 m, finial ~20.5 m),
+// number and placement of the corner kiosks and bay windows, granite and mosaic tones. Buildings only, no figures. Night: warm floodlight.
+{
+const C0 = pcen(D.sikh.B[0].r), [M] = PD('sikh', C0), MB = PO(M.p, 'w439336839').r, AN = PO(M.p, 'w700265593').r, DR = PO(M.p, 'w700265592').r;
+K50('sgcentralsikh', '中央锡克庙', 'Central Sikh Temple', D.sikh.A, C0, {r:rOf([M.r]), h:24, lt:{m:0, c:'#fff1dc', k:0.75, anim:'breathe'}, build(){
+  const g = new THREE.Group(), B = mkB();
+  const GRAN = {c:'#d8b2a6', m:0, lk:0.6}, GRAN2 = {c:'#c99f93', m:0, lk:0.55}, TRIM = {c:'#f1e8e0', m:0, lk:0.65}, MOS = {c:'#f4f3ef', m:0, lk:0.8},
+    GOLD = {c:'#d6b04c', m:0, glow:'#ffd27a', gk:0.35}, WIN = {c:'#3b3f48', m:0, glow:'#ffdca6', gk:0.85}, GLA = GLs('#3d4a55', 3.4, 2.0), ROOF = '#b7b1aa', STEP = '#d9d3ca';
+  // main block frame: u along the long axis (NW -> SE), v across (NE side negative)
+  const ax = Math.atan2(8.0 - -20.9, 29.3 - -6.5), c = pcen(MB), f = frame(c[0], c[1], ax), loc = MB.map(p => f.L(p[0], p[1]));
+  let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (const [u, v] of loc){ u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+  const YT = 8.4, YP = 9.6;
+  // ---- base: foundations, plinth, the two storeys in pink granite with a cornice band between them ----
+  foundP(B.p(FOUND50), MB, 0.3); wallP(B.p(GRAN2), MB, 0.3, 1.1); wallP(B.p(GRAN), MB, 1.1, YT); capP(B.p(ROOF), MB, YT);
+  bandAtP(B.p(TRIM), MB, 3.9, 0.45, 0.18); bandAtP(B.p(TRIM), MB, YT - 0.5, 0.5, 0.25);
+  // ---- multifoil parapet: a low wall with lobed (cusped) crestings along every edge ----
+  wallP(B.p(GRAN), MB, YT, YT + 0.6); capP(B.p(TRIM), MB, YT + 0.62);
+  for (const e of edgesF(MB)){ const n = Math.round(e.L/2.2), bw = e.L/n;
+    for (let k = 0; k < n; k++){ const um = (k + 0.5)*bw, P = [[um - bw/2 + 0.1, YT + 0.6], [um + bw/2 - 0.1, YT + 0.6]];
+      for (let i = 0; i <= 8; i++){ const a = i/8*PI, r = bw*0.42*(1 - 0.18*Math.abs(Math.sin(a*3))); P.push([um + Math.cos(a)*r, YT + 0.6 + Math.sin(a)*r*0.9]); }
+      slabP(B.p(TRIM), P.slice(0, 2).concat(P.slice(2).reverse().reverse()), e.F, -0.12, 0.12); } }
+  // ---- windows: ground floor rectangular, prayer-hall floor tall cusped-arch windows in granite frames ----
+  for (const e of edgesF(MB)){ const long = e.L > 30, n = Math.max(2, Math.round(e.L/4.2)), bw = e.L/n;
+    for (let k = 0; k < n; k++){ const um = (k + 0.5)*bw;
+      if (long && (k === 2 || k === n - 3)) continue;                      // bay windows sit there
+      shapeP(B.p(WIN), rectO(um - 0.8, um + 0.8, 1.6, 3.4), e.F, 0.05);
+      shapeP(B.p(WIN), mv(ogArchO(0.85, 3.4, 6), um, 4.6), e.F, 0.05);
+      slabP(B.p(TRIM), mv(ogArchO(1.1, 3.75, 6), um, 4.45), e.F, 0.0, 0.03); } }
+  // ---- ornamented bay windows (jharokha) on the two long faces: projecting box on brackets, cusped openings, small dome ----
+  for (const e of edgesF(MB)){ if (e.L < 30) continue; const n = Math.max(2, Math.round(e.L/4.2)), bw = e.L/n;
+    for (const k of [2, n - 3]){ const um = (k + 0.5)*bw, F = e.F;
+      slabP(B.p(GRAN2), rectO(um - 1.6, um + 1.6, 4.3, 7.6), F, 0, 1.2);
+      for (const d of [-1.05, 0, 1.05]) shapeP(B.p(WIN), mv(ogArchO(0.4, 2.2, 5), um + d, 4.9), F, 1.22);
+      slabP(B.p(TRIM), rectO(um - 1.8, um + 1.8, 7.6, 7.9), F, 0, 1.45);
+      for (const d of [-1.2, 1.2]) slabP(B.p(TRIM), [[um + d - 0.25, 4.3], [um + d + 0.25, 4.3], [um + d + 0.1, 3.4], [um + d - 0.1, 3.4]], F, 0, 1.0);
+      const p = F(um, 0, 0.6); latheP(B.p(MOS), onionPr(1.15, 7.9, 1.25, 8), p[0], p[2], 10); latheP(B.p(GOLD), [[0.08, 9.3], [0.12, 9.6], [0.01, 10.1]], p[0], p[2], 6); } }
+  // ---- south-east front (to the Serangoon Road / Towner Road junction): entrance canopy on columns with a cusped fascia, steps ----
+  { const F = (t, y, w) => f(u1 + (w || 0), y, t), vm = (v0 + v1)/2;
+    for (let i = 0; i < 3; i++) bxF(B.p(STEP), f, u1, u1 + 4.2 - i*0.9, 0.3, 0.55 + i*0.25, vm - 6 + i*0.4, vm + 6 - i*0.4);
+    bxF(B.p(TRIM), f, u1, u1 + 4.6, 3.9, 4.4, vm - 6.5, vm + 6.5); capP(B.p(TRIM), polyF(f, rectO(u1, u1 + 4.6, vm - 6.5, vm + 6.5)), 4.41);
+    for (const t of [-6.0, -2.0, 2.0, 6.0]){ const p = f(u1 + 4.1, 0, vm + t); segP(B.p(TRIM), [p[0], 0.3, p[2]], [p[0], 3.9, p[2]], 0.22, 8); }
+    { const G = (t, y, w) => f(u1 + 4.6 + (w || 0), y, t); for (let t = -6; t < 6; t += 2){ const P = [[vm + t + 0.1, 3.9], [vm + t + 1.9, 3.9]]; for (let i = 8; i >= 0; i--){ const a = i/8*PI; P.push([vm + t + 1 + Math.cos(a)*0.9, 3.9 - Math.sin(a)*0.55]); } slabP(B.p(TRIM), P, G, -0.05, 0.05); } }
+    shapeP(B.p('#5a4030'), mv(ogArchO(1.4, 3.4, 6), vm, 0.3), F, 0.06);
+    // a raised central gable panel over the entrance, carrying a small dome pair
+    slabP(B.p(GRAN), [[vm - 4.5, YT], [vm + 4.5, YT], [vm + 4.5, YT + 1.6], [vm + 2, YT + 2.6], [vm - 2, YT + 2.6], [vm - 4.5, YT + 1.6]], F, -0.3, 0.15); }
+  // ---- secondary domes: kiosks (chhatri) on the four roof corners, two over the front ----
+  for (const [uu, vv] of [[u0 + 3.0, v0 + 2.6], [u0 + 3.0, v1 - 2.6], [u1 - 2.6, v0 + 2.6], [u1 - 2.6, v1 - 2.6]]){ const p = f(uu, 0, vv); chhatriP(B, p[0], YT + 0.6, p[2], 3.0, TRIM, MOS, GOLD); }
+  for (const t of [-3.2, 3.2]){ const p = f(u1 - 1.2, 0, (v0 + v1)/2 + t); chhatriP(B, p[0], YT + 2.6, p[2], 1.8, TRIM, MOS, GOLD); }
+  // ---- the main dome: octagonal drum (OSM w700265592) with cusped windows, lotus-petal ring, white mosaic hemisphere, gilded finial ----
+  const dc = pcen(DR), R0 = 6.4, YD0 = YT + 0.6, YD1 = 12.0;
+  { const O = ringPts(dc[0], dc[1], 7.9, 8, ax + PI/8);
+    wallP(B.p(GRAN), O, YD0, YD1); capP(B.p(ROOF), O, YD1); bandAtP(B.p(TRIM), O, YD1 - 0.45, 0.45, 0.2);
+    for (const e of edgesF(O)){ shapeP(B.p(WIN), mv(ogArchO(0.75, 2.2, 5), e.L/2, YD0 + 0.5), e.F, 0.05); slabP(B.p(TRIM), mv(ogArchO(0.95, 2.45, 5), e.L/2, YD0 + 0.4), e.F, 0, 0.03); }
+    for (const p of O){ latheP(B.p(GRAN2), [[0.45, YD0], [0.45, YD1 + 0.3]], p[0], p[1], 6); latheP(B.p(MOS), onionPr(0.55, YD1 + 0.3, 1.5, 6), p[0], p[1], 8); } }
+  latheP(B.p(TRIM), [[R0 + 0.35, YD1], [R0 + 0.35, YD1 + 0.35], [R0 + 0.1, YD1 + 0.5]], dc[0], dc[1], 32);
+  for (let i = 0; i < 24; i++){ const a = i/24*TAU, F = fA(dc[0] + Math.cos(a)*(R0 + 0.05), dc[1] + Math.sin(a)*(R0 + 0.05), a + HP);
+    slabP(B.p(MOS), [[-0.75, YD1 + 0.45], [0.75, YD1 + 0.45], [0.45, YD1 + 1.3], [0, YD1 + 1.75], [-0.45, YD1 + 1.3]], F, -0.05, 0.12); }
+  const dome = []; for (let i = 0; i <= 12; i++){ const a = i/12*HP; dome.push([R0*Math.cos(a)*(1 + 0.04*Math.sin(a*2)), YD1 + 0.5 + R0*Math.sin(a)]); }
+  dome[dome.length - 1][0] = 0.3; latheP(B.p(MOS), dome, dc[0], dc[1], 32);
+  const YK = YD1 + 0.5 + R0; latheP(B.p(GOLD), [[0.55, YK - 0.1], [0.8, YK + 0.3], [0.45, YK + 0.6], [0.6, YK + 0.95], [0.25, YK + 1.4], [0.12, YK + 2.0], [0.02, YK + 2.6]], dc[0], dc[1], 10);
+  // ---- seven-storey annex at the north-west end: pink granite slab, window strips, a parapet with small cusped crestings ----
+  { foundP(B.p(FOUND50), AN, 0.3); wallP(B.p(GRAN), AN, 0.3, 23.7); capP(B.p(ROOF), AN, 23.7);
+    winP(B, AN, 0.3, 23.4, 3.4, 2.4, 1.3, 1.8, GLA, {minL:6}); for (let y = 3.4; y < 23.5; y += 3.4) bandAtP(B.p(GRAN2), AN, y - 0.2, 0.35, 0.08);
+    wallP(B.p(GRAN), offP(AN, -0.1), 23.7, 24.6); capP(B.p(TRIM), offP(AN, -0.1), 24.62);
+    for (const [x, z, a] of alongP(offP(AN, 0.05), 1.6)) latheP(B.p(TRIM), [[0.35, 24.6], [0.3, 24.9], [0.02, 25.3]], x, z, 6); }
+  B.flush(g); return g; }});
+}
+// ================= Kallang Theatre, 1 Stadium Walk (sgkallangtheatre, hero) =================
+// Verified: opened 7 April 1978 as a cinema (Chong Gay Theatres), five storeys, then the largest cinema in Southeast Asia (2,000 seats);
+// bought by the Government in 1981 and converted by the PWD into a performing-arts theatre (completed May/June 1986, 1,744 seats);
+// National Day Rally venue 1986-2000; closed 2007, reopened 2011 (Wikipedia; roots.gov.sg).
+// Plan and massing from OSM: w172472786 (4 levels, concrete, building:colour #f1dca8, roof #dae0d2) over the whole 90 x 70 m plan; part
+// w530728086 = the auditorium (levels 4-6, roof #aaa7a1) and part w530728085 = the stage / fly tower (levels 4-8, gabled roof along its
+// length, roof #878d8f) standing against the south-west face on Stadium Walk. App heights: 13.2 / 20.4 / 27 m (data).
+// Estimates: the foyer and entrance canopy on the south-east face (towards the stadium; the stage backs onto Stadium Walk and Leisure
+// Park Kallang adjoins the north-east face), pilaster rhythm, bands, glazing, plant. No lettering. Night: warm floodlight.
+{
+const C0 = pcen(D.kt.B[0].r), [M] = PD('kt', C0), AU = PO(M.p, 'w530728086', 1) || PO(M.p, 'w530728086'), FT = PO(M.p, 'w530728085', 1) || PO(M.p, 'w530728085');
+K50('sgkallangtheatre', '加冷剧场', 'Kallang Theatre', D.kt.A, C0, {r:rOf([M.r]), h:30, lt:{m:0, c:'#fff0d8', k:0.7}, build(){
+  const g = new THREE.Group(), B = mkB();
+  const W = {c:'#f1dca8', m:0, lk:0.55}, W2 = {c:'#dcc590', m:0, lk:0.5}, W3 = {c:'#c9b17c', m:0, lk:0.45}, RF = '#dae0d2', RA = '#aaa7a1', RT = '#878d8f',
+    GL = {c:'#3c4a52', m:0, glow:'#ffe1b0', gk:0.9}, GL2 = GLs('#46545c', 3.3, 2.2), CAN = {c:'#efe9dc', m:0, lk:0.6}, STEP = '#cfc8ba', MUL = '#8c8a84';
+  const P = M.r, E = edgesF(P);
+  // edges: find the south-east face (normal pointing most to +z +x) = the entrance front, the south-west face (Stadium Walk)
+  const front = E.slice().sort((a, b) => (b.nx + b.nz) - (a.nx + a.nz))[0], sw = E.slice().sort((a, b) => (b.nz - b.nx) - (a.nz - a.nx))[0];
+  // ---- the four-storey base over the whole plan ----
+  foundP(B.p(FOUND50), P, 0.3); wallP(B.p(W), P, 0.3, 13.2); capP(B.p(RF), P, 13.2); wallP(B.p(W), offP(P, -0.12), 13.2, 14.2); capP(B.p(W2), offP(P, -0.12), 14.22);
+  bandAtP(B.p(W2), P, 0.3, 1.0, 0.08); bandAtP(B.p(W3), P, 12.4, 0.8, 0.2);
+  for (const e of E){ if (e === front) continue; const n = Math.round(e.L/6.4), bw = e.L/n;
+    for (let k = 1; k < n; k++) slabP(B.p(W2), rectO(k*bw - 0.45, k*bw + 0.45, 1.3, 12.4), e.F, 0, 0.45);
+    if (e !== sw) for (let k = 0; k < n; k++) for (const y of [4.6, 8.0]) shapeP(B.p(GL2), rectO(k*bw + 1.4, (k + 1)*bw - 1.4, y, y + 1.6), e.F, 0.05);
+    else for (let k = 1; k < n - 1; k += 3) shapeP(B.p('#6e6a60'), rectO(k*bw + 1.6, (k + 1)*bw - 1.6, 0.3, 3.6), e.F, 0.05); }
+  // ---- foyer front (south-east): recessed glazed ground floor behind columns, upper foyer glazing, a long entrance canopy, steps ----
+  { const F = front.F, L = front.L;
+    shapeP(B.p(GL), rectO(3, L - 3, 0.6, 4.4), F, -1.8); for (let u = 3; u <= L - 3; u += 3.2) slabP(B.p(MUL), rectO(u - 0.08, u + 0.08, 0.6, 4.4), F, -1.8, -1.6);
+    quadP(B.p(W2), F(3, 4.4, -1.8), F(L - 3, 4.4, -1.8), F(L - 3, 4.4, 0), F(3, 4.4, 0)); quadP(B.p(W2), F(3, 0.3, -1.8), F(3, 4.4, -1.8), F(3, 4.4, 0), F(3, 0.3, 0)); quadP(B.p(W2), F(L - 3, 0.3, 0), F(L - 3, 4.4, 0), F(L - 3, 4.4, -1.8), F(L - 3, 0.3, -1.8));
+    for (let u = 6.2; u < L - 3; u += 6.4){ const p = F(u, 0, -0.3); segP(B.p(W), [p[0], 0.3, p[2]], [p[0], 4.4, p[2]], 0.35, 8); }
+    shapeP(B.p(GL), rectO(4, L - 4, 5.4, 11.6), F, 0.05); for (let u = 4; u <= L - 4; u += 2.4) slabP(B.p(MUL), rectO(u - 0.07, u + 0.07, 5.4, 11.6), F, 0.05, 0.22);
+    slabP(B.p(MUL), rectO(4, L - 4, 8.4, 8.7), F, 0.05, 0.25);
+    const cu0 = L*0.25, cu1 = L*0.75; slabP(B.p(CAN), rectO(cu0, cu1, 4.6, 5.3), F, 0, 7.5);
+    for (const u of [cu0 + 1, (cu0 + cu1)/2, cu1 - 1]){ const p = F(u, 0, 6.8); segP(B.p(CAN), [p[0], 0.3, p[2]], [p[0], 4.6, p[2]], 0.3, 8); }
+    for (let i = 0; i < 3; i++) slabP(B.p(STEP), rectO(2 + i*0.3, L - 2 - i*0.3, 0.3, 0.45 + i*0.2), F, 0, 3.0 - i*0.9); }
+  // ---- auditorium box (13.2 - 20.4 m) with a raised rim, and the fly tower (13.2 - 27 m) with its gabled roof ----
+  { const A = AU.r; wallP(B.p(W), A, 13.2, 20.4); capP(B.p(RA), A, 20.4); wallP(B.p(W), offP(A, -0.1), 20.4, 21.2); bandAtP(B.p(W2), A, 19.6, 0.8, 0.15);
+    for (const e of edgesF(A)){ const n = Math.round(e.L/5.5), bw = e.L/n; for (let k = 1; k < n; k++) slabP(B.p(W2), rectO(k*bw - 0.35, k*bw + 0.35, 13.2, 19.6), e.F, 0, 0.3); }
+    plantP(B, A, 20.4, 0.3, 2.4); }
+  { const T = FT.r, Es = edgesF(T).sort((a, b) => b.L - a.L), ax = Es[0].ang, c = pcen(T), f = frame(c[0], c[1], ax), loc = T.map(p => f.L(p[0], p[1]));
+    let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (const [u, v] of loc){ u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+    wallP(B.p(W), T, 13.2, 25.0); capP(B.p(RT), T, 25.0); bandAtP(B.p(W2), T, 24.3, 0.7, 0.15);
+    hipF(B.p(RT), f, u0, u1, v0, v1, 25.0, 2.6, 0.3, true);
+    for (const s of [0, 1]){ const u = s ? u1 : u0, F = (t, y, w) => f(u + (s ? 1 : -1)*(w || 0), y, t); slabP(B.p(W), [[v0, 25.0], [v1, 25.0], [(v0 + v1)/2, 27.6]], F, -0.05, 0.06); }
+    for (const e of edgesF(T)){ const n = Math.round(e.L/4.2), bw = e.L/n; for (let k = 1; k < n; k++) slabP(B.p(W2), rectO(k*bw - 0.3, k*bw + 0.3, 13.2, 24.3), e.F, 0, 0.25); } }
+  B.flush(g); return g; }});
+}
+// ================= Merdeka Bridge, Nicoll Highway over the Kallang Basin river mouths (sgmerdekabr, hero) =================
+// Verified (Wikipedia "Merdeka Bridge, Singapore"; NLB Infopedia SIP_493): pre-stressed concrete beam bridge by R. J. Hollis-Bee (PWD),
+// built Jan 1955 - Aug 1956, opened 17 Aug 1956; 2,000 ft (609.6 m) long in 25 spans of 80 ft (24.4 m), 65 ft (19.8 m) wide as built,
+// 10 ft headroom at high tide; widened by three lanes in 1966, made a dual three-lane carriageway in 1992 with wider walkways on both
+// sides. The pair of stone "Merdeka Lions" and the blue mosaic monuments at the two ends stood there only from 1956 to 1966 (the lions
+// were moved to Stadium Walk in 1966 and are at SAFTI Military Institute since 1995) - they are NOT on today's bridge and are not modelled.
+// Plan: OSM man_made=bridge r18007978 (outline), the Nicoll Highway carriageways and the two walkways that the app draws as bridge decks
+// (refs: carriageways at 7.2 m, walkways at 6.6 m, the north-east carriageway ramping down from x = 115 m); water from the Marina
+// Reservoir multipolygon r9542146 (the line crosses open water for ~160 m in the middle; the rest stands over the riverside parks).
+// The 25 spans are set out from the south-west end of the OSM outline along the carriageway direction (610 m reaches the outline's
+// north-east edge). Deck heights: the app's elev - LMCTX.u.base (as the lm50 sg50c river bridges).
+// Estimates: pier form (crosshead on round columns), slab depth, fascia, parapet and railing form, lamp spacing, colours.
+// Night: lamps along both walkways, soft light on the fascia.
+let MBR_EL = 0.6;
+const mbBase = () => { MBR_EL = (LMCTX && LMCTX.u && LMCTX.u.base && isFinite(LMCTX.u.base.value) && LMCTX.u.base.value > 0.05) ? LMCTX.u.base.value : 0.6; };
+function mbFr(L){ const out = []; for (let i = 0; i < L.length; i++){ const a = L[Math.max(0, i - 1)], b = L[Math.min(L.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; out.push({p:L[i], d:[dx/l, dz/l], n:[-dz/l, dx/l]}); } return out; }
+function mbRib(o, L, o0, o1, dy0, dy1){ const F = mbFr(L);
+  for (let i = 0; i < F.length - 1; i++){ const A = F[i], C = F[i+1], P = (f, off, dy) => [f.p[0] + f.n[0]*off, f.p[2] + dy, f.p[1] + f.n[1]*off];
+    const a0 = P(A, o0, dy0), a1 = P(A, o1, dy0), a2 = P(A, o1, dy1), a3 = P(A, o0, dy1), c0 = P(C, o0, dy0), c1 = P(C, o1, dy0), c2 = P(C, o1, dy1), c3 = P(C, o0, dy1);
+    quadP(o, a3, a2, c2, c3); quadP(o, a0, c0, c1, a1); quadP(o, a0, a3, c3, c0); quadP(o, a1, c1, c2, a2); } }
+function mbRes(L, step){ const out = [L[0]]; for (let i = 0; i < L.length - 1; i++){ const a = L[i], b = L[i+1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l/step)); for (let k = 1; k <= n; k++){ const t = k/n; out.push([a[0] + (b[0] - a[0])*t, a[1] + (b[1] - a[1])*t, a[2] + (b[2] - a[2])*t]); } } return out; }
+{
+const C0 = [0, 0];
+K50('sgmerdekabr', '独立桥', 'Merdeka Bridge', D.mdk.A, C0, {r:300, h:12, lt:{m:0, c:'#fff0d6', k:0.6, e:0.7}, build(){
+  mbBase(); const g = new THREE.Group(), B = mkB();
+  const SLAB = {c:'#b9b4aa', m:0, lk:0.4}, FAS = {c:'#d8d4ca', m:0, lk:0.55}, PIER = {c:'#aaa499', m:0, lk:0.35}, PAR = {c:'#e2ded4', m:0, lk:0.5},
+    RAIL = '#7b8186', POST = '#5b6064', LAMP = {c:'#fff2cc', glow:'#ffe6b0', gk:1.6};
+  // deck lines from the refs, [x, z, elev] -> model y = elev - base; only the raised parts (elev > 1.5 m) get structure
+  const lines = D.mdk.L.map(([cls, name, P]) => ({cls, P:P.map(p => [p[0], p[1], p[2] - MBR_EL]), raw:P}));
+  const CW = lines.filter(l => l.cls === 2), WK = lines.filter(l => l.cls === 12 && l.raw.length > 6);
+  const raisedRuns = L => { const runs = []; let cur = []; for (const p of L.raw) if (p[2] > 1.5) cur.push([p[0], p[1], p[2] - MBR_EL]); else { if (cur.length > 1) runs.push(cur); cur = []; } if (cur.length > 1) runs.push(cur); return runs; };
+  // ---- deck structure: slab + edge girders under every carriageway (half-width 6.2 m) and walkway (2.6 m) ----
+  for (const l of CW) for (const R of raisedRuns(l)){ const S = mbRes(R, 4); mbRib(B.p(SLAB), S, -6.2, 6.2, -1.6, -0.15); for (const s of [-1, 1]) mbRib(B.p(FAS), S, s*6.2 - 0.25, s*6.2 + 0.25, -1.8, 0.05); }
+  for (const l of WK) for (const R of raisedRuns(l)){ const S = mbRes(R, 4); mbRib(B.p(SLAB), S, -2.6, 2.6, -1.4, -0.1);
+    // which side is outer: away from the carriageway pair's middle
+    const F = mbFr(S), mid = [0, 0]; const m0 = F[Math.floor(F.length/2)]; const s = (m0.n[0]*(mid[0] - m0.p[0]) + m0.n[1]*(mid[1] - m0.p[1])) > 0 ? -1 : 1;
+    mbRib(B.p(FAS), S, s*2.6 - 0.3, s*2.6 + 0.3, -1.9, 0.0); mbRib(B.p(PAR), S, s*2.6 - 0.15, s*2.6 + 0.15, 0.0, 0.55);
+    mbRib(B.p(RAIL), S, s*2.6 - 0.05, s*2.6 + 0.05, 1.05, 1.15); mbRib(B.p(PAR), S, -s*2.6 - 0.15, -s*2.6 + 0.15, 0.0, 0.8);
+    for (let i = 0; i < F.length; i++){ const q = [F[i].p[0] + F[i].n[0]*s*2.6, F[i].p[1] + F[i].n[1]*s*2.6]; segP(B.p(RAIL), [q[0], F[i].p[2] + 0.55, q[1]], [q[0], F[i].p[2] + 1.1, q[1]], 0.035, 3);
+      if (i % 8 === 4){ const x = q[0] - F[i].n[0]*s*0.3, z = q[1] - F[i].n[1]*s*0.3, y = F[i].p[2]; segP(B.p(POST), [x, y, z], [x, y + 8.5, z], 0.1, 6); segP(B.p(POST), [x, y + 8.5, z], [x - F[i].n[0]*s*1.6, y + 8.9, z - F[i].n[1]*s*1.6], 0.06, 4); boxP(B.p(LAMP), 0.7, 0.25, 0.4, x - F[i].n[0]*s*1.7, y + 8.65, z - F[i].n[1]*s*1.7); } } }
+  // ---- 25 spans of 24.4 m: pier bents (crosshead on round columns) at the 24 inner supports, abutments at the two ends ----
+  const S0 = [(-212.4 + -224.2)/2, (145.6 + 126.8)/2], dir = (() => { const a = D.mdk.L.find(l => l[0] === 2)[2], p = a[0], q = a[a.length - 1]; const dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz); return [dx/l, dz/l]; })();
+  const nrm = [-dir[1], dir[0]];
+  // the deck elevation and lateral extent of every raised line crossing the station's cross-line
+  const cross = st => { const hits = []; for (const l of lines){ const R = l.raw; for (let i = 0; i < R.length - 1; i++){ const a = R[i], b = R[i+1];
+        const sa = (a[0] - st[0])*dir[0] + (a[1] - st[1])*dir[1], sb = (b[0] - st[0])*dir[0] + (b[1] - st[1])*dir[1];
+        if ((sa <= 0) !== (sb <= 0)){ const t = sa/(sa - sb), y = a[2] + (b[2] - a[2])*t; if (y < 1.5) continue;
+          const x = a[0] + (b[0] - a[0])*t, z = a[1] + (b[1] - a[1])*t, off = (x - st[0])*nrm[0] + (z - st[1])*nrm[1]; if (Math.abs(off) > 24) continue; hits.push({off, y: y - MBR_EL, hw:l.cls === 2 ? 6.2 : 2.6}); } } } return hits; };
+  for (let k = 0; k <= 25; k++){
+    const st = [S0[0] + dir[0]*24.4*k, S0[1] + dir[1]*24.4*k], H = cross(st); if (!H.length) continue;
+    const o0 = Math.min(...H.map(h => h.off - h.hw)), o1 = Math.max(...H.map(h => h.off + h.hw)), yb = Math.min(...H.map(h => h.y)) - 1.6;
+    const P = (o, y) => [st[0] + nrm[0]*o, y, st[1] + nrm[1]*o];
+    if (k === 0 || k === 25){ const Q = [[o0 - 0.5, -1.2], [o1 + 0.5, -1.2], [o1 + 0.5, 1.2], [o0 - 0.5, 1.2]].map(([o, s]) => [st[0] + nrm[0]*o + dir[0]*s, st[1] + nrm[1]*o + dir[1]*s]); prismP(B.p(PIER), Q, -5, yb, false); continue; }
+    // crosshead
+    { const Q = [[o0 + 0.3, -0.9], [o1 - 0.3, -0.9], [o1 - 0.3, 0.9], [o0 + 0.3, 0.9]].map(([o, s]) => [st[0] + nrm[0]*o + dir[0]*s, st[1] + nrm[1]*o + dir[1]*s]); prismP(B.p(PIER), Q, yb - 1.2, yb, true); }
+    const nc = Math.max(2, Math.round((o1 - o0)/7.5)); for (let i = 0; i <= nc; i++){ const o = o0 + 1.2 + (o1 - o0 - 2.4)*i/nc, p = P(o, 0); latheP(B.p(PIER), [[0.55, -6], [0.55, yb - 1.2]], p[0], p[2], 10); }
+  }
+  // ---- the building under the south-west approach (OSM w981901833, app pieces 6.4 / 12.2-15.5 m are estimates): a plain low block
+  // kept 2 m below the deck (estimate) ----
+  { const U = [[-11.6, 22.2], [24.7, -1.8], [9.3, -24.8], [-27.0, -0.9]].map(([x, z]) => [x - 95 + 0.0, z + 65]);
+    const W = {c:'#cfc9bd', m:0, lk:0.3}, YT = Math.max(2.8, 7.2 - MBR_EL - 2.0); foundP(B.p(FOUND50), U, 0.3); wallP(B.p(W), U, 0.3, YT); capP(B.p(ROOF50), U, YT);
+    winP(B, U, 0.6, YT - 0.4, 4.0, 3.5, 2.0, 2.0, {c:'#3e4a52', m:0, glow:'#ffe2b0', gk:0.6}, {minL:6}); }
+  B.flush(g); return g; }});
+}
 // ================= Rochor, Little India and Farrer Park (medium detail on the real OSM plans) =================
 // Heights: no verified heights for this group (targets h null); app / OSM data heights (OSM levels x storey heights) are used and
 // labelled as data. Colours from OSM building:colour where tagged, otherwise estimates (neutral, no liveries, no signs).
-const rOf = L => { let m = 0; for (const P of L) for (const p of P) m = Math.max(m, Math.hypot(p[0], p[1])); return Math.ceil(m + 2); };
 
 // ---- Sim Lim Square, 1 Rochor Canal Road (sgsimlim): OSM w30527021 (6 levels) + the two strips the app draws beside it on the
 // north-west (one standing on the ground, one raised from 4.2 m over a passage); app top 21 m (data).
@@ -410,13 +681,13 @@ K50('sgcitysquare', '城市广场', 'City Square Mall', D.citysq.A, C0, {r:rOf([
 }
 // ---- Kampong Kapor Methodist Church, 1 Kampong Kapor Road (sgkgkapor): 1929-30 by Swan and Maclaren, stripped Art Deco with Gothic
 // touches (finials, spire), bell tower about 88 ft (26.8 m) with a spire, round clerestory windows, enlarged window over the central
-// entrance (Wikipedia). Plan OSM w178437065. Estimates: tower position (the south street end), wall heights, cream render, tiled roof.
+// entrance (Wikipedia). Plan OSM w178437065. Estimates: tower position (the north end, by the road junction), wall heights, cream render, tiled roof.
 {
 const C0 = pcen(D.kgk.B[0].r), [M] = PD('kgk', C0);
 K50('sgkgkapor', '甘榜加贝卫理公会', 'Kampong Kapor Methodist Church', D.kgk.A, C0, {r:rOf([M.r]), h:28, lt:{m:0, c:'#ffe7c4', k:0.6}, build(){
   const g = new THREE.Group(), B = mkB();
   const WALL = {c:'#ece4d2', m:0, lk:0.6}, TRIM = {c:'#f7f3ea', m:0, lk:0.6}, ROOF = '#8f5a46', WIN = {c:'#3a3f4a', m:0, glow:'#ffd9a0', gk:0.8}, DOOR = '#4a3426';
-  // the long sanctuary axis from the plan: S end (3.7, -25.3)-(18.5, -21.3), N end (-24.5, 20.5)-(-1.8, 24.0)
+  // the long sanctuary axis from the plan: N end (3.7, -25.3)-(18.5, -21.3), S end (-24.5, 20.5)-(-1.8, 24.0); u runs N -> S... the tower at u1 is the north end
   const P = M.r, ax = Math.atan2(-23.3 - 22.25, 11.1 - -13.15), f = frame(0, 0, ax);
   foundP(B.p(FOUND50), P); wallP(B.p(WALL), P, 0.3, 8.5); capP(B.p(ROOF50), P, 8.5); bandAtP(B.p(TRIM), P, 7.9, 0.6, 0.15);
   winP(B, P, 1.2, 7.6, 6.4, 4.2, 1.3, 3.6, WIN, {minL:6});
@@ -426,7 +697,7 @@ K50('sgkgkapor', '甘榜加贝卫理公会', 'Kampong Kapor Methodist Church', D
   bxF(B.p(WALL), f, u0 + 3, u1 - 9, 8.5, 11.5, vm - hw, vm + hw);
   for (const s of [-1, 1]) for (let u = u0 + 6; u < u1 - 10; u += 4.5){ const F = (t, y, w) => f(u + t, y, vm + s*(hw + (w || 0))); shapeP(B.p(WIN), ringPts(0, 10, 0.55, 10), F, 0.05); }
   hipF(B.p(ROOF), f, u0 + 3, u1 - 9, vm - hw, vm + hw, 11.5, 4.2, 0.4, true);
-  // bell tower with a spire at the south (street) end
+  // bell tower with a spire at the north end (u1)
   const tu = u1 - 4.5, tv = vm; const T = polyF(f, rectO(tu - 3.2, tu + 3.2, tv - 3.2, tv + 3.2));
   wallP(B.p(WALL), T, 0.3, 19.5); capP(B.p(ROOF50), T, 19.5); bandAtP(B.p(TRIM), T, 11.2, 0.5, 0.12); bandAtP(B.p(TRIM), T, 18.8, 0.8, 0.25);
   for (const e of edgesF(T)){ shapeP(B.p(WIN), [[e.L/2 - 0.25, 13.5], [e.L/2 + 0.25, 13.5], [e.L/2 + 0.25, 14.6], [e.L/2 + 0.8, 14.6], [e.L/2 + 0.8, 15.1], [e.L/2 + 0.25, 15.1], [e.L/2 + 0.25, 16.6], [e.L/2 - 0.25, 16.6], [e.L/2 - 0.25, 15.1], [e.L/2 - 0.8, 15.1], [e.L/2 - 0.8, 14.6], [e.L/2 - 0.25, 14.6]], e.F, 0.05);
@@ -541,6 +812,256 @@ K50('sgconnexion', '花拉公园医院', 'Connexion (Farrer Park Hospital)', D.c
   wallP(B.p(POD), M.r, 5.0, 19.8); capP(B.p(GRN), M.r, 19.8); ribP(B.p(GLP), M.r, 6.5, 19.5, 3.6, 1.8, 0.05); wallP(B.p(POD), offP(M.r, -0.15), 19.8, 21.0);
   tw50(B, T, 19.8, 66.6, {sty:'cw', gl:GL, fr:MET, fh:3.3, bay:1.8, par:1.6});
   plantP(B, T, 66.6, 0.5, 2.6);
+  B.flush(g); return g; }});
+}
+// ================= Kallang, Boon Keng, Geylang and Joo Chiat (medium detail on the real OSM plans) =================
+
+// ---- ICA Building, 10 Kallang Road (sgica): OSM w172029078 "Immigration and Checkpoints Authority Building"; parts w775440656 (4 levels,
+// app 0-13.8 m), w439271879 (level 5, 13.2-17.1 m) and w439271884 (levels 5-9, 16.5-30.3 m). Heights = data; materials and colours
+// estimated (light grey cladding, blue-grey glass).
+{
+const C0 = pcen(D.ica.B[0].r), [M] = PD('ica', C0), Pb = PO(M.p, 'w775440656').r, Pm = PO(M.p, 'w439271879').r, Pt = PO(M.p, 'w439271884').r;
+K50('sgica', '移民与关卡局大厦', 'ICA Building', D.ica.A, C0, {r:rOf([M.r]), h:33, lt:{m:1, c:'#eef4ff', k:0.45}, build(){
+  const g = new THREE.Group(), B = mkB();
+  const W = STs('#d3d3cd', 0.3), W2 = STs('#a9aaa6', 0.25), GL = GLs('#4b5d6a', 3.45, 2.2), GLL = {c:'#3d4b55', m:0, glow:'#ffe4b8', gk:0.8};
+  foundP(B.p(FOUND50), Pb); lobby50(B, Pb, 0.3, 4.6, 1.2); capP(B.p(ROOF50), offP(Pb, 1.2), 4.6);
+  wallP(B.p(W), Pb, 4.6, 13.8); capP(B.p(ROOF50), Pb, 13.8); ribP(B.p(GL), Pb, 6.0, 13.4, 3.45, 1.6, 0.05); bandAtP(B.p(W2), Pb, 13.0, 0.8, 0.15);
+  wallP(B.p(W2), Pm, 13.8, 17.1); capP(B.p(ROOF50), Pm, 17.1); ribP(B.p(GLL), Pm, 14.4, 16.6, 3.3, 1.6, 0.05);
+  tw50(B, Pt, 17.1, 30.3, {sty:'rib', gl:GL, fr:W, fh:3.45, sh:1.3, bay:1.8, mul:W2, par:1.4});
+  plantP(B, Pt, 30.3, 0.35, 2.6);
+  B.flush(g); return g; }});
+}
+// ---- Kwong Wai Shiu Hospital, 705 Serangoon Road (sgkwongwaishiu): charitable hospital (OSM amenity=hospital w464928931 "Kwong Wai Shiu
+// Hospital"). Anchor corrected: the target row sat on w735013998, a one-storey retail block with a grass roof under the Towner Road HDB
+// estate 100 m east of the campus; the key now stands on the campus (corrected refs SC/lm50/sg50d/ref_sg50d_1.json): the 12-level ward
+// block (OSM w464928934, app 40.8 m), the 3-storey 1960 block on Serangoon Road (OSM w439336837, start_date 1960), the two single-storey
+// 1958 wards (w439336822, w439336826) and the small links / service blocks the app draws between them (data heights).
+// Estimates: colours (white render, grey-blue glass, red-brown tiled roofs on the 1958 wards), window rhythm.
+{
+const C0 = [0, 0], L = PD('kws', C0), [WB, FB, W1, W2] = L;
+K50('sgkwongwaishiu', '广惠肇留医院', 'Kwong Wai Shiu Hospital', D.kws.A, C0, {r:rOf(L.map(b => b.r)), h:44, lt:{m:1, c:'#fff2dc', k:0.4}, build(){
+  const g = new THREE.Group(), B = mkB();
+  const W = STs('#ecebe6', 0.35), WT = STs('#c9c6bd', 0.3), GL = GLs('#4f6270', 3.4, 2.2), WIN = {c:'#3e4a52', m:0, glow:'#ffe2b8', gk:0.7}, TILE = '#9a5a44';
+  // the 12-level ward block: slab with balcony ledges and window ribbons, plant on the roof
+  foundP(B.p(FOUND50), WB.r); lobby50(B, WB.r, 0.3, 4.2, 1.0); capP(B.p(ROOF50), offP(WB.r, 1.0), 4.2);
+  slab50(B, WB.r, 4.2, 40.8, {wall:W, gl:GL, ledge:WT, fh:3.05, ld:0.7});
+  plantP(B, WB.r, 40.8, 0.25, 2.8);
+  // the 1960 front block on Serangoon Road: three storeys with punched windows and a parapet
+  foundP(B.p(FOUND50), FB.r); low50(B, FB.r, 0.3, 11.1, {wall:W, gl:WIN, fh:3.6, par:0.9, bay:3.0, ww:1.6, wh:1.8}); bandAtP(B.p(WT), FB.r, 3.7, 0.4, 0.12);
+  // 1958 single-storey wards: low walls, hipped tile roofs
+  for (const w of [W1, W2]){ foundP(B.p(FOUND50), w.r); wallP(B.p(W), w.r, 0.3, 3.7); winP(B, w.r, 0.6, 3.6, 3.1, 3.0, 1.4, 1.6, WIN, {minL:4});
+    const E = edgesF(w.r).sort((a, c) => c.L - a.L), c = pcen(w.r), f = frame(c[0], c[1], E[0].ang), loc = w.r.map(p => f.L(p[0], p[1]));
+    let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (const [u, v] of loc){ u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+    hipF(B.p(TILE), f, u0, u1, v0, v1, 3.7, 2.6, 0.6); }
+  // links and service blocks
+  for (const b of L.slice(4)){ foundP(B.p(FOUND50), b.r); wallP(B.p(WT), b.r, 0.3, b.h); capP(B.p(ROOF50), b.r, b.h); }
+  B.flush(g); return g; }});
+}
+// ---- Sri Sivan Temple, 24 Geylang East Avenue 2 (sgsrisivan): anchor confirmed - the unnamed OSM building=temple w683687914 and the
+// L-shaped building=temple w683687913 both lie inside the named OSM place of worship w46928505 "Sri Sivan Temple" (religion hindu).
+// App heights 14.2 / 10.9 m (estimates). Not verified (estimates): the rounded main hall with a stepped tower over the sanctum, the
+// entrance tower, colours (cream walls, coloured tiers), the hipped roof of the L-wing. Buildings only, no figures.
+{
+const C0 = pcen(D.siv.B[0].r), L = PD('siv', C0), [MH, LW] = L;
+K50('sgsrisivan', '斯里湿婆庙', 'Sri Sivan Temple', D.siv.A, C0, {r:rOf(L.map(b => b.r)), h:24, lt:{m:0, c:'#fff0d6', k:0.7, anim:'breathe'}, build(){
+  const g = new THREE.Group(), B = mkB(), V = mkV();
+  const WALL = {c:'#f1e6cf', m:0, lk:0.6}, RED = '#b8453a', ROOF = '#b9ae9a', TILE = '#8f5d4a', WIN = {c:'#3e3f44', m:0, glow:'#ffdca6', gk:0.8}, GOLD = '#d8b04a';
+  foundP(B.p(FOUND50), MH.r); wallP(B.p(WALL), MH.r, 0.3, 9.0); capP(B.p(ROOF), MH.r, 9.0); bandAtP(B.p(RED), MH.r, 8.2, 0.8, 0.1);
+  winP(B, MH.r, 1.2, 8.0, 6.8, 3.4, 1.0, 3.6, WIN, {minL:2.5});
+  for (const [x, z, a] of alongP(MH.r, 1.3)) boxP(B.p(WALL), 0.5, 0.7, 0.35, x, 9.0, z, -a);
+  // the stepped tower (vimanam) over the sanctum at the hall's centre, dome cap and finial
+  const c = pcen(MH.r), tier = ['#e8d7b0', '#d9a25a', '#c96b4a', '#7aa0b8', '#e6c46a']; let a = 9.0, y = 9.0;
+  for (let i = 0; i < 5; i++){ const a1 = a*0.8, h = 2.0; vAdd(V, tier[i], o => frustP(o, c[0], c[1], a, a, a1, a1, y, h)); y += h; a = a1; }
+  latheP(B.p('#d9a25a'), [[a*0.72, y], [a*0.76, y + 1.0], [a*0.5, y + 2.0], [0.15, y + 2.6]], c[0], c[1], 8, PI/4);
+  latheP(B.p(GOLD), [[0.2, y + 2.6], [0.26, y + 3.1], [0.02, y + 3.9]], c[0], c[1], 6);
+  // the L-wing: two storeys, hipped tiled roofs over each arm
+  foundP(B.p(FOUND50), LW.r); wallP(B.p(WALL), LW.r, 0.3, 7.4); capP(B.p(ROOF50), LW.r, 7.4); winP(B, LW.r, 1.0, 7.0, 3.3, 3.2, 1.2, 1.7, WIN, {minL:4});
+  bandAtP(B.p(RED), LW.r, 6.9, 0.5, 0.08);
+  for (const Q of [[[-21.0, 7.7], [-17.5, -17.8], [-26.3, -20.1], [-30.5, 1.2]], [[-17.5, -17.8], [12.5, -24.3], [10.7, -34.3], [-19.3, -28.6], [-25.8, -25.6]]]){
+    const R = shP(Q, C0[0], C0[1]), E = edgesF(R).sort((p, q) => q.L - p.L), cc = pcen(R), f = frame(cc[0], cc[1], E[0].ang), loc = R.map(p => f.L(p[0], p[1]));
+    let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (const [u, v] of loc){ u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+    hipF(B.p(TILE), f, u0 + 0.5, u1 - 0.5, v0 + 0.5, v1 - 0.5, 7.4, 3.2, 0.3); }
+  vFlush(g, V, {lk:0.5}); B.flush(g); return g; }});
+}
+// ---- Masjid Khalid, 130 Joo Chiat Road (sgmasjidkhalid): first completed 1917, rebuilt 1998-99, renovated 2019-23 (reopened 13 Jan 2023)
+// with a modern annex towards Onan Road; Malay architectural style "with a cupola atop a tiered roof" (Wikipedia). Plan OSM w308900485
+// (app 11.1 m). Estimates: wall height, two roof tiers, cupola size, colours (white walls, dark green roof, gilded finial); the
+// 1999-2017 minaret is gone and is not modelled; the annex is not separated in the data.
+{
+const C0 = pcen(D.khal.B[0].r), [M] = PD('khal', C0), P = M.r;
+K50('sgmasjidkhalid', '哈立德回教堂', 'Masjid Khalid', D.khal.A, C0, {r:rOf([P]), h:20, lt:{m:0, c:'#effff2', k:0.65, anim:'breathe'}, build(){
+  const g = new THREE.Group(), B = mkB();
+  const WALL = {c:'#f3f1ea', m:0, lk:0.6}, TRIM = {c:'#d8d2c0', m:0, lk:0.5}, ROOF = '#3f5e48', ROOF2 = '#4c6e55', WIN = {c:'#3c4448', m:0, glow:'#ffe3b0', gk:0.8}, GOLD = {c:'#d6b04c', m:0, glow:'#ffd27a', gk:0.3};
+  foundP(B.p(FOUND50), P); wallP(B.p(WALL), P, 0.3, 7.6); capP(B.p(ROOF50), P, 7.6); bandAtP(B.p(TRIM), P, 7.0, 0.6, 0.15);
+  winP(B, P, 1.0, 7.0, 6.0, 2.6, 1.2, 3.8, WIN, {minL:2.8});
+  // tiered roof over the prayer hall (the plan's main rectangle) with a cupola on top
+  const E = edgesF(P).sort((a, b) => b.L - a.L), c = pcen(P), f = frame(c[0], c[1], E[0].ang), loc = P.map(p => f.L(p[0], p[1]));
+  let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (const [u, v] of loc){ u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+  const hu = (u1 - u0)/2 - 2.5, hv = (v1 - v0)/2 - 2.5, um = (u0 + u1)/2, vm = (v0 + v1)/2;
+  hipF(B.p(ROOF), f, um - hu, um + hu, vm - hv, vm + hv, 7.6, 2.4, 0.8);
+  bxF(B.p(WALL), f, um - hu*0.55, um + hu*0.55, 8.2, 10.4, vm - hv*0.55, vm + hv*0.55);
+  for (const s of [-1, 1]) for (let k = -2; k <= 2; k++){ const F = (t, y, w) => f(um + k*hu*0.2 + t, y, vm + s*(hv*0.55 + (w || 0))); shapeP(B.p(WIN), rectO(-0.4, 0.4, 8.6, 9.9), F, 0.05); }
+  hipF(B.p(ROOF2), f, um - hu*0.55, um + hu*0.55, vm - hv*0.55, vm + hv*0.55, 10.4, 2.2, 0.6);
+  const cp = f(um, 0, vm), Y = 10.4 + 2.2*0.7;
+  latheP(B.p(WALL), [[1.6, Y], [1.6, Y + 1.6]], cp[0], cp[2], 8, PI/8); latheP(B.p(TRIM), [[1.85, Y + 1.6], [1.85, Y + 1.9]], cp[0], cp[2], 8, PI/8);
+  const dm = []; for (let i = 0; i <= 8; i++){ const t = i/8*HP; dm.push([1.75*Math.cos(t)*(1 + 0.12*Math.sin(t*2)), Y + 1.9 + 2.2*Math.sin(t)]); } latheP(B.p(ROOF2), dm, cp[0], cp[2], 12);
+  latheP(B.p(GOLD), [[0.12, Y + 4.0], [0.2, Y + 4.4], [0.03, Y + 5.2]], cp[0], cp[2], 6);
+  { const p = [cp[0], Y + 5.25, cp[2]]; shapeP(B.p(GOLD), CRES.map(q => [q[0]*0.8, q[1]*0.8 + Y + 5.7]), fA(p[0], p[2], E[0].ang), 0); }
+  B.flush(g); return g; }});
+}
+// ================= Novena, Balestier and Toa Payoh (medium detail on the real OSM plans) =================
+// Heights = app / OSM data (not verified); colours and materials from the OSM building:colour / building:material tags where given.
+
+// ---- Tan Tock Seng Hospital, 11 Jalan Tan Tock Seng (sgttsh): the main hospital building OSM r2303411 (anchor confirmed by name) with the
+// parts the app draws (OSM w770408929 = 15 levels to 50.1 m; w770408932 / w770408891 = 9 levels; w770408924 = 7 levels; w770408890 =
+// 5 levels; w770408894 / w770408936 / w770408934 low wings; all metal-clad, building:colour #CECCBE, w770408890 #B7AB98). The campus's
+// other blocks (CDC 2, NCID, CHI, Ren Ci) are separate buildings and are not part of this key. Window rhythm and bands: estimates.
+{
+const C0 = [0, 0], [M] = PD('ttsh', C0);
+K50('sgttsh', '陈笃生医院', 'Tan Tock Seng Hospital', D.ttsh.A, C0, {r:rOf([M.r]), h:54, lt:{m:1, c:'#fff2dc', k:0.4}, build(){
+  const g = new THREE.Group(), B = mkB();
+  const MET = STs('#cecbbd', 0.3), MET2 = STs('#b7ab98', 0.3), BAND = STs('#a9a597', 0.25), GL = GLs('#4f6470', 3.35, 2.2), ROOF = '#bdbbb0';
+  for (const q of M.p){ const W = q.o === 'w770408890' ? MET2 : MET;
+    if (q.b > 0.6){ capDn(B.p(W), q.r, q.b); wallP(B.p(W), q.r, q.b, q.t); capP(B.p(ROOF), q.r, q.t); continue; }
+    foundP(B.p(FOUND50), q.r); wallP(B.p(W), q.r, 0.3, q.t); capP(B.p(ROOF), q.r, q.t);
+    if (q.t > 8) ribP(B.p(GL), q.r, 4.2 + 0.9, q.t - 0.6, 3.35, 1.5, 0.05); if (q.t > 20) bandAtP(B.p(BAND), q.r, q.t - 1.0, 1.0, 0.15);
+    lobby50(B, q.r, 0.3, 4.0, 0.8); }
+  plantP(B, PO(M.p, 'w770408929').r, 50.1, 0.3, 3.2);
+  // the small block the app draws inside the main building's outline (unnamed, app 8 m): plain, so it is not lost under the hull
+  { const X = [[-24.3, 7.1], [-31.3, 0.6], [-39.8, 9.4], [-32.5, 15.9]]; foundP(B.p(FOUND50), X); wallP(B.p(MET), X, 0.3, 8.0); capP(B.p(ROOF), X, 8.0); }
+  B.flush(g); return g; }});
+}
+// ---- Velocity @ Novena Square and the Novena Square office towers (sgnovenasq): mall OSM w172529118 (parts w775055868 glass #37455F to
+// 17.1 m, w775055866 metal #A4A4AD, w775055867 with a round metal roof; app 10.5-17.1 m) and the two towers standing on it: Tower A
+// OSM w775055864 (25 levels, glass #546896, app 9.9-83.7 m) and Tower B w172529140 (18 levels, glass #546896, app 9.9-60.6 m).
+{
+const C0 = pcen(D.nsq.B[0].r), [M, TA, TB] = PD('nsq', C0);
+K50('sgnovenasq', '诺维娜广场', 'Novena Square / Velocity', D.nsq.A, C0, {r:rOf([M.r, TA.r, TB.r]), h:88, lt:{m:1, c:'#e6efff', k:0.5}, build(){
+  const g = new THREE.Group(), B = mkB();
+  const MET = STs('#a4a4ad', 0.3), DK = GLs('#37455f', 4.2, 2.6), GL = GLs('#546896', 3.3, 1.8), MUL = STs('#c9ccd2', 0.3), RF = '#293e3f', ROUND = '#a4a4ad';
+  for (const q of M.p){ foundP(B.p(FOUND50), q.r); lobby50(B, q.r, 0.3, 4.4, 0.8); capP(B.p(ROOF50), offP(q.r, 0.8), 4.4);
+    const W = q.o === 'w775055868' ? DK : MET; wallP(B.p(W), q.r, 4.4, q.t); capP(B.p(RF), q.r, q.t);
+    if (W === MET) ribP(B.p(DK), q.r, 6.0, q.t - 0.6, 3.4, 1.2, 0.05); else facadeP(B, q.r, 4.4, q.t, {mul:MUL, band:MUL, bay:2.4, fd:0.2, fh:4.2});
+    if (q.o === 'w775055867'){ const E = edgesF(q.r).sort((a, b) => b.L - a.L), c = pcen(q.r), f = frame(c[0], c[1], E[0].ang), loc = q.r.map(p => f.L(p[0], p[1]));
+      let v0 = 1e9, v1 = -1e9, u0 = 1e9, u1 = -1e9; for (const [u, v] of loc){ u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+      const S = []; for (let i = 0; i <= 10; i++){ const a = i/10*PI, v = (v0 + v1)/2 - Math.cos(a)*(v1 - v0)/2, y = q.t + Math.sin(a)*Math.min(4, (v1 - v0)/3); S.push([f(u0, y, v), f(u1, y, v)]); }
+      sheetP(B.p(ROUND), S); } }
+  for (const [T, t] of [[TA, 83.7], [TB, 60.6]]){ capDn(B.p(MUL), T.r, 9.9); tw50(B, T.r, 9.9, t, {sty:'cw', gl:GL, fr:MUL, fh:3.3, bay:1.8, par:1.8}); plantP(B, T.r, t, 0.35, 3); }
+  B.flush(g); return g; }});
+}
+// ---- United Square, 101 Thomson Road (sgunitedsq): OSM w172529122 (mall podium parts to 13.8 m) with the office tower parts (w775055859
+// metal #D8E2DA and the glass pieces w775055860-62 #546896, levels 4-30, app 13.2-99.6 m) and the 25 m block the app draws at the tower's
+// base (data). Facade rhythm estimated.
+{
+const C0 = pcen(D.usq.B[0].r), [M, X] = PD('usq', C0), T = PO(M.p, 'w775055859').r;
+K50('sgunitedsq', '联合广场', 'United Square', D.usq.A, C0, {r:rOf([M.r, X.r]), h:103, lt:{m:1, c:'#e6efff', k:0.5}, build(){
+  const g = new THREE.Group(), B = mkB();
+  const POD = STs('#d8dcd6', 0.3), POD2 = STs('#b9beb8', 0.3), MET = STs('#d8e2da', 0.35), GL = GLs('#546896', 3.2, 1.8), GLP = GLs('#4c5c6c', 4.2, 2.6);
+  for (const q of M.p){ if (q.t > 20) continue;
+    if (q.b > 0.6){ capDn(B.p(POD), q.r, q.b); wallP(B.p(POD), q.r, q.b, q.t); capP(B.p(ROOF50), q.r, q.t); continue; }
+    foundP(B.p(FOUND50), q.r); lobby50(B, q.r, 0.3, 4.4, 0.8); capP(B.p(ROOF50), offP(q.r, 0.8), 4.4); wallP(B.p(POD), q.r, 4.4, q.t); capP(B.p(ROOF50), q.r, q.t);
+    ribP(B.p(GLP), q.r, 6.0, q.t - 0.6, 4.6, 1.6, 0.05); bandAtP(B.p(POD2), q.r, q.t - 0.8, 0.8, 0.12); }
+  foundP(B.p(FOUND50), X.r); wallP(B.p(POD), X.r, 0.3, 25); capP(B.p(ROOF50), X.r, 25); ribP(B.p(GLP), X.r, 5, 24.5, 4.0, 1.6, 0.05);
+  tw50(B, T, 13.8, 99.6, {sty:'rib', gl:GL, fr:MET, fh:3.2, sh:1.0, bay:1.7, mul:MET, par:2.2});
+  for (const o of ['w775055860', 'w775055861', 'w775055862']){ const q = PO(M.p, o); wallP(B.p(GL), q.r, 13.8, 99.6); capP(B.p(ROOF50), q.r, 99.6); }
+  plantP(B, T, 99.6, 0.4, 3.2); lavP(B.p(LAV50), T.filter((p, i) => i % 4 === 0), 102.2);
+  B.flush(g); return g; }});
+}
+// ---- Mount Elizabeth Novena Hospital, 38 Irrawaddy Road (sgmenovena): OSM w172530219 and its parts (w775055898 13 levels stone #A59584;
+// w775055884 13 levels glass #D8DCDB with a planted roof; w775055883 metal crown #868F8C 42.9-46.8 m; w775055885 / w775055882 / w775055881
+// stone wings; w775055880 metal #868F8C; app heights). Window rhythm: estimate.
+{
+const C0 = pcen(D.men.B[0].r), [M] = PD('men', C0);
+K50('sgmenovena', '伊丽莎白诺维娜医院', 'Mount Elizabeth Novena Hospital', D.men.A, C0, {r:rOf([M.r]), h:50, lt:{m:1, c:'#fff2dc', k:0.45}, build(){
+  const g = new THREE.Group(), B = mkB();
+  const ST = STs('#a59584', 0.3), STL = STs('#c0b2a0', 0.3), GLW = GLs('#d8dcdb', 3.3, 1.8), MET = STs('#868f8c', 0.3), GL = GLs('#4b5a62', 3.3, 2.0), GRN = {c:'#2d782c', m:0, lk:0.1};
+  const col = o => ({w775055898:ST, w775055881:ST, w775055882:ST, w775055885:ST, w775055884:GLW, w775055880:MET, w775055883:MET})[o] || STL;
+  for (const q of M.p){ const W = col(q.o);
+    if (q.b > 0.6){ capDn(B.p(W), q.r, q.b); wallP(B.p(W), q.r, q.b, q.t); capP(B.p(ROOF50), q.r, q.t); continue; }
+    foundP(B.p(FOUND50), q.r); wallP(B.p(W), q.r, 0.3, q.t); capP(B.p(q.o === 'w775055884' ? GRN : ROOF50), q.r, q.t); lobby50(B, q.r, 0.3, 4.2, 0.8);
+    if (W === GLW) facadeP(B, q.r, 4.2, q.t, {mul:STL, band:STL, bay:1.8, fd:0.25, fh:3.3}); else if (q.t > 8) winP(B, q.r, 4.6, q.t - 0.5, 3.3, 2.6, 1.6, 1.9, GL, {minL:3}); }
+  B.flush(g); return g; }});
+}
+// ---- Revenue House, 55 Newton Road (sgrevenue): OSM w172529119 with parts: the main slab w775055851 (metal #C9CBCA, levels 2-25, app to
+// 83.1 m), the two glass wings w775055840 / w775055846 (#335C78, from 13.2 m) stepping up in five set-back glass tiers (w775055841-45,
+// w775055847-50) to 79.8 m, podium w775055839 (stone #C6AC91, 13.8 m) and w775055838 (metal, 7.2 m).
+{
+const C0 = pcen(D.rev.B[0].r), [M] = PD('rev', C0);
+K50('sgrevenue', '税务局大厦', 'Revenue House', D.rev.A, C0, {r:rOf([M.r]), h:87, lt:{m:1, c:'#e6efff', k:0.5}, build(){
+  const g = new THREE.Group(), B = mkB();
+  const MET = STs('#c9cbca', 0.35), ST = STs('#c6ac91', 0.3), GLB = GLs('#335c78', 3.3, 1.8), GL = GLs('#4d5e68', 3.3, 2.0), RF = '#824e42';
+  for (const q of M.p){
+    if (q.o === 'w775055851' && q.b > 1){ tw50(B, q.r, q.b, q.t, {sty:'rib', gl:GL, fr:MET, fh:3.3, sh:1.1, bay:1.6, mul:MET, par:2}); plantP(B, q.r, q.t, 0.35, 3); continue; }
+    if (q.b > 1){ wallP(B.p(GLB), q.r, q.b, q.t); capP(B.p(GLB), q.r, q.t); facadeP(B, q.r, q.b, q.t, {mul:MET, band:MET, bay:1.8, fd:0.18, fh:3.3, bh:0.25}); continue; }
+    foundP(B.p(FOUND50), q.r); lobby50(B, q.r, 0.3, 4.4, 0.8); capP(B.p(ROOF50), offP(q.r, 0.8), 4.4);
+    const W = q.o === 'w775055839' ? ST : MET; wallP(B.p(W), q.r, 4.4, q.t); capP(B.p(q.o === 'w775055838' ? RF : ROOF50), q.r, q.t);
+    if (q.t > 7.5) winP(B, q.r, 5.2, q.t - 0.5, 3.6, 3.0, 2.0, 2.0, GL, {minL:4}); }
+  B.flush(g); return g; }});
+}
+// ---- HDB Hub, 480 Lorong 6 Toa Payoh (sghdbhub): OSM w170403710; parts: two 28-level concrete cores (w320899807 / w320899577,
+// #e9e0e1, app 93 m), the glass wings w679446338 / w679446340 (24 levels, #b4dce8, 79.8 m) with curved crowns (w320899806 / w320899576,
+// 79.2-86.4 m), the concrete side towers w679446337 / w679446339 (20 levels, #f5f5f1), the glass link w679446342 / w320899808 and the
+// 4-level podium w679446341.
+{
+const C0 = pcen(D.hdb.B[0].r), [M] = PD('hdb', C0);
+K50('sghdbhub', '建屋发展局大厦', 'HDB Hub', D.hdb.A, C0, {r:rOf([M.r]), h:96, lt:{m:1, c:'#eef6ff', k:0.5}, build(){
+  const g = new THREE.Group(), B = mkB();
+  const CON = STs('#e9e0e1', 0.35), CONW = STs('#f5f5f1', 0.35), GLB = GLs('#b4dce8', 3.3, 1.8), GL = GLs('#4f6470', 3.3, 2.0), MUL = STs('#d9dcdc', 0.3);
+  const st = {w320899807:'core', w320899577:'core', w679446338:'glass', w679446340:'glass', w679446337:'side', w679446339:'side', w679446342:'glass', w320899808:'glass', w320899806:'crown', w320899576:'crown', w679446341:'pod'};
+  for (const q of M.p){ const s = st[q.o] || 'pod';
+    if (s === 'crown'){ wallP(B.p(MUL), q.r, q.b, q.t); capP(B.p(ROOF50), q.r, q.t); ribP(B.p(GLB), q.r, q.b + 0.8, q.t - 0.6, 2.4, 1.2, 0.05); continue; }
+    if (q.b > 0.6){ wallP(B.p(GLB), q.r, q.b, q.t); capP(B.p(ROOF50), q.r, q.t); facadeP(B, q.r, q.b, q.t, {mul:MUL, band:MUL, bay:1.8, fd:0.2, fh:3.3}); continue; }
+    foundP(B.p(FOUND50), q.r);
+    if (s === 'core'){ tw50(B, q.r, 0.3, q.t, {sty:'punch', fr:CON, gl:GL, fh:3.3, bay:2.6, ww:1.2, wh:1.6, par:1.5}); plantP(B, q.r, q.t, 0.5, 2.5); }
+    else if (s === 'side') tw50(B, q.r, 0.3, q.t, {sty:'rib', gl:GL, fr:CONW, fh:3.3, sh:1.2, bay:2.0, mul:CONW, par:1.2});
+    else if (s === 'glass') tw50(B, q.r, 0.3, q.t, {sty:'cw', gl:GLB, fr:MUL, fh:3.3, bay:1.8, par:1.0});
+    else { lobby50(B, q.r, 0.3, 4.4, 0.6); wallP(B.p(CONW), q.r, 4.4, q.t); capP(B.p(ROOF50), q.r, q.t); if (q.t > 6) ribP(B.p(GL), q.r, 5.6, q.t - 0.6, 3.3, 1.3, 0.05); } }
+  B.flush(g); return g; }});
+}
+// ---- Balestier Point, 279 Balestier Road (sgbalestierpt): OSM w260478547 (RDC Architects, 1986 per OSM; the OSM part w260478548 has 17
+// levels); app top 57.3 m (data). The stepped south-east face of the plan (the saw-tooth outline) is kept; balcony ledges per floor,
+// window ribbons, a shop podium (estimates).
+{
+const C0 = pcen(D.bal.B[0].r), [M] = PD('bal', C0), P = M.r;
+K50('sgbalestierpt', '马里士他坊', 'Balestier Point', D.bal.A, C0, {r:rOf([P]), h:60, lt:{m:1, c:'#fff0d8', k:0.45}, build(){
+  const g = new THREE.Group(), B = mkB();
+  const W = STs('#e6e0d2', 0.35), WT = STs('#c8bfae', 0.3), GL = GLs('#45545e', 3.3, 2.2);
+  foundP(B.p(FOUND50), P); shopP(B, P, 4.5, 1.2, 4.5, 1.5); wallP(B.p(W), P, 4.5, 8.4); ribP(B.p(GL), P, 5.6, 8.0, 3.3, 1.4, 0.05);
+  slab50(B, P, 8.4, 57.3, {wall:W, gl:GL, ledge:WT, fh:2.9, ld:0.9});
+  plantP(B, P, 57.3, 0.3, 2.6);
+  B.flush(g); return g; }});
+}
+// ---- Shaw Plaza, 360 Balestier Road (sgshawplaza + sgshawplaza_b, unlabelled): OSM w182867955 (mall, 6 levels, app 21 m). The plan wraps
+// round a separate 21-level residential tower (OSM w1030291754) on its south-east side, so it is split into two keys (two convex hulls)
+// to keep that tower out of the hidden zone. Estimates: cladding, window ribbons, cinema box on the roof omitted (not in the data).
+{
+const C0 = pcen(D.shaw.B[0].r), R = D.shaw.B[0].r;
+const PA = shP([[-55.3, -23.6], [-21.8, -61.6], [11.7, -32.6], [-11.8, -6.4], [-22.0, 5.4]], C0[0], C0[1]);
+const PB = shP([[-22.0, 5.4], [-11.8, -6.4], [-1.5, 4.1], [13.5, 16.6], [60.0, 51.1], [65.2, 56.4], [52.2, 70.1]], C0[0], C0[1]);
+const mall = (B, P, ends) => { const W = STs('#e1ddd3', 0.3), W2 = STs('#bdb7ab', 0.25), GL = GLs('#4b5862', 3.5, 2.6);
+  foundP(B.p(FOUND50), P); shopP(B, P, 4.4, 1.0, 4.4, 1.6); wallP(B.p(W), P, 4.4, 21); capP(B.p(ROOF50), P, 21);
+  ribP(B.p(GL), P, 6.0, 20.2, 3.4, 1.2, 0.05); bandAtP(B.p(W2), P, 20.2, 0.8, 0.12); wallP(B.p(W), offP(P, -0.15), 21, 22.1); };
+K50('sgshawplaza', '邵氏广场', 'Shaw Plaza (Balestier)', D.shaw.A, C0, {r:rOf([PA]) + 2, h:24, lt:{m:1, c:'#fff0d8', k:0.45}, build(){
+  const g = new THREE.Group(), B = mkB(); mall(B, PA); plantP(B, PA, 21, 0.35, 3); B.flush(g); return g; }});
+K50('sgshawplaza_b', '邵氏广场', 'Shaw Plaza (Balestier)', D.shaw.A, C0, {r:rOf([PB]) + 2, h:24, label:false, lt:{m:1, c:'#fff0d8', k:0.45}, build(){
+  const g = new THREE.Group(), B = mkB(); mall(B, PB); B.flush(g); return g; }});
+}
+// ---- Square 2, 10 Sinaran Drive (sgsquare2): OSM w172529121 with parts (w775055876 metal #CED4E2, 8 levels to 27 m and a 26.4-40.2 m
+// upper block with a planted roof; the unnamed podium parts to 27 m, one raised from 4.2 m).
+{
+const C0 = pcen(D.sq2.B[0].r), [M] = PD('sq2', C0);
+K50('sgsquare2', 'Square 2', 'Square 2', D.sq2.A, C0, {r:rOf([M.r]), h:43, lt:{m:1, c:'#e6efff', k:0.5}, build(){
+  const g = new THREE.Group(), B = mkB();
+  const MET = STs('#ced4e2', 0.35), MET2 = STs('#aeb5c2', 0.3), GL = GLs('#4c5f70', 4.0, 2.4), GRN = {c:'#2b5926', m:0, lk:0.1};
+  for (const q of M.p){
+    if (q.b > 20){ wallP(B.p(MET), q.r, q.b, q.t); capP(B.p(GRN), q.r, q.t); ribP(B.p(GL), q.r, q.b + 1.2, q.t - 0.6, 3.4, 1.6, 0.05); continue; }
+    if (q.b > 0.6){ capDn(B.p(MET), q.r, q.b); wallP(B.p(MET), q.r, q.b, q.t); capP(B.p(ROOF50), q.r, q.t); ribP(B.p(GL), q.r, q.b + 1.5, q.t - 0.6, 3.4, 1.6, 0.05); continue; }
+    foundP(B.p(FOUND50), q.r); lobby50(B, q.r, 0.3, 4.4, 0.8); capP(B.p(ROOF50), offP(q.r, 0.8), 4.4); wallP(B.p(MET), q.r, 4.4, q.t); capP(B.p(ROOF50), q.r, q.t);
+    facadeP(B, q.r, 4.4, q.t, {mul:MET2, band:MET2, bay:3.0, fd:0.25, fh:3.4}); }
+  // the first two pieces of the elevated link walkway on the south-east (unnamed; app: a 0-11.1 m stair / lift piece and a span raised
+  // 5-11.1 m) sit inside the hull: plain blocks at the data heights
+  { const X = shP([[32.0, 40.2], [32.7, 36.7], [33.0, 35.7], [35.0, 33.0], [30.7, 29.2], [25.5, 34.5]], C0[0], C0[1]); foundP(B.p(FOUND50), X); wallP(B.p(MET2), X, 0.3, 11.1); capP(B.p(ROOF50), X, 11.1);
+    const Y = shP([[35.0, 33.0], [33.0, 35.7], [32.7, 36.7], [32.0, 40.2], [39.5, 47.0], [44.5, 42.0]], C0[0], C0[1]); raisedP(B, Y, 5.0, 11.1, MET2, ROOF50, 0); }
   B.flush(g); return g; }});
 }
 }

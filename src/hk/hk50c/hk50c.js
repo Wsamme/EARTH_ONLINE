@@ -916,7 +916,7 @@ function cgKey(key, nm, o){
       const g = new THREE.Group(), B = mkB(), P = shiftP(D.hkcitygarden[nm], -c[0], -c[1]), Z = mkZs('hkcitygarden', P, 4.5, c), y0 = Z.g0, y1 = Z.top(nm);
       found(B, '#8e8a84', P, Z, y0);
       if (o.pod){ podT(B, P, y0, y1, {w:'#d2ccbf', g:{c:'#4b585f', m:1}, can:'#77746e', fh:3.6, gh:1.2}); flatP(B.p('#7f8f78'), P, y1 + 0.03); parP(B.p('#d2ccbf'), P, y1, 1.1, 0.3); }
-      else { resiT(B, P, y0, y1, RES, LMCTX.rng); parP(B.p(RES.st), P, y1, 1.4, 0.3); const Q = offO(P, -2.5); if (Math.abs(area2(Q)) > 30) prismP(B.p(RES.w), Q, y1, y1 + 4.5); }
+      else { resiT(B, P, y0, y1, RES, LMCTX.rng); parP(B.p(RES.st), P, y1, 1.4, 0.3); const Q = offO(P, -2.5); if (Math.abs(area2(Q)) > 30) prismP(B.p('#aaa69c'), Q, y1, y1 + 4.5); }
       B.flush(g); return g; }};
   placeSub(key, 'hkcitygarden', c);
 }

@@ -880,18 +880,21 @@ LANDMARKS.nyeaglewarehouse = {zh:'鹰牌仓库', en:'Eagle Warehouse', cat:'old'
   nbP(B, D.nb); B.flush(g); return g; }};
 place('nyeaglewarehouse');
 
-// ===== Russian Orthodox Cathedral of the Transfiguration of Our Lord, 228 North 12th Street, Williamsburg (OSM address): a Greek-cross church of yellow brick with a central drum and green onion domes (five: the central dome on its
-// drum and four smaller ones on the corner towers) (photos; the central drum is OSM building:part w333931155, 20 m wall / 32.4 m top).
+// ===== Russian Orthodox Cathedral of the Transfiguration of Our Lord, 228 North 12th Street, Williamsburg (OSM address): a Greek-cross
+// church of yellow brick with a central drum and copper-coloured onion domes with Orthodox crosses, big round-arched windows in the
+// pedimented arms (photo, Commons): the central dome on its drum and smaller domes on the corner towers (the central drum is OSM building:part w333931155, 20 m wall / 32.4 m top).
 // Footprint = OSM w280079027 (the cross plan with corner towers). Estimates: wall height 10 m, corner towers to 15 m, the dome profiles
-// (onion shape), crosses as plain metal bars. Respectful, no people. Night: warm floodlight.
+// (onion shape), the corner-tower domes (photo shows small domes at the corners), crosses as simple bars. Respectful, no people. Night: warm floodlight.
 // Frame: rot -39.0 deg; -z = North 12th Street, -x = Driggs Avenue.
 LANDMARKS.nytransfiguration = {zh:'俄罗斯东正教主显圣容大教堂', en:'Cathedral of the Transfiguration', cat:'old', r:PL.nytransfiguration.r, h:36.6,
   lt:{m:0, c:'#ffe0b0', k:0.6}, build(){
   const g = new THREE.Group(), B = mkB(), D = FD.nytransfiguration, Y0 = -PL.nytransfiguration.dy - 5, P = cleanP(D.r, 0.2);
-  const yb = {c:'#d8c27e', m:0, lk:0.55}, trim = {c:'#ece4cc', m:0, lk:0.55}, cu = {c:'#5f9c7c', m:0, lk:0.35}, gold = {c:'#c9a95a', m:0, lk:0.5}, win = {c:'#3a3f46', m:0, lk:0.2};
+  const yb = {c:'#d8c27e', m:0, lk:0.55}, trim = {c:'#ece4cc', m:0, lk:0.55}, cu = {c:'#b27b4c', m:0, lk:0.45}, gold = {c:'#d4b062', m:0, lk:0.5}, win = {c:'#3a3f46', m:0, lk:0.2};
   const roofF = {c:'#7e8a84', m:0, lk:0.2};
   prismP(B.p(yb), P, Y0, 10.0, true); flatP(B.p(roofF), P, 10.02); corP(B.p(trim), P, 9.4, 0.6, 0.3);
-  for (let i = 0; i < P.length; i++){ const F = edgeF(P, i, 0.07); if (F.L < 4) continue; const n = Math.max(1, Math.floor(F.L/3.2)); for (let k = 0; k < n; k++) archP(B.p(win), F, (k + 0.5)*F.L/n, 3.0, 1.2, 3.2, 0); }
+  for (let i = 0; i < P.length; i++){ const F = edgeF(P, i, 0.07); if (F.L < 4) continue;
+    if (F.L > 11){ archP(B.p(win), F, F.L/2, 3.2, 4.2, 3.6, 0); const p0 = F.f(0, 10, 0.1), p1 = F.f(F.L, 10, 0.1), pc = F.f(F.L/2, 13.0, 0.1); triP(B.p(yb), p0, p1, pc); continue; }
+    const n = Math.max(1, Math.floor(F.L/3.2)); for (let k = 0; k < n; k++) archP(B.p(win), F, (k + 0.5)*F.L/n, 3.0, 1.2, 3.2, 0); }
   // the central drum (OSM part) and its onion dome
   const dr = cenP(D.p[0][2]), R = 5.8;
   latheP(B.p(yb), dr[0], dr[1], [[R, 9.9], [R, 20.0]], 16, false); corP(B.p(trim), D.p[0][2].map(p => [p[0], p[1]]), 19.5, 0.5, 0.25);
@@ -970,8 +973,9 @@ place('nyaustinnichols');
 // tower ... and the 24-story Ten Grand tower ... comprise a single structure; the massing is designed so that the upper stories of One
 // South First are carried over the top of Ten Grand upon a glass-clad structure. The facade is made of precast concrete, which the
 // architects stated is based on sugar crystals' molecular structure" (enwiki). Footprint = OSM w988038378 with its building:parts
-// (podium 10.2 m, Ten Grand 80.6 m, the tower 133 m and the bridge storeys 80-133 m over Ten Grand). Estimates: the crystal pattern
-// drawn as diagonal precast ribs on the tower faces, the glass-clad carrying storeys at 80-84 m. Night: lit windows.
+// (podium 10.2 m, Ten Grand 80.6 m, the tower 133 m and the bridge storeys 80-133 m over Ten Grand). Photo (Commons): a deep white precast frame round
+// every window (staggered on the upper tower, a plain square grid on Ten Grand), the glass-clad bridge storeys over Ten Grand.
+// Estimates: frame depths, the glass-clad carrying storeys at 80-84 m. Night: lit windows.
 // Frame: rot -18.7 deg; -x = the river / Domino Park, +x = Kent Avenue.
 LANDMARKS.nyonesouthfirst = {zh:'南一街一号', en:'One South First', cat:'new', r:PL.nyonesouthfirst.r, h:133,
   lt:{m:1, c:'#e8eefc', k:0.45}, build(){
@@ -980,10 +984,7 @@ LANDMARKS.nyonesouthfirst = {zh:'南一街一号', en:'One South First', cat:'ne
   for (const [b0, t, R] of D.p){ const P = cleanP(R, 0.2), ya = b0 < 1 ? Y0 : b0;
     if (b0 > 50){ prismP(B.p(gl2), P, b0, b0 + 4, true); glassT(B, P, b0 + 4, t, {gl, mul:pc, band:pc, sp:1.75, fh:2.97, mw:0.35, md:0.35, bh:0.45, roof:roofF}); continue; }
     if (t < 15){ prismP(B.p(pc), P, ya, t, true); flatP(B.p(roofF), P, t + 0.02); winsP(B.p(gl), P, 0.8, t - 1.2, 4.6, 3.8, 3.2, 3.4, 0.06, i => edgeF(P, i).L > 4); continue; }
-    glassT(B, P, ya, t, {gl, mul:pc, band:pc, sp:t > 100 ? 1.75 : 3.79, fh:t > 100 ? 2.97 : 3.05, mw:0.35, md:0.35, bh:0.45, roof:roofF});
-    // crystal-lattice ribs: diagonal precast members across each face
-    for (let i = 0; i < P.length; i++){ const F = edgeF(P, i, 0.4); if (F.L < 8) continue; const st = 6.0;
-      for (let y = Math.max(ya, 12); y + st <= t - 2; y += st) for (let u = 0; u + 3 <= F.L; u += 6){ segP(B.p(pc), F.f(u, y, 0), F.f(u + 3, y + st, 0), 0.14, 3); segP(B.p(pc), F.f(u + 6, y, 0), F.f(u + 3, y + st, 0), 0.14, 3); } }
+    glassT(B, P, ya, t, {gl, mul:pc, band:pc, sp:t > 100 ? 1.75 : 3.79, fh:t > 100 ? 2.97 : 3.05, mw:t > 100 ? 0.5 : 0.7, md:0.55, bh:t > 100 ? 0.7 : 0.9, roof:roofF});
   }
   B.flush(g); return g; }};
 place('nyonesouthfirst');
@@ -1046,10 +1047,12 @@ LANDMARKS.nymaimonides = {zh:'迈蒙尼德球场', en:'Maimonides Park', cat:'ne
   B.flush(g); return g; }};
 place('nymaimonides');
 
-// ===== Coney Island-Stillwell Avenue station: the subway terminal's train shed roofed with integrated solar panels
-// over four spans along the tracks (aerial photo: four longitudinal vaults), with the terminal building on Surf Avenue at its south end.
-// Footprint = OSM w248496231 (app height 19.9 m, roof shape tag mansard). Estimates: the vault springing (12 m) and crown (the OSM
-// 19.9 m), steel columns every 12 m, platforms 1.1 m high, the Surf Avenue head house at 2 storeys (10 m). Night: lit platforms.
+// ===== Coney Island-Stillwell Avenue station (rebuilt 2001-04, roof by Kiss and Cathcart Architects): "The roof is glazed with
+// photovoltaic (solar electric) panels" (2,730 thin-film modules), arches "reminiscent of grand European railway stations", eight tracks
+// and four island platforms; the three-floor Portal Building on Surf Avenue with a terracotta facade imitating the former terminal and a
+// semicircular window above the entrance (enwiki; its signs and lettering left out). Aerial photo: four longitudinal vaults.
+// Footprint = OSM w248496231 (app height 19.9 m). Estimates: the vault springing (12 m) and crown (the OSM 19.9 m), steel columns,
+// platforms 1.1 m high, the Portal Building at 14 m. Night: lit platforms.
 // Frame: rot +8.1 deg; -z = Surf Avenue (south end... the head house), tracks along z.
 LANDMARKS.nystillwell = {zh:'康尼岛-斯蒂尔韦尔大道站', en:'Coney Island–Stillwell Avenue station', cat:'new', r:PL.nystillwell.r, h:19.9,
   lt:{m:0, c:'#fff0d0', k:0.5}, build(){
@@ -1067,10 +1070,12 @@ LANDMARKS.nystillwell = {zh:'康尼岛-斯蒂尔韦尔大道站', en:'Coney Isla
   for (let z = Z0; z <= Z1 + 0.1; z += (Z1 - Z0)/9) segP(B.p(stl), [X1 - 0.3, 0, z], [X1 - 0.3, 12, z], 0.3, 6);
   for (const x of [X0, X1]) segP(B.p(stl), [x, 12, Z0], [x, 12, Z1], 0.3, 4);
   for (let k = 0; k < 4; k++){ const xc = X0 + (k + 0.5)*w; prismP(B.p(plat), rectP(xc - 4, xc + 4, Z0, Z1), Y0, 1.1, false); }
-  // the head house on Surf Avenue (south part of the footprint)
-  const H = cleanP(clipZ(D.r, -90, Z0 + 0.5), 0.3);
-  prismP(B.p(conc), H, Y0, 10, true); flatP(B.p(roofF), H, 10.02); corP(B.p(conc), H, 9.4, 0.6, 0.3);
-  winsP(B.p(win), H, 0.8, 9.0, 4.6, 4.2, 3.0, 3.2, 0.06, i => edgeF(H, i).L > 5);
+  // the Portal Building on Surf Avenue (south part of the footprint): three floors, terracotta facade, semicircular window over the entrance
+  const H = cleanP(clipZ(D.r, -90, Z0 + 0.5), 0.3), tcot = {c:'#d9b892', m:0, lk:0.5};
+  prismP(B.p(tcot), H, Y0, 14, true); flatP(B.p(roofF), H, 14.02); corP(B.p(conc), H, 13.2, 0.8, 0.4); band1(B.p(conc), H, 4.6, 0.5, 0.1);
+  winsP(B.p(win), H, 5.6, 12.6, 3.8, 3.6, 2.0, 2.4, 0.06, i => edgeF(H, i).L > 5);
+  { const iS = edgeBy(H, 0, -1, 0.8), F = edgeF(H, iS, 0.07); quadP(B.p(win), F.f(F.L/2 - 4, 0.3, 0), F.f(F.L/2 + 4, 0.3, 0), F.f(F.L/2 + 4, 4.2, 0), F.f(F.L/2 - 4, 4.2, 0));
+    archP(B.p(win), F, F.L/2, 5.4, 7.0, 0.01, 0.02); ringBandP(B.p(conc), F, F.L/2, 5.4, 3.5, 4.0, 0.05, 12); }
   B.flush(g); return g; }};
 place('nystillwell');
 

@@ -597,7 +597,7 @@ officeKey('hkgrandcentury_c', {dk:'hkgrandcentury', nolabel:true, zh:'新世纪�
   pods:['pod'], pw:'#cfcbc2', pg:{c:'#4d5a60', m:1}, tws:[]});
 // Royal Plaza Hotel, 193 Prince Edward Road West: the hotel block on the same deck, inside the mall podium's hull, so it is modelled too (unlabelled;
 // LandsD "Royal Plaza Hotel" base 52.7 top 79.9 mPD).
-officeKey('hkgrandcentury_d', {dk:'hkgrandcentury', nolabel:true, zh:'帝京酒店', en:'Royal Plaza Hotel', r:40, h:73, ref:'stn', c:cenA(D.hkgrandcentury.rp), lc:'#fff0dc',
+officeKey('hkgrandcentury_d', {dk:'hkgrandcentury', nolabel:true, zh:'帝京酒店', en:'Royal Plaza Hotel', r:80, h:73, ref:'stn', c:cenA(D.hkgrandcentury.rp), lc:'#fff0dc',
   tws:[{nm:'rp', t:{g:{c:'#4b5a62', m:1}, sb:'#e2ded3', fh:3.3, bh:1.2, pier:'#d4cfc2', psp:3.6, pw:0.45, pd:0.3, roof:'#9b9a95'}}]});
 
 // HKBU Academic Community Hall, 224 Waterloo Road (Ho Sin Hang Campus). Anchor corrected: the phase-1 footprint w429459713 is the Hong Kong Baptist
@@ -810,7 +810,7 @@ place('hkclpclock', ...TGT.hkclpclock);
 // Sham Shui Po Public Dispensary, 137 Yee Kuk Street (1936). Plan: OSM w736310215 (the page's outline; the LandsD ring is its T-shaped core), LandsD
 // base 4.1 top 12.5 mPD (8.4 m): two storeys under a flat
 // roof with a parapet; cream walls with string courses (colours and window rhythm approximations).
-LANDMARKS.hksspdispensary = {zh:'深水埗公立医局', en:'Sham Shui Po Public Dispensary', cat:'old', r:18, h:9, lt:{m:0, c:'#fff0d8', k:0.7, anim:'breathe'},
+LANDMARKS.hksspdispensary = {zh:'深水埗公立医局', en:'Sham Shui Po Public Dispensary', cat:'old', r:19, h:9, lt:{m:0, c:'#fff0d8', k:0.7, anim:'breathe'},
   build(){
     const g = new THREE.Group(), B = mkB(), Z = mkZ('hksspdispensary', 'm'), P = D.hksspdispensary.o, y0 = Z.g0, yT = Z.top('m') - 0.9;
     found(B, '#8e8a84', P, Z, y0);

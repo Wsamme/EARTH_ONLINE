@@ -56,7 +56,7 @@ K50('sgkatongac', '加东古董屋', 'Katong Antique House', D.kah.A, C0, {r:rOf
   for (const u of [0.15, Lw/2, Lw - 0.15]) slabP(B.p(TRIM), rectO(u - 0.15, u + 0.15, 3.0, 7.0), F, 0.04, 0.2);
   slabP(B.p(TRIM), rectO(-0.1, Lw + 0.1, 6.6, 7.2), F, 0.04, 0.35); slabP(B.p(TRIM), rectO(-0.1, Lw + 0.1, 3.4, 3.65), F, 0.04, 0.25);
   // clay-tile roof pitched to front and back (ridge along the terrace)
-  const Y = uvBox([P], F(0, 0, 0)[0], F(0, 0, 0)[2], fe.ang); hipF(B.p(TILE), Y.f, Y.u0, Y.u1, Y.v0, Y.v1, 7.2, 2.2, 0.4, true);
+  const Y = uvBox([P], F(0, 0, 0)[0], F(0, 0, 0)[2], fe.ang); hipF(B.p(TILE), Y.f, Y.u0, Y.u1, Y.v0, Y.v1, 7.2, 2.2, 0, true);
   B.flush(g); return g; }});
 }
 
@@ -66,7 +66,6 @@ K50('sgkatongac', '加东古董屋', 'Katong Antique House', D.kah.A, C0, {r:rOf
 // it are OSM w376921503 / w376921504. Estimates: the glass part's height (8 m), window rhythm, pool coping. Night: lit windows.
 {
 const C0 = pcen(D.csc.B[0].r), L = PD('csc', C0), M = L[0], CON = M.p[0].r, POOLS = [L[1].r, L[2].r];
-const GLASS = (() => { const P = M.r; return P.filter(p => !inPolyS(offP(CON, -0.3), p[0], p[1]) || true); })();
 K50('sgchineseswim', '中华游泳会', 'Chinese Swimming Club', D.csc.A, C0, {r:rOf([M.r].concat(POOLS)) + 3, h:15, lt:{m:1, c:'#f4f7ff', k:0.45}, build(){
   const g = new THREE.Group(), B = mkB();
   const CONc = STs('#d3d0c9', 0.5), RFc = STs('#c4bab8', 0.45), GLc = GLs('#668587', 3.6, 2.4), CP = STs('#ece8de', 0.5);
@@ -126,9 +125,9 @@ K50('sgkuanimtng', '观音堂', 'Kuan Im Tng Temple', D.kit.A, C0, {r:rOf([P]) +
   const E = edgesF(Q); let fe = E[0]; for (const e of E){ const m = (e.a[0] + e.b[0])/2; if (e.L > 15 && m < (fe.a[0] + fe.b[0])/2) fe = e; }
   for (let k = 1; k < 6; k++){ const p = fe.F(k*fe.L/6, 0, 2.2); segP(B.p(RED), [p[0], 0.5, p[2]], [p[0], 4.4, p[2]], 0.3, 8); }
   { const a = fe.F(0, 4.4, 0), b = fe.F(fe.L, 4.4, 0), c = fe.F(fe.L, 4.4, 2.8), d = fe.F(0, 4.4, 2.8); quadP(B.p(TILE), a, b, [c[0], c[1] - 0.8, c[2]], [d[0], d[1] - 0.8, d[2]]); }
-  const rc = pcen(Q), a0 = (Y.u1 - Y.u0)/2 + 0.2, b0 = (Y.v1 - Y.v0)/2 + 0.2;
+  const rc = f.P((Y.u0 + Y.u1)/2, (Y.v0 + Y.v1)/2), a0 = (Y.u1 - Y.u0)/2 + 0.2, b0 = (Y.v1 - Y.v0)/2 + 0.2;
   roofP(B.p(TILE), rc[0], rc[1], a0, b0, a0*0.6, 0, 13.5, 4.3, {ry:-Y.f.a, lift:1.1, pw:1.5, gab:0.65, gcol:B.p(RED), fas:0.4, fo:B.p(RED), hips:B.p(GOLD), ridge:B.p(GOLD), rr:0.3});
-  for (const s of [-1, 1]){ const p = f(s*a0*0.6, 0, 0); chiweiP(B.p(GOLD), p[0] + rc[0] - f(0, 0, 0)[0], 17.9, p[2] + rc[1] - f(0, 0, 0)[2], f.a + (s > 0 ? 0 : PI), 1.3); }
+  for (const s of [-1, 1]){ const p = f((Y.u0 + Y.u1)/2 + s*a0*0.6, 0, (Y.v0 + Y.v1)/2); chiweiP(B.p(GOLD), p[0], 17.9, p[2], f.a + (s > 0 ? 0 : PI), 1.3); }
   B.flush(g); return g; }});
 }
 
@@ -142,7 +141,7 @@ K50('sgmasjidkassim', '卡辛回教堂', 'Masjid Kassim', D.mk.A, C0, {r:rOf([M.
   const g = new THREE.Group(), B = mkB();
   const WH = STs('#f1efe8', 0.55), GR = {c:'#3f8a5a', m:0, lk:0.55, glow:'#c8ffd8', gk:0.25}, GRT = STs('#2f6e48', 0.4), WIN = {c:'#3c4a4f', m:0, lk:0.6, glow:'#ffe6b0', gk:0.5};
   for (const [Q, h] of [[WB, 10.5], [E2, 7.2], [E1, 10.5]]){ foundP(B.p(FOUND50), Q); wallP(B.p(WH), Q, 0.3, h); capP(B.p(ROOF50), Q, h); bandAtP(B.p(GRT), Q, h - 0.8, 0.5, 0.1);
-    for (const e of edgesF(Q)){ if (e.L < 4) continue; const n = Math.max(1, Math.round(e.L/3.6)); for (let k = 0; k < n; k++){ const u = (k + 0.5)*e.L/n; shapeP(B.p(WIN), mv(pArchO(0.7, 3.2, 5), u, 1.4), e.F, 0.05); if (h > 9) shapeP(B.p(WIN), mv(pArchO(0.6, 2.2, 5), u, 5.8), e.F, 0.05); } } }
+    for (const e of edgesF(Q)){ if (e.L < 4) continue; const n = Math.max(1, Math.round(e.L/3.6)); for (let k = 0; k < n; k++){ const u = (k + 0.5)*e.L/n; shapeP(B.p(WIN), mv(ptArch(0.7, 3.2, 5), u, 1.4), e.F, 0.05); if (h > 9) shapeP(B.p(WIN), mv(ptArch(0.6, 2.2, 5), u, 5.8), e.F, 0.05); } } }
   wallP(B.p(WH), offP(WB, -0.1), 10.5, 11.6); plantP(B, WB, 10.5, 0.35, 2.4);
   // the ribbed dome over the east part
   const c = pcen(E1.concat(E2)), r = 12, n = 14;

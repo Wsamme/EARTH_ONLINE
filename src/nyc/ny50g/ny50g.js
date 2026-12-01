@@ -656,17 +656,20 @@ place('nybkpoint');
 
 // ===== Tower 28, 42-12 28th Street, Queens Plaza (Hill West Architects, 2017): 637 ft (194.2 m), 57 storeys (enwiki / city list);
 // "spandrel glass and fritted glass panels in a variety of different colors and patterns" rising up the tower, its mass "broken into
-// lighter volumes" (hillwest.com). Footprint = OSM w281343099 (one outline, no parts). Estimates: floor 3.4 m, the panel colours (greys
-// and pale blues) and their pattern (a fixed hash per floor and bay), mullions 1.5 m. Night: lit windows.
+// lighter volumes" (hillwest.com). Footprint = OSM w281343099 (one outline, no parts). Photo (enwiki lead image): blue-green reflective glass, a
+// lower and a taller volume, a stack of balconies up one face. Estimates: the lower volume (the west wing) at 160 m, floor 3.4 m, the
+// panel colours (greys and pale blues) and their pattern (a fixed hash per floor and bay), mullions 1.5 m. Night: lit windows.
 LANDMARKS.nytower28 = {zh:'28号塔', en:'Tower 28', cat:'new', r:PL.nytower28.r, h:194.2,
   lt:{m:1, c:'#dbe8ff', k:0.5}, build(){
-  const P = cleanP(FD.nytower28.r, 0.3);
-  const g = towerB('nytower28', [[-5, 194.2, P]], {gl:{c:'#55697a', m:1, fh:3.4, cw:1.5}, mul:{c:'#c8ccd0', m:0, lk:0.3},
+  const P = cleanP(FD.nytower28.r, 0.3), Ph = cleanP(clipX(P, -5.2, 40), 0.3);
+  const g = towerB('nytower28', [[-5, 160, P], [160, 194.2, Ph]], {gl:{c:'#5b8594', m:1, fh:3.4, cw:1.5}, mul:{c:'#c8ccd0', m:0, lk:0.3},
     roof:{c:'#7d7f80', m:0, lk:0.2}, sp:1.5, fh:3.4, lobby:{c:'#3d4650', glow:'#ffe6c0', gk:0.35}, cop:{c:'#c8ccd0', m:0, lk:0.3}});
   const B = mkB(), M = [{c:'#9aa7b1', m:0, lk:0.3}, {c:'#c4ccd2', m:0, lk:0.3}, {c:'#7f93a3', m:0, lk:0.3}];
   for (let i = 0; i < P.length; i++){ const F = edgeF(P, i, 0.05); if (F.L < 4) continue; const n = Math.floor(F.L/3.0);
     for (let fl = 2; fl < 56; fl++){ const y = fl*3.4; for (let k = 0; k < n; k++){ const hsh = ((fl*73856093) ^ (k*19349663) ^ (i*83492791)) >>> 0, c = hsh % 7; if (c > 2) continue;
       const u = (k + 0.5)*F.L/n; quadP(B.p(M[c]), F.f(u - 1.45, y, 0), F.f(u + 1.45, y, 0), F.f(u + 1.45, y + (hsh % 3 ? 1.1 : 3.3), 0), F.f(u - 1.45, y + (hsh % 3 ? 1.1 : 3.3), 0)); } } }
+  // the stack of balconies up the middle of the tall block's long face
+  { const i = longest(Ph), F = edgeF(Ph, i, 0); for (let fl = 3; fl < 56; fl++) { const p = F.f(F.L/2, 0, 0.9); boxP(B.p({c:'#c8ccd0', m:0, lk:0.3}), 3.2, 0.25, 1.8, p[0], fl*3.4, p[2], Math.atan2(-F.uz, F.ux)); } }
   B.flush(g); return g; }};
 place('nytower28');
 

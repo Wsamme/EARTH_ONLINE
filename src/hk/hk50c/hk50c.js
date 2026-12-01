@@ -501,15 +501,15 @@ place('hkhawpar', ...TGT.hkhawpar);
 // pediment on top reaching the LandsD roof level; the main roof 6 m below it, ribbon windows between cream piers. Gateway width, the arch radius,
 // the floor rhythm and the cladding / glass colours are approximations.
 // =====================================================================================================================
-LANDMARKS.hkcentrallib = {zh:'香港中央图书馆', en:'Hong Kong Central Library', cat:'new', r:58, h:60, lt:{m:1, c:'#ffecc8', k:0.6},
+LANDMARKS.hkcentrallib = {zh:'香港中央图书馆', en:'Hong Kong Central Library', cat:'new', r:67, h:60, lt:{m:1, c:'#ffecc8', k:0.6},
   build(){
     const g = new THREE.Group(), B = mkB(), Z = mkZ('hkcentrallib', 'pod'), P = D.hkcentrallib.tw, Pp = D.hkcentrallib.pod, ob = obE(P);
     const CM = '#e4d9bf', CM2 = '#d2c5a6', CM3 = '#c4b58f', GLs = {c:'#466a72', m:1}, y0 = Z.g0, yP = Z.top('pod'), yT = Z.top('tw'), yR = yT - 6;
     const sF = ob.c*(-0.6) + ob.s*(-0.8) > 0 ? 1 : -1, hU = ob.L/2, hV = ob.W/2; // the frame's long axis is u; the front (north-west) is a long side at v = sF*hV
     found(B, '#8e8a84', Pp, Z, y0);
     // podium: glazed street level under a cream band
-    prismP(B.p(CM2), Pp, y0, yP); floorsP(B.p({c:'#3f4a4e', glow:'#ffe2b4', gk:0.55}), Pp, y0 + 0.4, y0 + 4.6, 6, 4.0, 0.07);
-    flatP(B.p('#8f9a86'), offO(Pp, -1.2), yP + 0.03); parP(B.p(CM), Pp, yP, 1.1, 0.3);
+    prismP(B.p(CM2), Pp, y0, yP, true); floorsP(B.p({c:'#3f4a4e', glow:'#ffe2b4', gk:0.55}), Pp, y0 + 0.4, y0 + 4.6, 6, 4.0, 0.07);
+    flatP(B.p('#8f9a86'), Pp, yP + 0.03); parP(B.p(CM), Pp, yP, 1.1, 0.3);
     // tower: cream piers and spandrels, blue-green ribbon glazing, ten storeys over the podium
     const fh = (yR - yP)/10;
     prismP(B.p(GLs), P, yP, yR, true);
@@ -608,8 +608,8 @@ const LGt = (lo, hi) => [lo === null ? null : [-0.553, 0.833, -lo], hi === null 
 const LGc = cl => { let R = D.hkleegarden2.pod; for (const c of cl) R = clipP(R, ...c); return cenA(R); };
 officeKey('hkleegarden2', Object.assign({}, LG2, {r:36, h:121, clip:LGs(-25, 30).concat(LGt(-11.5, 8.5)),
   tws:[{nm:'tw', t:LG2.tws[0].t, crown:(B, g, P, y1) => { const c = cenA(P); prismP(B.p('#aaa69e'), [[c[0] - 8, c[1] - 5], [c[0] + 8, c[1] - 5], [c[0] + 8, c[1] + 5], [c[0] - 8, c[1] + 5]], y1, y1 + 5); }}]}));
-for (const [k, en, r, cl] of [['hkleegarden2_b', 'Lee Garden Two east end', 22, LGs(30, null).concat(LGt(-11.5, 8.5))], ['hkleegarden2_c', 'Lee Garden Two south wing', 16, LGt(null, -11.5)],
-    ['hkleegarden2_d', 'Lee Garden Two podium (north)', 24, LGt(8.5, null)], ['hkleegarden2_e', 'Lee Garden Two podium (west)', 22, LGs(-60, -25)], ['hkleegarden2_f', 'Lee Garden Two podium (west end)', 24, LGs(null, -60)]])
+for (const [k, en, r, cl] of [['hkleegarden2_b', 'Lee Garden Two east end', 29, LGs(30, null).concat(LGt(-11.5, 8.5))], ['hkleegarden2_c', 'Lee Garden Two south wing', 16, LGt(null, -11.5)],
+    ['hkleegarden2_d', 'Lee Garden Two podium (north)', 26, LGt(8.5, null)], ['hkleegarden2_e', 'Lee Garden Two podium (west)', 22, LGs(-60, -25)], ['hkleegarden2_f', 'Lee Garden Two podium (west end)', 24, LGs(null, -60)]])
   officeKey(k, Object.assign({}, LG2, {dk:'hkleegarden2', nolabel:true, en, r, h:k === 'hkleegarden2_b' || k === 'hkleegarden2_c' ? 121 : 15, clip:cl, c:LGc(cl),
     low:k === 'hkleegarden2_b' ? LGt(-7.7, null) : null}));
 // (the east end keeps its lower 25 m 3 m off Pennington Commercial Building, which shares the slab's south wall)
@@ -640,13 +640,13 @@ officeKey('hkhanglung', {zh:'恒隆中心', en:'Hang Lung Centre', r:34, h:87, r
   tws:[{nm:'tw', t:{g:{c:'#3c4247', m:1}, sb:'#c9c1b2', fh:3.6, bh:1.3, mu:'#b8b0a2', sp:1.8, roof:'#8f8d88'}}]});
 
 // The Park Lane Hong Kong, 310 Gloucester Road (hotel facing Victoria Park). LandsD: base 3.6 top 82.9 mPD (79.3 m). Light slab with ribbon windows.
-officeKey('hkparklane', {zh:'柏宁酒店', en:'The Park Lane Hong Kong', r:44, h:80, ref:'tw', lc:'#ffe6c2',
+officeKey('hkparklane', {zh:'柏宁酒店', en:'The Park Lane Hong Kong', r:52, h:80, ref:'tw', lc:'#ffe6c2',
   tws:[{nm:'tw', t:{g:{c:'#40494e', m:1}, sb:'#ddd8cc', fh:3.2, bh:1.2, pier:'#d3cdc0', psp:4.0, pw:0.5, pd:0.3, roof:'#8f8e8a'}}]});
 
 // East Point Centre, 555 Hennessy Road (department store in the podium). LandsD: podium "Old Wing" base 3.9 top 19.0, two tower rings (New
 // Wing, Old Wing) base 19.0 top 86.9 mPD.
 // Below 25 m the plan keeps 3 m off Macau Yat Yuen Centre, which shares the podium's west wall (the low clip of officeKey).
-officeKey('hkeastpoint', {zh:'东角中心（崇光）', en:'East Point Centre (SOGO)', r:52, h:84, ref:'pod', lc:'#ffe8c8', low:[[1, 0.04, 42.1]],
+officeKey('hkeastpoint', {zh:'东角中心（崇光）', en:'East Point Centre (SOGO)', r:54, h:84, ref:'pod', lc:'#ffe8c8', low:[[1, 0.04, 42.1]],
   pods:['pod'], pw:'#d1cbc0', pg:{c:'#4d5357', m:1},
   tws:[{nm:'tn', t:{g:{c:'#3f474b', m:1}, sb:'#cfc8bb', fh:3.5, bh:1.1, mu:'#c2bbae', sp:2.0, roof:'#8f8e8a'}},
        {nm:'to', t:{g:{c:'#3f474b', m:1}, sb:'#cfc8bb', fh:3.5, bh:1.1, mu:'#c2bbae', sp:2.0, roof:'#8f8e8a'}}]});
@@ -663,28 +663,28 @@ officeKey('hkwindsorhouse', {zh:'皇室堡', en:'Windsor House', r:52, h:137, re
     crown:(B, g, P, y1) => { parP(B.p('#d0d6d8'), P, y1, 3.0, 0.3); prismP(B.p('#a3abae'), offO(P, -5), y1, y1 + 5); }}]});
 
 // Citicorp Centre, 18 Whitfield Road. LandsD: podium base 3.8 top 11.2, tower base 4.0 top 122.5 mPD (118.5 m).
-officeKey('hkcitycorp', {zh:'万国宝通中心', en:'Citicorp Centre', r:34, h:121, ref:'pod', lc:'#e4ecff',
+officeKey('hkcitycorp', {zh:'万国宝通中心', en:'Citicorp Centre', r:41, h:121, ref:'pod', lc:'#e4ecff',
   pods:['pod'], pw:'#c4c4c0', pg:{c:'#4b585f', m:1},
   tws:[{nm:'tw', t:{g:{c:'#3e5865', m:1}, sb:'#a7b2b6', fh:3.8, bh:0.8, mu:'#cfd4d6', sp:1.6, roof:'#8d9092'},
     crown:(B, g, P, y1) => { parP(B.p('#cfd4d6'), P, y1, 2.5, 0.3); prismP(B.p('#a7aeb1'), offO(P, -4), y1, y1 + 4.5); }}]});
 
 // Island Lodge, 180 Java Road (residential). LandsD: podium base 4.4 top 31.8, tower base 4.5 top 153.9 mPD (149.4 m) - the tower ring runs
 // down through the podium.
-resiKey('hkislandlodge', {zh:'港涛轩', en:'Island Lodge', r:27, h:150, ref:'pod', pods:['pod'], pw:'#cfc9bc',
+resiKey('hkislandlodge', {zh:'港涛轩', en:'Island Lodge', r:30, h:150, ref:'pod', pods:['pod'], pw:'#cfc9bc',
   t:{w:'#e7e3da', g:{c:'#4b5d66', m:1}, ac:'#d4cfc4', st:'#cbc4b4', fh:3.1, gh:1.8}, tws:[{nm:'tw'}]});
 
 // Le Sommet, 28 Fortress Hill Road (two residential towers over a podium that holds a Caritas centre). LandsD: podium base 21.6 top 42.1,
 // Block 1 base 23.7 top 178.4, Block 2 base 23.7 top 172.5 mPD.
-resiKey('hklesommet', {zh:'豪廷峰', en:'Le Sommet', r:42, h:156, ref:'pod', pods:['pod'], pw:'#cdc6b8', podPlain:true,
+resiKey('hklesommet', {zh:'豪廷峰', en:'Le Sommet', r:64, h:156, ref:'pod', pods:['pod'], pw:'#cdc6b8', podPlain:true,
   t:{w:'#e9e5dc', g:{c:'#4a5e68', m:1}, ac:'#d5d0c5', st:'#c7bfae', fh:3.15, gh:1.9}, tws:[{nm:'b1'}, {nm:'b2'}]});
 
 // Victoria Centre, 15 Watson Road (three residential towers on a car-park podium). LandsD: podium base 3.5 top 32.9, Blocks 1 / 2 / 3 base 4.0
 // top 109.2 / 110.0 / 109.4 mPD.
-resiKey('hkvictoriacentre', {zh:'维多利中心', en:'Victoria Centre', r:46, h:107, ref:'pod', pods:['pod'], pw:'#d2ccbf', podPlain:true,
+resiKey('hkvictoriacentre', {zh:'维多利中心', en:'Victoria Centre', r:50, h:107, ref:'pod', pods:['pod'], pw:'#d2ccbf', podPlain:true,
   t:{w:'#ece8df', g:{c:'#4b5d66', m:1}, ac:'#d6d1c6', st:'#d0c9b9', fh:3.0, gh:1.7}, tws:[{nm:'b1'}, {nm:'b2'}, {nm:'b3'}]});
 
 // Broadwood Twelve, 12 Broadwood Road (residential). LandsD: podium base 73.8 top 97.1, tower base 74.0 top 225.7 mPD (151.7 m).
-resiKey('hkbroadwood', {zh:'乐天峰', en:'Broadwood Twelve', r:24, h:152, ref:'tw', pods:['pod'], pw:'#c9c3b6', podPlain:true,
+resiKey('hkbroadwood', {zh:'乐天峰', en:'Broadwood Twelve', r:65, h:152, ref:'tw', pods:['pod'], pw:'#c9c3b6', podPlain:true,
   t:{w:'#e3dfd6', g:{c:'#4c6470', m:1}, ac:'#d0cbc0', st:'#bfb8a8', fh:3.2, gh:2.0}, tws:[{nm:'tw'}]});
 
 // =====================================================================================================================
@@ -738,7 +738,7 @@ place('hknoonday', ...TGT.hknoonday);
 
 // Queen's College, 120 Causeway Road (campus of 1950). LandsD: main school ring base 4.4 top 11.4 mPD (7.0 m), Old Boys' Memorial Hall base 4.5
 // top 12.4 mPD (7.9 m); two small school buildings (LandsD "QUEEN'S COLLEGE", 4.4 / 9.4 and 4.7 / 10.0 mPD). Light walls with long ribbon windows, flat roofs (approximation).
-LANDMARKS.hkqueenscollege = {zh:'皇仁书院', en:"Queen's College", cat:'old', r:64, h:8, lt:{m:1, c:'#fff0dc', k:0.55},
+LANDMARKS.hkqueenscollege = {zh:'皇仁书院', en:"Queen's College", cat:'old', r:96, h:8, lt:{m:1, c:'#fff0dc', k:0.55},
   build(){
     const g = new THREE.Group(), B = mkB(), Z = mkZ('hkqueenscollege', 'm');
     for (const nm of ['m', 'oh', 'sc', 'q2']){ const P = D.hkqueenscollege[nm], y0 = Z.base(nm), y1 = Z.top(nm);
@@ -778,7 +778,7 @@ place('hknpferry', ...TGT.hknpferry);
 // w1177185785; Oi! Glassie w1177183405; Oi! Lounge w1177183400), within the arts-centre area r15916411. Which outline is the 1908 club house
 // could not be confirmed from the sources reached: the key is labelled on the arts-centre area and all its buildings are modelled. No LandsD
 // levels for them: storey heights from OSM levels (3.6 m each, estimate); pitched roofs and their tile colour are approximations.
-LANDMARKS.hkoistreet = {zh:'油街实现（前皇家香港游艇会会所）', en:'Oi! (Former Royal Hong Kong Yacht Club)', cat:'old', r:44, h:11, lt:{m:0, c:'#ffe4bc', k:0.7, anim:'breathe'},
+LANDMARKS.hkoistreet = {zh:'油街实现（前皇家香港游艇会会所）', en:'Oi! (Former Royal Hong Kong Yacht Club)', cat:'old', r:58, h:11, lt:{m:0, c:'#ffe4bc', k:0.7, anim:'breathe'},
   build(){
     const g = new THREE.Group(), B = mkB(), G = G0('hkoistreet'), Dk = D.hkoistreet, BR = '#a4513c', BR2 = '#8e4433', TR = '#ece6d8', RT = '#7d4a3a', RT2 = '#6c3f31';
     const brick = (P, lv, roofH) => { const ob = obE(P), y0 = gMin(G, P) + 0.15, ye = y0 + 3.6*lv + 0.6;
@@ -814,13 +814,13 @@ function hsKey(key, o){
       B.flush(g); return g; }});
   if (o.main) place(key, ...TGT.hksanatorium); else placeSub(key, 'hksanatorium', c);
 }
-hsKey('hksanatorium', {main:true, zh:'养和医院', en:'Hong Kong Sanatorium & Hospital', r:68, h:141, rings:['cb', 'pp', 'lp']});
-hsKey('hksanatorium_b', {zh:'养和医院李树芬院', en:'Li Shu Fan Block', r:20, h:33, rings:['lf']});
+hsKey('hksanatorium', {main:true, zh:'养和医院', en:'Hong Kong Sanatorium & Hospital', r:74, h:141, rings:['cb', 'pp', 'lp']});
+hsKey('hksanatorium_b', {zh:'养和医院李树芬院', en:'Li Shu Fan Block', r:23, h:33, rings:['lf']});
 
 // Hong Kong Shue Yan University, 10 Wai Tsui Crescent, Braemar Hill. LandsD: Residential & Amenities Complex base 157.8 top 251.2 mPD (93.4 m),
 // Lady Lily Shaw Hall base 136.7 top 178.7 (42.0 m) on the slope below it; the Academic Main Building (OSM w113279491, 6 levels; not drawn by the
 // page) at 6 x 3.6 m (estimate). Every building stands on the page ground under it.
-LANDMARKS.hkshueyan = {zh:'香港树仁大学', en:'Hong Kong Shue Yan University', cat:'new', r:90, h:94, lt:{m:1, c:'#fff0dc', k:0.6},
+LANDMARKS.hkshueyan = {zh:'香港树仁大学', en:'Hong Kong Shue Yan University', cat:'new', r:94, h:94, lt:{m:1, c:'#fff0dc', k:0.6},
   build(){
     const g = new THREE.Group(), B = mkB(), G = G0('hkshueyan'), Dk = D.hkshueyan, rng = LMCTX.rng;
     const blk = (P, h, o) => { const y0 = gMin(G, P) + 0.15, y1 = y0 + h; prismP(B.p('#8e8a84'), P, gMin(G, P) - 6, y0, true);
@@ -834,7 +834,7 @@ place('hkshueyan', ...TGT.hkshueyan);
 // St Mary's Church (Sheng Kung Hui), 2A Tai Hang Road, Causeway Bay (1937; Grade II): Chinese Renaissance — red-brick walls, red columns, green
 // glazed tiled roofs. LandsD: church ring base 5.7 top 24.4 mPD (18.7 m) with its porch / tower projection on the north-east side; church
 // office ring base 6.1 top 18.4. Nave ridge height, the tower's tented roof (taken to the LandsD top) and trim colours are approximations.
-LANDMARKS.hkstmarycwb = {zh:'圣公会圣马利亚堂', en:"St Mary's Church (Causeway Bay)", cat:'old', r:30, h:19, lt:{m:0, c:'#ffe4bc', k:0.75, anim:'breathe'},
+LANDMARKS.hkstmarycwb = {zh:'圣公会圣马利亚堂', en:"St Mary's Church (Causeway Bay)", cat:'old', r:33, h:19, lt:{m:0, c:'#ffe4bc', k:0.75, anim:'breathe'},
   build(){
     const g = new THREE.Group(), B = mkB(), Z = mkZ('hkstmarycwb', 'ch'), P = D.hkstmarycwb.ch, Po = D.hkstmarycwb.of, ob = obE(P, -154.7*PI/180), y0 = Z.g0, yT = Z.top('ch');
     const BR = '#a4503c', BR2 = '#8c4232', RC = '#b2352a', GT = '#4f8a52', GT2 = '#3f7444', TR = '#ece4d0';
@@ -863,7 +863,7 @@ place('hkstmarycwb', ...TGT.hkstmarycwb);
 // King Yin Lei, 45 Stubbs Road (1937; declared monument 2008): Chinese Renaissance mansion of red brick with green glazed tiled roofs. LandsD:
 // base 148.0 top 160.5 mPD (12.5 m); outline from LandsD (OSM w948435415 around it). The main block (east) under a green hip roof and the
 // wing running south-west at an angle; storey heights, roof forms and trim are approximations.
-LANDMARKS.hkkingyinlei = {zh:'景贤里', en:'King Yin Lei', cat:'old', r:36, h:13, lt:{m:0, c:'#ffe4bc', k:0.75, anim:'breathe'},
+LANDMARKS.hkkingyinlei = {zh:'景贤里', en:'King Yin Lei', cat:'old', r:37, h:13, lt:{m:0, c:'#ffe4bc', k:0.75, anim:'breathe'},
   build(){
     const g = new THREE.Group(), B = mkB(), Z = mkZ('hkkingyinlei', 'h'), P = D.hkkingyinlei.h, ob = obE(P, -1.8*PI/180), y0 = Z.g0, yT = Z.top('h');
     const BR = '#a4503c', TR = '#ece4d0', GT = '#4f8a52', GT2 = '#3f7444', RC = '#b2352a', ye = y0 + 7.4;
@@ -886,7 +886,7 @@ place('hkkingyinlei', ...TGT.hkkingyinlei);
 // St Jude's Church (Catholic), 51 Java Road / Marble Road, North Point. LandsD: base 19.2 top 37.2 mPD (18.0 m) on a 860 m2 ring. A church hall under
 // a pitched roof, ridge along the length, with a cross on the street gable; wall and roof colours, window rhythm and the roof pitch are
 // approximations (no published description reached).
-LANDMARKS.hkstjude = {zh:'天主教圣犹达圣堂', en:"St Jude's Church (North Point)", cat:'new', r:27, h:18, lt:{m:0, c:'#fff0dc', k:0.7, anim:'breathe'},
+LANDMARKS.hkstjude = {zh:'天主教圣犹达圣堂', en:"St Jude's Church (North Point)", cat:'new', r:28, h:18, lt:{m:0, c:'#fff0dc', k:0.7, anim:'breathe'},
   build(){
     const g = new THREE.Group(), B = mkB(), Z = mkZ('hkstjude', 'ch'), P = D.hkstjude.ch, ob = obE(P), y0 = Z.g0, yT = Z.top('ch'), ye = yT - 5.5;
     found(B, '#8e8a84', P, Z, y0);
@@ -899,7 +899,7 @@ place('hkstjude', ...TGT.hkstjude);
 
 // North Point Methodist Church, 11 Cheung Hong Street, North Point. LandsD: one ring, base 24.5 top 79.2 mPD (54.7 m): a church building of many
 // storeys. Light cladding with window bands; the tall windows of the church floors at the foot (approximation).
-officeKey('hknpmethodist', {zh:'北角卫理堂', en:'North Point Methodist Church', r:30, h:55, ref:'ch', lc:'#fff0dc',
+officeKey('hknpmethodist', {zh:'北角卫理堂', en:'North Point Methodist Church', r:32, h:55, ref:'ch', lc:'#fff0dc',
   tws:[{nm:'ch', t:{g:{c:'#44535b', m:1}, sb:'#e7e3d8', fh:3.6, bh:1.4, pier:'#dbd6ca', psp:3.8, pw:0.45, pd:0.25, roof:'#9b9a95'},
     crown:(B, g, P, y1) => { parP(B.p('#e7e3d8'), P, y1, 1.4, 0.3); const Q = offO(P, -3.5); if (Math.abs(area2(Q)) > 30) prismP(B.p('#d6d1c4'), Q, y1, y1 + 4); }}]});
 
@@ -907,7 +907,7 @@ officeKey('hknpmethodist', {zh:'北角卫理堂', en:'North Point Methodist Chur
 // (the phase-1 anchor; LandsD: tower base 4.7 top 85.0, podium 4.7 / 16.4 mPD); the 14 blocks (LandsD tops 84.8-85.1 mPD) and the two shopping
 // podiums (Maxi Mall 4.5 / 15.1, City Garden Shopping Centre 4.5 / 12.6) are unlabelled keys, each placed on its own ring so that no hull
 // covers the streets and gardens between them. The blocks rise from the street (4.5 mPD) to their LandsD tops.
-officeKey('hkcitygarden', {zh:'城市花园', en:'City Garden', r:30, h:81, ref:'pod', lc:'#ffe8c8', pods:['pod'], pw:'#cfc9bc', pg:{c:'#4b585f', m:1},
+officeKey('hkcitygarden', {zh:'城市花园', en:'City Garden', r:36, h:81, ref:'pod', lc:'#ffe8c8', pods:['pod'], pw:'#cfc9bc', pg:{c:'#4b585f', m:1},
   tws:[{nm:'tw', t:{g:{c:'#46565e', m:1}, sb:'#e2ddd0', fh:3.2, bh:1.1, pier:'#d5cfc0', psp:3.6, pw:0.4, pd:0.25, roof:'#9b9a95'}}]});
 function cgKey(key, nm, o){
   const c = cenA(D.hkcitygarden[nm]);
@@ -921,7 +921,7 @@ function cgKey(key, nm, o){
   placeSub(key, 'hkcitygarden', c);
 }
 ['b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8', 'b9', 'b10', 'b11', 'b12', 'b13', 'b14'].forEach((nm, i) => cgKey('hkcitygarden_' + nm, nm, {zh:'城市花园第' + (i + 1) + '座', en:'City Garden Block ' + (i + 1), r:22, h:81}));
-cgKey('hkcitygarden_mm', 'mm', {zh:'城市中心商场', en:'Maxi Mall (City Garden podium)', r:60, h:11, pod:true});
-cgKey('hkcitygarden_sc', 'sc', {zh:'城市花园商场', en:'City Garden Shopping Centre', r:50, h:8, pod:true});
+cgKey('hkcitygarden_mm', 'mm', {zh:'城市中心商场', en:'Maxi Mall (City Garden podium)', r:67, h:11, pod:true});
+cgKey('hkcitygarden_sc', 'sc', {zh:'城市花园商场', en:'City Garden Shopping Centre', r:58, h:8, pod:true});
 
 }

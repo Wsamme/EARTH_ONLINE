@@ -18,11 +18,12 @@ const MF = (() => {
     const mk = (c, a) => new THREE.ShaderMaterial({uniforms:{uC:{value:new THREE.Color(c)}, uA:{value:a}, uT:{value:0}}, vertexShader:BEAM_VS, fragmentShader:BEAM_FS, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide});
     const core = new THREE.Mesh(g, mk(0xf6feff, 1.5)), glow = new THREE.Mesh(g, mk(0x58d8ff, 0.85)), haze = new THREE.Mesh(g, mk(0x2f8cff, 0.28));     // v48: heavier beam (core, glow, outer haze)
     for (const m of [core, glow, haze]){ m.frustumCulled = false; m.visible = false; m.renderOrder = 8; scene.add(m); }
+    haze.material.depthTest = false; haze.renderOrder = 10;     // (the outer haze shows through the mech's own body and the street walls, so a shot is never hidden)
     // flares (muzzle, impact): additive sprites from a radial gradient
     const cv = document.createElement('canvas'); cv.width = cv.height = 64; const o = cv.getContext('2d'); let tex = null;
     if (o && o.createRadialGradient){ const gr = o.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(170,240,255,0.85)'); gr.addColorStop(1, 'rgba(60,180,255,0)'); o.fillStyle = gr; o.fillRect(0, 0, 64, 64); tex = new THREE.CanvasTexture(cv); }
     const fm = () => new THREE.SpriteMaterial({map:tex, color:0xffffff, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, fog:false});
-    const fl0 = new THREE.Sprite(fm()), fl1 = new THREE.Sprite(fm()); for (const s of [fl0, fl1]){ s.visible = false; s.renderOrder = 9; scene.add(s); }
+    const fl0 = new THREE.Sprite(fm()), fl1 = new THREE.Sprite(fm()); for (const s of [fl0, fl1]){ s.visible = false; s.renderOrder = 11; s.material.depthTest = false; scene.add(s); }
     // missiles: a body, a nose cone, four fins (merged), instanced
     const mg = missileGeo(), mm = new THREE.MeshLambertMaterial({color:0xd8d4c8}), msl = new THREE.InstancedMesh(mg, mm, 24); msl.count = 0; msl.frustumCulled = false; msl.name = 'mech_missiles'; scene.add(msl);
     FX = {core, glow, haze, fl0, fl1, msl, rock:null, t:0}; return FX;

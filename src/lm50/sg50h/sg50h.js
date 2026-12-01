@@ -587,7 +587,6 @@ K50('sgsingpost', '新加坡邮政中心', 'SingPost Centre', D.sp.A, C0, {r:rOf
   for (const Q of CORES){
     wallP(B.p(MET), Q, YP, YC); capP(B.p(RF), Q, YC); finsP(B.p(MET2), Q, YP, YC, 2.5, 0.35, 0.3);
     for (const e of edgesF(Q)) if (e.L < 14) for (let y = YP + 2; y < YC; y += 3.4) shapeP(B.p(GLP), rectO(e.L*0.3, e.L*0.7, y, y + 1.6), e.F, 0.05);
-    lavP(B.p(LAV50), [Q[0], Q[2]], YC);
     // outer short edge = the one farthest from the building centre
     let best = null, bd = -1; for (const e of edgesF(Q)){ if (e.L > 14) continue; const m = [(e.a[0] + e.b[0])/2, (e.a[1] + e.b[1])/2], d = Math.hypot(m[0] - cO[0], m[1] - cO[1]); if (d > bd){ bd = d; best = e; } }
     const c = best.F(best.L/2, 0, 2.6), rr = 2.9;
@@ -670,7 +669,7 @@ const sh = p => [p[0] - C0[0], p[1] - C0[1]];
 K50('sgloyangtpk', '洛阳大伯公宫', 'Loyang Tua Pek Kong Temple', D.ltpk.A, C0, {r:rOf([H, CN, rectA(...sh([-11.5, 26.5]), 3.5, 3.5, 0)]) + 3, h:12, lt:{m:0, c:'#ffe2b0', k:0.55, anim:'breathe'}, build(){
   const g = new THREE.Group(), B = mkB();
   const GOLD = {c:'#d4a23a', m:0, lk:0.85, glow:'#ffcf70', gk:0.35}, OCH = STs('#c8963e', 0.55), RED = STs('#a3241c', 0.4), STN = STs('#45403b', 0.35),
-    WALL = STs('#e6dccb', 0.45), PAVE = STs('#b9b2a6', 0.4), STEEL = {c:'#8d969a', m:0, lk:0.6}, CANR = {c:'#6f9a83', m:0, lk:0.6, ds:true}, DOORS = {c:'#8e1f17', m:0, lk:0.5, glow:'#ffb060', gk:0.5};
+    WALL = STs('#e6dccb', 0.45), PAVE = STs('#b9b2a6', 0.4), STEEL = {c:'#8d969a', m:0, lk:0.6}, CANR = {c:'#6f9a83', m:0, lk:0.6, ds:true}, DOORS = {c:'#8e1f17', m:0, lk:0.5, glow:'#ffb060', gk:0.5}, LANT = {c:'#d6281e', m:0, lk:0.6, glow:'#ff5a30', gk:0.9};
   // ---- main hall: frame along its long south-west front (u along the front, v inwards) ----
   let fi = 0, fl = 0; for (let i = 0; i < H.length; i++){ const a = H[i], b = H[(i + 1) % H.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > fl){ fl = l; fi = i; } }
   const ang = edgeAng(H, fi), X = uvBox([H], 0, 0, ang), f = X.f, cen = pcen(H), cv = f.L(...cen)[1];
@@ -692,17 +691,20 @@ K50('sgloyangtpk', '洛阳大伯公宫', 'Loyang Tua Pek Kong Temple', D.ltpk.A,
     latheP(B.p(STN), [[0.55, 0.6], [0.55, 1.0], [0.38, 1.1]], p[0], p[2], 8);
     latheP(B.p(dragon ? STN : RED), [[0.36, 1.1], [0.36, 5.9]], p[0], p[2], 10);
     if (dragon) for (let y = 1.4; y < 5.8; y += 0.55) latheP(B.p(STN), [[0.36, y], [0.47, y + 0.18], [0.36, y + 0.36]], p[0], p[2], 8, y*1.7); }
+  // red lanterns hung along the front eave (photo)
+  for (const du of [-10.4, -5.7, 5.7, 10.4]){ const p = f(um + du, 0, front + sv*0.9); segP(B.p(STN), [p[0], 5.0, p[2]], [p[0], 5.9, p[2]], 0.03, 3); latheP(B.p(LANT), [[0.05, 4.1], [0.45, 4.3], [0.55, 4.6], [0.45, 4.9], [0.05, 5.05]], p[0], p[2], 10); }
   bxF(B.p(GOLD), f, u0 + 0.3, u1 - 0.3, 5.9, 6.4, Math.min(front + sv*0.3, front + sv*1.6), Math.max(front + sv*0.3, front + sv*1.6));
   // ---- roof: hip-and-gable, golden-ochre tiles, upswept corners, ornamented ridge with a central crest ----
   const rc = f(um, 0, (front + back)/2), a0 = (u1 - u0)/2 + 1.0, b0 = Math.abs(back - front)/2 + 1.0;
   roofP(B.p(OCH), rc[0], rc[2], a0, b0, a0*0.55, 0, 6.3, 3.9, {ry:-ang, lift:0.9, pw:1.5, gab:0.62, gcol:B.p(RED), fas:0.35, fo:B.p(GOLD), hips:B.p(GOLD), ridge:B.p(GOLD), rr:0.32, n:7, nt:6});
+  // the front eave sits above the lanterns
   { const y = 10.45; for (const s of [-1, 1]){ const p = f(um + s*a0*0.55, 0, (front + back)/2); chiweiP(B.p(GOLD), p[0], y, p[2], ang + (s > 0 ? 0 : PI), 1.4); }
     const p = f(um, 0, (front + back)/2); latheP(B.p(GOLD), [[0.01, y], [0.9, y + 0.3], [1.0, y + 1.1], [0.6, y + 1.7], [0.01, y + 1.9]], p[0], p[2], 10);
     for (const du of [-4.5, 4.5]){ const q = f(um + du, 0, (front + back)/2); latheP(B.p(GOLD), [[0.25, y], [0.35, y + 0.6], [0.05, y + 1.2]], q[0], q[2], 6); } }
   // ---- the forecourt canopy: steel columns and trusses, low-pitched green-tinted roof ----
   { const Y = obb50(CN), fc = Y.f, n = 4;
     for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++){ if (i > 0 && i < n && j > 0 && j < n) continue; const p = fc.P(lerp(Y.u0 + 0.6, Y.u1 - 0.6, i/n), lerp(Y.v0 + 0.6, Y.v1 - 0.6, j/n)); segP(B.p(STEEL), [p[0], 0.3, p[1]], [p[0], 7.0, p[1]], 0.18, 6); }
-    for (let i = 0; i <= n; i++){ const ua = lerp(Y.u0 + 0.6, Y.u1 - 0.6, i/n); trussP(B.p(STEEL), fc.P(ua, Y.v0 + 0.6), fc.P(ua, Y.v1 - 0.6), 6.4, 7.0, 2.5, 0.08); }
+    for (let i = 0; i <= n; i++){ const ua = lerp(Y.u0 + 0.6, Y.u1 - 0.6, i/n); trussP(B.p(STEEL), fc.P(ua, Y.v0 + 0.6), fc.P(ua, Y.v1 - 0.6), 6.0, 6.7, 2.5, 0.08); }
     hipF(B.p(CANR), fc, Y.u0, Y.u1, Y.v0, Y.v1, 7.05, 1.2, 0.6, true);
     capP(B.p(PAVE), CN, 0.35); }
   // ---- golden Hindu shrine tower (tiers of cornices and miniature pavilion blocks, barrel top, finials) and the onion-dome shrine ----
@@ -719,7 +721,7 @@ K50('sgloyangtpk', '洛阳大伯公宫', 'Loyang Tua Pek Kong Temple', D.ltpk.A,
 // it houses the Geylang Serai Community Club with badminton courts. Plan: OSM w427563005 "Wisma Geylang Serai". Roof layout from the
 // satellite view: four large gabled roofs along the north side and five narrower gabled serambi along the south side, all with ridges
 // running across the building, flat planted terraces between them. Estimates: all heights (body 9 m; north halls' eaves 15 m and ridges
-// 21 m; serambi lower tier at 9 m, upper eaves 12 m, ridges 16.5 m), roof positions and sizes (measured on the satellite view), the
+// 21 m; serambi lower tier at 10.2-11.6 m, upper eaves 13.6 m, ridges 18.2 m), roof positions and sizes (measured on the satellite view), the
 // lattice pattern, the stilt spacing, colours (dark grey roofs from the satellite; timber-toned lattice and light walls).
 // Night: warm light behind the lattice screens, lit windows.
 {
@@ -744,18 +746,19 @@ K50('sgwismags', '芽笼士乃文化馆', 'Wisma Geylang Serai', D.wgs.A, C0, {r
     shapeP(B.p(TMB), [[-w/2 + 1.5, 15.3], [w/2 - 1.5, 15.3], [0, 20.2]], (u, v, ww) => f(d/2 + 0.9 + (ww || 0), v, u), 0.05); }
   // ---- south serambi: two-tier pitched roofs, latticed gable fronts, inclined stilts down to the ground ----
   for (const [x, z, w, d] of SR){ const c = sh([x, z]), f = frame(c[0], c[1], A + HP), Q = rectF(f, -d/2, d/2, -w/2, w/2);
-    // lower tier: a skirt roof round the serambi box at the body's roof line
-    hipF(B.p(RF2), f, -d/2 - 1.2, d/2 + 1.2, -w/2 - 1.2, w/2 + 1.2, YB + 0.8, 1.2, 0, false);
-    wallP(B.p(WL2), Q, YB + 1.6, 12); capP(B.p(ROOF50), Q, 12);
-    hipF(B.p(RF), f, -d/2, d/2, -w/2, w/2, 12, 4.5, 0.9, true);
-    // latticed doors on the south (outer) end: a timber grid over glass
+    // lower tier: a skirt roof round the serambi box just above the body's roof line; the serambi box a full storey above it
+    hipF(B.p(RF2), f, -d/2 - 1.4, d/2 + 1.4, -w/2 - 1.4, w/2 + 1.4, YB + 1.2, 1.4, 0, false);
+    wallP(B.p(WL2), Q, YB, 13.6); capP(B.p(ROOF50), Q, 13.6);
+    hipF(B.p(RF), f, -d/2, d/2, -w/2, w/2, 13.6, 4.6, 0.9, true);
+    // latticed doors on the south (outer) end and along the sides: a timber grid over glass
     const Fs = (u, v, ww) => f(d/2 + (ww || 0), v, u);
-    shapeP(B.p(GL), rectO(-w/2 + 0.6, w/2 - 0.6, YB + 1.8, 11.8), Fs, 0.05);
-    for (let u = -w/2 + 0.6; u <= w/2 - 0.5; u += 0.9) shapeP(B.p(TMB), rectO(u - 0.06, u + 0.06, YB + 1.8, 11.8), Fs, 0.12);
-    for (let v = YB + 1.8; v <= 11.9; v += 0.9) shapeP(B.p(TMB), rectO(-w/2 + 0.6, w/2 - 0.6, v - 0.05, v + 0.05), Fs, 0.12);
-    shapeP(B.p(TMB), [[-w/2 + 1.0, 12.3], [w/2 - 1.0, 12.3], [0, 15.9]], Fs, 0.95);
+    shapeP(B.p(GL), rectO(-w/2 + 0.5, w/2 - 0.5, YB + 2.7, 13.3), Fs, 0.05);
+    for (let u = -w/2 + 0.5; u <= w/2 - 0.45; u += 0.6) shapeP(B.p(TMB), rectO(u - 0.07, u + 0.07, YB + 2.7, 13.3), Fs, 0.12);
+    for (let v = YB + 2.7; v <= 13.35; v += 0.6) shapeP(B.p(TMB), rectO(-w/2 + 0.5, w/2 - 0.5, v - 0.05, v + 0.05), Fs, 0.12);
+    for (const sd of [-1, 1]){ const Fd = (u, v, ww) => f(u, v, sd*(w/2 + (ww || 0))); for (let u = -d/2 + 2; u < d/2 - 2; u += 3.2){ shapeP(B.p(GL), rectO(u, u + 2.2, YB + 2.9, 13.0), Fd, 0.05); for (let k = 1; k < 4; k++) shapeP(B.p(TMB), rectO(u + k*0.55 - 0.05, u + k*0.55 + 0.05, YB + 2.9, 13.0), Fd, 0.1); } }
+    shapeP(B.p(TMB), [[-w/2 + 1.0, 13.9], [w/2 - 1.0, 13.9], [0, 17.6]], Fs, 0.95);
     // inclined stilts: pairs leaning out from the serambi floor to the ground in front of the lower storeys
-    for (const s of [-1, 1]){ const top = f(d/2 - 0.5, YB + 1.6, s*(w/2 - 0.8)), bot = f(d/2 + 2.6, 0.3, s*(w/2 + 0.6)); segP(B.p(COLc), bot, top, 0.28, 6); } }
+    for (const s of [-1, 1]){ const top = f(d/2 - 0.3, YB, s*(w/2 - 0.8)), bot = f(d/2 + 2.4, 0.3, s*(w/2 + 0.4)); segP(B.p(COLc), bot, top, 0.3, 6); const mid = f(d/2 + 0.4, YB*0.62, s*(w/2 - 0.1)); segP(B.p(COLc), mid, f(d/2 - 0.2, YB*0.62, s*(w/2 - 0.8)), 0.16, 4); } }
   // rooftop trees on the terraces between the roofs
   for (const [x, z] of alongP(offP(P, 5), 10)) if (R() < 0.35) treeP(B.p('#5b4a3a'), B.p(GRN50b), x, YB + 0.1, z, 0.55, R);
   plainX(B, 'wgs', C0);

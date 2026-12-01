@@ -6,7 +6,7 @@
 // it houses the Geylang Serai Community Club with badminton courts. Plan: OSM w427563005 "Wisma Geylang Serai". Roof layout from the
 // satellite view: four large gabled roofs along the north side and five narrower gabled serambi along the south side, all with ridges
 // running across the building, flat planted terraces between them. Estimates: all heights (body 9 m; north halls' eaves 15 m and ridges
-// 21 m; serambi lower tier at 9 m, upper eaves 12 m, ridges 16.5 m), roof positions and sizes (measured on the satellite view), the
+// 21 m; serambi lower tier at 10.2-11.6 m, upper eaves 13.6 m, ridges 18.2 m), roof positions and sizes (measured on the satellite view), the
 // lattice pattern, the stilt spacing, colours (dark grey roofs from the satellite; timber-toned lattice and light walls).
 // Night: warm light behind the lattice screens, lit windows.
 {
@@ -31,18 +31,19 @@ K50('sgwismags', '芽笼士乃文化馆', 'Wisma Geylang Serai', D.wgs.A, C0, {r
     shapeP(B.p(TMB), [[-w/2 + 1.5, 15.3], [w/2 - 1.5, 15.3], [0, 20.2]], (u, v, ww) => f(d/2 + 0.9 + (ww || 0), v, u), 0.05); }
   // ---- south serambi: two-tier pitched roofs, latticed gable fronts, inclined stilts down to the ground ----
   for (const [x, z, w, d] of SR){ const c = sh([x, z]), f = frame(c[0], c[1], A + HP), Q = rectF(f, -d/2, d/2, -w/2, w/2);
-    // lower tier: a skirt roof round the serambi box at the body's roof line
-    hipF(B.p(RF2), f, -d/2 - 1.2, d/2 + 1.2, -w/2 - 1.2, w/2 + 1.2, YB + 0.8, 1.2, 0, false);
-    wallP(B.p(WL2), Q, YB + 1.6, 12); capP(B.p(ROOF50), Q, 12);
-    hipF(B.p(RF), f, -d/2, d/2, -w/2, w/2, 12, 4.5, 0.9, true);
-    // latticed doors on the south (outer) end: a timber grid over glass
+    // lower tier: a skirt roof round the serambi box just above the body's roof line; the serambi box a full storey above it
+    hipF(B.p(RF2), f, -d/2 - 1.4, d/2 + 1.4, -w/2 - 1.4, w/2 + 1.4, YB + 1.2, 1.4, 0, false);
+    wallP(B.p(WL2), Q, YB, 13.6); capP(B.p(ROOF50), Q, 13.6);
+    hipF(B.p(RF), f, -d/2, d/2, -w/2, w/2, 13.6, 4.6, 0.9, true);
+    // latticed doors on the south (outer) end and along the sides: a timber grid over glass
     const Fs = (u, v, ww) => f(d/2 + (ww || 0), v, u);
-    shapeP(B.p(GL), rectO(-w/2 + 0.6, w/2 - 0.6, YB + 1.8, 11.8), Fs, 0.05);
-    for (let u = -w/2 + 0.6; u <= w/2 - 0.5; u += 0.9) shapeP(B.p(TMB), rectO(u - 0.06, u + 0.06, YB + 1.8, 11.8), Fs, 0.12);
-    for (let v = YB + 1.8; v <= 11.9; v += 0.9) shapeP(B.p(TMB), rectO(-w/2 + 0.6, w/2 - 0.6, v - 0.05, v + 0.05), Fs, 0.12);
-    shapeP(B.p(TMB), [[-w/2 + 1.0, 12.3], [w/2 - 1.0, 12.3], [0, 15.9]], Fs, 0.95);
+    shapeP(B.p(GL), rectO(-w/2 + 0.5, w/2 - 0.5, YB + 2.7, 13.3), Fs, 0.05);
+    for (let u = -w/2 + 0.5; u <= w/2 - 0.45; u += 0.6) shapeP(B.p(TMB), rectO(u - 0.07, u + 0.07, YB + 2.7, 13.3), Fs, 0.12);
+    for (let v = YB + 2.7; v <= 13.35; v += 0.6) shapeP(B.p(TMB), rectO(-w/2 + 0.5, w/2 - 0.5, v - 0.05, v + 0.05), Fs, 0.12);
+    for (const sd of [-1, 1]){ const Fd = (u, v, ww) => f(u, v, sd*(w/2 + (ww || 0))); for (let u = -d/2 + 2; u < d/2 - 2; u += 3.2){ shapeP(B.p(GL), rectO(u, u + 2.2, YB + 2.9, 13.0), Fd, 0.05); for (let k = 1; k < 4; k++) shapeP(B.p(TMB), rectO(u + k*0.55 - 0.05, u + k*0.55 + 0.05, YB + 2.9, 13.0), Fd, 0.1); } }
+    shapeP(B.p(TMB), [[-w/2 + 1.0, 13.9], [w/2 - 1.0, 13.9], [0, 17.6]], Fs, 0.95);
     // inclined stilts: pairs leaning out from the serambi floor to the ground in front of the lower storeys
-    for (const s of [-1, 1]){ const top = f(d/2 - 0.5, YB + 1.6, s*(w/2 - 0.8)), bot = f(d/2 + 2.6, 0.3, s*(w/2 + 0.6)); segP(B.p(COLc), bot, top, 0.28, 6); } }
+    for (const s of [-1, 1]){ const top = f(d/2 - 0.3, YB, s*(w/2 - 0.8)), bot = f(d/2 + 2.4, 0.3, s*(w/2 + 0.4)); segP(B.p(COLc), bot, top, 0.3, 6); const mid = f(d/2 + 0.4, YB*0.62, s*(w/2 - 0.1)); segP(B.p(COLc), mid, f(d/2 - 0.2, YB*0.62, s*(w/2 - 0.8)), 0.16, 4); } }
   // rooftop trees on the terraces between the roofs
   for (const [x, z] of alongP(offP(P, 5), 10)) if (R() < 0.35) treeP(B.p('#5b4a3a'), B.p(GRN50b), x, YB + 0.1, z, 0.55, R);
   plainX(B, 'wgs', C0);

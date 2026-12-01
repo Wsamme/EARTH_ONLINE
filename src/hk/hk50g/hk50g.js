@@ -591,7 +591,7 @@ for (const [key, n, zh, en, fl, off] of CH_BL){
 }
 // the multi-storey car park with the courts on its roof
 const CH_CP = cenA(D.hkchoihung.cp);
-LANDMARKS.hkchoihung_l = {zh:'彩虹邨停车场', en:'Choi Hung Estate Car Park', cat:'old', r:52, h:12, label:false, lt:{m:1, c:'#fff2d8', k:0.5},
+LANDMARKS.hkchoihung_l = {zh:'彩虹邨停车场', en:'Choi Hung Estate Car Park', cat:'old', r:52, h:12, label:false, lt:{m:0, c:'#fff2d8', k:0.5},
   build(){
     const g = new THREE.Group(), B = mkB(), c = CH_CP, Z = mkZ('hkchoihung', 'cp', c), Q = shiftP(D.hkchoihung.cp, -c[0], -c[1]), rng = LMCTX.rng;
     const y0 = Z.base('cp'), y1 = Z.top('cp'), ob = obE(Q);
@@ -831,7 +831,7 @@ place('hkcattledepot', ...TGT.hkcattledepot);
 // East Kowloon Cultural Centre, 60 Ngau Tau Kok Road (2023). LandsD: base 12.1 top 40.0 mPD (27.9 m) on a 12 700 m2 ring. From the Commons photo
 // "East_Kowloon_Cultural_Centre_2025_08.jpg": a large white box clad in ribbed white panels beside lower glazed volumes. The split of the ring into
 // the white box and the glazed volumes, and their heights, are approximations (only the overall roof level is surveyed).
-LANDMARKS.hkekcc = {zh:'东九文化中心', en:'East Kowloon Cultural Centre', cat:'new', r:111, h:29, lt:{m:1, c:'#fff0d8', k:0.6},
+LANDMARKS.hkekcc = {zh:'东九文化中心', en:'East Kowloon Cultural Centre', cat:'new', r:111, h:29, lt:{m:0, c:'#fff0d8', k:0.6},
   build(){
     const g = new THREE.Group(), B = mkB(), Z = mkZ('hkekcc', 'c'), P = D.hkekcc.c, y0 = Z.base('c'), yT = Z.top('c'), ob = obE(P);
     found(B, '#8e8a84', P, Z, y0);
@@ -855,7 +855,7 @@ place('hkekcc', ...TGT.hkekcc);
 // of the roof), while Kai Tak Mall 2 beside them stands on 5.9 mPD. Modelled: retail storeys from the street (5.9 mPD) to the deck (15.3),
 // the mall block to 24.9, and the arena hall, whose roof is an ESTIMATE from the Commons photo "KAI_TAK_ARENA.jpg" (about 26 m above the deck,
 // 41 mPD). From that photo: a box with rounded corners, a black band round its top third and vertical panels in shades of green and yellow below.
-LANDMARKS.hkkaitakarena = {zh:'启德体艺馆', en:'Kai Tak Arena', cat:'new', r:168, h:36, lt:{m:1, c:'#fff0d8', k:0.6},
+LANDMARKS.hkkaitakarena = {zh:'启德体艺馆', en:'Kai Tak Arena', cat:'new', r:168, h:36, lt:{m:0, c:'#fff0d8', k:0.6},
   build(){
     const g = new THREE.Group(), B = mkB(), R = D.hkkaitakarena, G = G0('hkkaitakarena'), rng = LMCTX.rng;
     const y0 = gMin(G, R.o) + 0.15, yD = y0 + (15.3 - 5.9), yM = yD + 9.6, yA = yD + 26;
@@ -885,7 +885,7 @@ place('hkkaitakarena', ...TGT.hkkaitakarena);
 // (unnamed record on OSM w1037933568 "grandstand", height 26): base 5.6 top 32.3 mPD; the running track and pitch fitted in the stadium area
 // beside it. From the Commons photo "Kai_Tak_Youth_Sports_Ground_Interior.jpg": one covered stand of red-orange seats under a thin white
 // cantilevered roof, a red track round a grass pitch, floodlight masts. Rake, seat rows, roof depth and mast places are approximations.
-LANDMARKS.hkkaitakyouth = {zh:'启德青年运动场', en:'Kai Tak Youth Sports Ground', cat:'new', r:145, h:27, lt:{m:1, c:'#fff4dc', k:0.6},
+LANDMARKS.hkkaitakyouth = {zh:'启德青年运动场', en:'Kai Tak Youth Sports Ground', cat:'new', r:145, h:27, lt:{m:0, c:'#fff4dc', k:0.6},
   build(){
     const g = new THREE.Group(), B = mkB(), Z = mkZ('hkkaitakyouth', 'gs'), R = D.hkkaitakyouth, S = R.gs, y0 = Z.base('gs'), yT = Z.top('gs');
     found(B, '#8e8a84', S, Z, y0);
@@ -1017,7 +1017,7 @@ place('hkplazahollywood', ...TGT.hkplazahollywood);
 // Ferry piers: Hung Hom (South) Pier and Kwun Tong Ferry Pier on their LandsD rings (Hung Hom: base 3.8 top 10.8, 7.0 m; Kwun Tong: base 3.4
 // top 10.2, 6.8 m). Two-storey pier buildings with a deep roof overhang, glazed waiting halls and railings; colours approximations.
 function pierKey(k, zh, en, r){
-  LANDMARKS[k] = {zh, en, cat:'new', r, h:8, lt:{m:1, c:'#fff0d8', k:0.6},
+  LANDMARKS[k] = {zh, en, cat:'new', r, h:8, lt:{m:0, c:'#fff0d8', k:0.6},
     build(){
       const g = new THREE.Group(), B = mkB(), Z = mkZ(k, 'p'), P = D[k].p, y0 = Z.base('p'), yT = Z.top('p'), Pi = offO(P, -1.2);
       found(B, '#8e8a84', P, Z, y0);

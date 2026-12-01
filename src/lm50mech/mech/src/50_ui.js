@@ -52,7 +52,7 @@ const MU = (() => {
 .mhw{left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:12px;align-items:center}
 .mhw .mhwi{display:flex;align-items:center;gap:6px}.mhw .mhbar{width:84px;flex:none;height:8px}.mhw .mhbar i{background:#8de9ff}.mhw .mhbar.hot i{background:#ff4b36}
 .mhw .mhwi.fire{color:#8de9ff;text-shadow:0 0 6px #8de9ff}.mhw .mhwi.fire .mhbar{box-shadow:0 0 10px #8de9ff}.mhx.beam{color:#8de9ff;animation:mhpul .18s ease-in-out infinite alternate}
-.mhbeam{position:absolute;inset:0;opacity:0;transition:opacity .12s;background:radial-gradient(ellipse at center,transparent 58%,rgba(90,210,255,.32) 100%)}
+.mhbeam{position:absolute;inset:0;opacity:0;transition:opacity .12s;background:radial-gradient(ellipse at center,transparent 45%,rgba(90,210,255,.5) 100%)}
 @keyframes mhpul{to{transform:scale(1.18)}}
 .mhw .mhwi.off{opacity:.35}.mhw .mhwi.rk{display:none}.mhw .mhwi.rk.on{display:flex;color:#ffb03a}
 .mhtoast{position:absolute;left:50%;top:18%;transform:translateX(-50%);padding:6px 12px;background:rgba(14,14,12,.8);border:1px solid rgba(236,230,214,.4);letter-spacing:.16em;opacity:0;transition:opacity .25s;white-space:nowrap}

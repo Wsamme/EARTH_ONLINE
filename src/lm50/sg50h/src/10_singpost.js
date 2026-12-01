@@ -53,7 +53,6 @@ K50('sgsingpost', '新加坡邮政中心', 'SingPost Centre', D.sp.A, C0, {r:rOf
   for (const Q of CORES){
     wallP(B.p(MET), Q, YP, YC); capP(B.p(RF), Q, YC); finsP(B.p(MET2), Q, YP, YC, 2.5, 0.35, 0.3);
     for (const e of edgesF(Q)) if (e.L < 14) for (let y = YP + 2; y < YC; y += 3.4) shapeP(B.p(GLP), rectO(e.L*0.3, e.L*0.7, y, y + 1.6), e.F, 0.05);
-    lavP(B.p(LAV50), [Q[0], Q[2]], YC);
     // outer short edge = the one farthest from the building centre
     let best = null, bd = -1; for (const e of edgesF(Q)){ if (e.L > 14) continue; const m = [(e.a[0] + e.b[0])/2, (e.a[1] + e.b[1])/2], d = Math.hypot(m[0] - cO[0], m[1] - cO[1]); if (d > bd){ bd = d; best = e; } }
     const c = best.F(best.L/2, 0, 2.6), rr = 2.9;

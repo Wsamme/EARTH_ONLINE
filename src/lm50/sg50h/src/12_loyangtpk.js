@@ -14,7 +14,7 @@ const sh = p => [p[0] - C0[0], p[1] - C0[1]];
 K50('sgloyangtpk', '洛阳大伯公宫', 'Loyang Tua Pek Kong Temple', D.ltpk.A, C0, {r:rOf([H, CN, rectA(...sh([-11.5, 26.5]), 3.5, 3.5, 0)]) + 3, h:12, lt:{m:0, c:'#ffe2b0', k:0.55, anim:'breathe'}, build(){
   const g = new THREE.Group(), B = mkB();
   const GOLD = {c:'#d4a23a', m:0, lk:0.85, glow:'#ffcf70', gk:0.35}, OCH = STs('#c8963e', 0.55), RED = STs('#a3241c', 0.4), STN = STs('#45403b', 0.35),
-    WALL = STs('#e6dccb', 0.45), PAVE = STs('#b9b2a6', 0.4), STEEL = {c:'#8d969a', m:0, lk:0.6}, CANR = {c:'#6f9a83', m:0, lk:0.6, ds:true}, DOORS = {c:'#8e1f17', m:0, lk:0.5, glow:'#ffb060', gk:0.5};
+    WALL = STs('#e6dccb', 0.45), PAVE = STs('#b9b2a6', 0.4), STEEL = {c:'#8d969a', m:0, lk:0.6}, CANR = {c:'#6f9a83', m:0, lk:0.6, ds:true}, DOORS = {c:'#8e1f17', m:0, lk:0.5, glow:'#ffb060', gk:0.5}, LANT = {c:'#d6281e', m:0, lk:0.6, glow:'#ff5a30', gk:0.9};
   // ---- main hall: frame along its long south-west front (u along the front, v inwards) ----
   let fi = 0, fl = 0; for (let i = 0; i < H.length; i++){ const a = H[i], b = H[(i + 1) % H.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > fl){ fl = l; fi = i; } }
   const ang = edgeAng(H, fi), X = uvBox([H], 0, 0, ang), f = X.f, cen = pcen(H), cv = f.L(...cen)[1];
@@ -36,17 +36,20 @@ K50('sgloyangtpk', '洛阳大伯公宫', 'Loyang Tua Pek Kong Temple', D.ltpk.A,
     latheP(B.p(STN), [[0.55, 0.6], [0.55, 1.0], [0.38, 1.1]], p[0], p[2], 8);
     latheP(B.p(dragon ? STN : RED), [[0.36, 1.1], [0.36, 5.9]], p[0], p[2], 10);
     if (dragon) for (let y = 1.4; y < 5.8; y += 0.55) latheP(B.p(STN), [[0.36, y], [0.47, y + 0.18], [0.36, y + 0.36]], p[0], p[2], 8, y*1.7); }
+  // red lanterns hung along the front eave (photo)
+  for (const du of [-10.4, -5.7, 5.7, 10.4]){ const p = f(um + du, 0, front + sv*0.9); segP(B.p(STN), [p[0], 5.0, p[2]], [p[0], 5.9, p[2]], 0.03, 3); latheP(B.p(LANT), [[0.05, 4.1], [0.45, 4.3], [0.55, 4.6], [0.45, 4.9], [0.05, 5.05]], p[0], p[2], 10); }
   bxF(B.p(GOLD), f, u0 + 0.3, u1 - 0.3, 5.9, 6.4, Math.min(front + sv*0.3, front + sv*1.6), Math.max(front + sv*0.3, front + sv*1.6));
   // ---- roof: hip-and-gable, golden-ochre tiles, upswept corners, ornamented ridge with a central crest ----
   const rc = f(um, 0, (front + back)/2), a0 = (u1 - u0)/2 + 1.0, b0 = Math.abs(back - front)/2 + 1.0;
   roofP(B.p(OCH), rc[0], rc[2], a0, b0, a0*0.55, 0, 6.3, 3.9, {ry:-ang, lift:0.9, pw:1.5, gab:0.62, gcol:B.p(RED), fas:0.35, fo:B.p(GOLD), hips:B.p(GOLD), ridge:B.p(GOLD), rr:0.32, n:7, nt:6});
+  // the front eave sits above the lanterns
   { const y = 10.45; for (const s of [-1, 1]){ const p = f(um + s*a0*0.55, 0, (front + back)/2); chiweiP(B.p(GOLD), p[0], y, p[2], ang + (s > 0 ? 0 : PI), 1.4); }
     const p = f(um, 0, (front + back)/2); latheP(B.p(GOLD), [[0.01, y], [0.9, y + 0.3], [1.0, y + 1.1], [0.6, y + 1.7], [0.01, y + 1.9]], p[0], p[2], 10);
     for (const du of [-4.5, 4.5]){ const q = f(um + du, 0, (front + back)/2); latheP(B.p(GOLD), [[0.25, y], [0.35, y + 0.6], [0.05, y + 1.2]], q[0], q[2], 6); } }
   // ---- the forecourt canopy: steel columns and trusses, low-pitched green-tinted roof ----
   { const Y = obb50(CN), fc = Y.f, n = 4;
     for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++){ if (i > 0 && i < n && j > 0 && j < n) continue; const p = fc.P(lerp(Y.u0 + 0.6, Y.u1 - 0.6, i/n), lerp(Y.v0 + 0.6, Y.v1 - 0.6, j/n)); segP(B.p(STEEL), [p[0], 0.3, p[1]], [p[0], 7.0, p[1]], 0.18, 6); }
-    for (let i = 0; i <= n; i++){ const ua = lerp(Y.u0 + 0.6, Y.u1 - 0.6, i/n); trussP(B.p(STEEL), fc.P(ua, Y.v0 + 0.6), fc.P(ua, Y.v1 - 0.6), 6.4, 7.0, 2.5, 0.08); }
+    for (let i = 0; i <= n; i++){ const ua = lerp(Y.u0 + 0.6, Y.u1 - 0.6, i/n); trussP(B.p(STEEL), fc.P(ua, Y.v0 + 0.6), fc.P(ua, Y.v1 - 0.6), 6.0, 6.7, 2.5, 0.08); }
     hipF(B.p(CANR), fc, Y.u0, Y.u1, Y.v0, Y.v1, 7.05, 1.2, 0.6, true);
     capP(B.p(PAVE), CN, 0.35); }
   // ---- golden Hindu shrine tower (tiers of cornices and miniature pavilion blocks, barrel top, finials) and the onion-dome shrine ----

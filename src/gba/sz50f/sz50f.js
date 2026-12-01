@@ -445,7 +445,7 @@ place('szhoroy');
 // lines, and a 16 m crown of light fins round the plant to 230 m with a lit top rim. No photo of the finished tower could be read here
 // (the sales pages' images refused to load), so the glass and frame colours, the floor height and the crown are estimates; the plan, the
 // height, the floor count, the 2 m module and the clubhouse floors are the sources'.
-LANDMARKS.szbaochen = {zh:'寶辰大廈', en:'OCT Baochen Tower', cat:'new', r:39, h:230, lt:{m:1, c:'#ffe9c6', k:0.6},
+LANDMARKS.szbaochen = {zh:'寶辰大廈', en:'OCT Baochen Tower', cat:'new', r:66, h:230, lt:{m:1, c:'#ffe9c6', k:0.6},
   build(){
     const g = new THREE.Group(), B = mkB(), T = D.szbaochen.T, H = 230, roof = 214, yl = 10, fh = (roof - yl)/51;
     const GL = {c:'#5f7c8c', m:1, fh, cw:2.0}, GD = {c:'#465a66', m:1, fh, cw:2.0}, MUL = {c:'#d6d9d7', m:0, lk:0.35, lc:'#fff0d8'},
@@ -579,22 +579,25 @@ stdTower('szruiwan', {zh:'瑞湾大厦', en:'OCT Ruiwan Mansion', r:62, H:224.9,
 // lines every 4.55 m, roof at 222 m and a glass parapet with a light rim (facade, crown and colours estimates).
 stdTower('szsatcom', {zh:'星通大厦', en:'Satellite Communication Operations Building', r:41, tight:true, H:230, roof:222, yl:12, fh:4.55,
   gl:GLB('#7491a2', 4.55, 1.5), mul:MULS, ms:1.5, md:0.32, mw:0.07, sp:SPS, bh:0.34, crown:rimCrown()});
-// ---- Chow Tai Fook Headquarters North Tower, Qianhai (前海周大福金融大厦北塔), 211.4 m architectural, 43 floors, 2023 (CTBUH 33469; OSM
+// ---- Chow Tai Fook Headquarters North Tower, Qianhai (前海周大福金融大厦北塔; Leigh & Orange design architect, CCDI architect of record),
+// 211.4 m architectural, 43 floors, concrete-steel composite office, 2023 (CTBUH 33469; OSM
 // w1240997204: 43 levels, mirror glass, height 220): a 52 x 49 m rectangle standing in a 15.5 m podium ring (app r20071977, a band 4-10 m
 // wide round the tower; its centroid lies under the tower, so the app would hide it: it is modelled here at the app's height). Mirror
 // blue glass with light fins every 1.5 m and floor lines every 4.5 m, roof at 204 m and a fin screen; the podium band glazed with a cap.
 // Facade, crown and the podium finish are estimates.
-stdTower('szctfqh', {zh:'前海周大福金融大厦', en:'Chow Tai Fook Headquarters North Tower (Qianhai)', r:44, tight:true, H:211.4, roof:204, yl:12, fh:4.5,
+stdTower('szctfqh', {zh:'前海周大福金融大厦', en:'Chow Tai Fook Headquarters North Tower (Qianhai)', r:48, tight:true, H:211.4, roof:204, yl:12, fh:4.5,
   gl:GLB('#5c7f96', 4.5, 1.5), mul:MULS, ms:1.5, md:0.35, mw:0.07, sp:SPS, bh:0.34, crown:scr(),
   extra:(B) => { const [h, R, Hs] = D.szctfqh.P.r20071977, hole = Hs[0];
     prism(B.p(STONE), R, -5, 0.4, false); prism(B.p({c:'#55707f', m:1, fh:4.5, cw:3.0}), offP(R, 0.3), 0.4, h - 1.6, false);
     prism(B.p(CAP), R, h - 1.6, h, false); flatH(B.p(ROOFC), R, [hole], h); flatH(B.p(STONE), R, [hole], 0.4); }});
-// ---- China Venture Capital Tower A (中国国有资本风投大厦 A塔), 249.75 m architectural, 52 floors, 2024 (CTBUH 39355; OSM w1191341157: A塔,
+// ---- China Venture Capital Tower A (中国国有资本风投大厦 A塔; Archilier Architecture design architect, CCDI architect of record), 249.75 m
+// architectural, highest occupied floor 233.4 m, 52 floors, 2024 (CTBUH 39355; OSM w1191341157: A塔,
 // height 238.5): a shield-shaped plan, 52 x 54 m, with rounded corners and a pointed rounded west end. Blue-grey glass with fins every
 // 1.5 m and floor lines every 4.5 m, roof at 240 m and a fin screen to 249.75 m (facade, crown and colours estimates).
 stdTower('szcvc', {zh:'中国国有资本风投大厦-A塔', en:'China Venture Capital Tower A', r:37, H:249.75, roof:240, yl:12, fh:4.45,
   gl:GLB('#5f7d90', 4.45, 1.5), mul:MULS, ms:1.5, md:0.35, mw:0.07, sp:SPS, bh:0.34, mech:[12 + 4.45*25], crown:scr()});
-// ---- Fisherman's Wharf Shekou T1 (华侨城蛇口渔人码头1栋), 261 m architectural, 57 floors, 2023 (CTBUH 40511; OSM w1238744666: ref T2 in
+// ---- Fisherman's Wharf Shekou T1 (华侨城蛇口渔人码头1栋; gmp, facade consultant RFR), 261 m architectural, 57 floors, hotel over offices,
+// 2023 (CTBUH 40511; OSM w1238744666: ref T2 in
 // OSM's numbering, 57 levels, height 250): a 48 x 47 m square on the corner of its 12 m retail podium (app w1238744665, kept: tight
 // plinth). Blue-grey glass with light fins every 1.5 m and floor lines every 4.3 m, a refuge band, roof at 252 m and a fin screen to
 // 261 m (facade, crown and colours estimates).
@@ -625,26 +628,85 @@ stdTower('szhony', {zh:'弘毅大厦', en:'Hony Center Headquarters', r:40, H:17
   gl:GLB('#5f8197', 4.4, 1.5), mul:MULS, ms:1.5, md:0.3, mw:0.07, sp:SPS, bh:0.32, crown:rimCrown(),
   extra:(B) => { const O = D.szhony.O, M = {c:'#d9d4c8', m:0, lk:0.35, lc:'#fff1d8'};
     for (const w of ['1377962624', '1385715232']){ prism(B.p(M), O[w], 0.4, 172, true); prism(B.p(STONE), offP(O[w], -0.2), -5, 0.4); bandsP(B.p({c:'#c4beb1', m:0, lk:0.25}), O[w], 0.4, 172, 4.4, 0.2, 0.04); } }});
-// ---- Prince Plaza (太子广场), 204.8 m architectural, 42 floors, 2019 (CTBUH 17603; OSM w783232528: mirror glass, height 204.8): a 42 x 48 m
-// rectangle at Shekou Prince Bay. Blue mirror glass with light fins every 1.5 m and floor lines every 4.5 m, roof at 197 m and a fin
-// screen (facade, crown and colours estimates).
-stdTower('szprinceplaza', {zh:'太子广场', en:'Prince Plaza', r:38, tight:true, H:204.81, roof:197, yl:12, fh:4.5,
-  gl:GLB('#5b7f95', 4.5, 1.5), mul:MULS, ms:1.5, md:0.32, mw:0.07, sp:SPS, bh:0.34, crown:scr()});
-// ---- China Merchants Tower (招商局广场写字楼), 211 m architectural, 38 floors, 2013 (CTBUH 12183; OSM w248985519: 38 levels, mirror glass,
-// height 211): a 48 x 51 m octagon (chamfered square) on Wanghai Road, Shekou. Dark blue mirror glass with mullions every 1.5 m and floor
-// lines every 5.1 m, roof at 204 m and a glass parapet with a light rim (facade and crown estimates).
-stdTower('szcmtower', {zh:'招商局广场写字楼', en:'China Merchants Tower', r:38, H:211, roof:204, yl:14, fh:5.05,
-  gl:GLB('#4f6f86', 5.05, 1.5), mul:MULS, ms:1.5, md:0.3, mw:0.07, sp:SPS, bh:0.4, crown:rimCrown()});
+// ---- Prince Plaza (太子广场; OMA; 2019-2020), 204.8 m architectural, 42 floors, concrete-steel composite office (CTBUH 17603, design
+// architect OMA); OSM w783232528 (mirror glass, height 204.8): a 42 x 48 m rectangle at Shekou Prince Bay. Dezeen (Sep 2020, OMA): four
+// vertical volumes clustered round a central core, two of them set back from the other two to bring light into the offices; three
+// open-air sky decks cut into the tower high above the street, lined with golden hexagon-patterned filigree that seems to rise and fall
+// like the nearby ridges and waves; wide glass panels. Modelled: the plan split into four quarters round the core, the two diagonal
+// quarters at full plan and the other two set back 2.5 m on their outer faces, all in blue mirror glass with wide 3 m panels and floor
+// lines every 4.5 m; three sky decks (two floors high) cut into the set-back quarters at about 75, 120 and 165 m with golden lattice
+// screens; roof at 198 m with a glass parapet. The set-back depth, the deck heights and positions, and the lattice (a diamond grid standing
+// in for the hexagons) are estimates.
+LANDMARKS.szprinceplaza = {zh:'太子广场', en:'Prince Plaza', cat:'new', r:38, h:204.81, lt:nightLt(0.6),
+  build(){
+    const g = new THREE.Group(), B = mkB(), T = D.szprinceplaza.T, H = 204.81, roof = 198, yl = 12, fh = 4.5;
+    const GL = GLB('#5a7f96', fh, 3.0), GOLD = {c:'#c9a45c', m:0, lk:0.5, lc:'#ffe8b0', glow:'#ffd890', gk:0.35}, RIM = {c:'#dfe6e8', m:0, lk:0.55, lc:'#f0f6ff', glow:'#e2ecf8', gk:0.3};
+    const [x0, z0, x1, z1] = bbP(T), cx = (x0 + x1)/2, cz = (z0 + z1)/2, sb = 2.5;
+    const Q = [[x0, z0, cx, cz, 0], [cx, z0, x1, cz, 1], [cx, cz, x1, z1, 0], [x0, cz, cx, z1, 1]].map(([a, b, c, d, back]) => {
+      const R = back ? rectP(a === x0 ? a + sb : a, b === z0 ? b + sb : b, c === x1 ? c - sb : c, d === z1 ? d - sb : d) : rectP(a, b, c, d); return [R, back]; });
+    prism(B.p(STONE), offP(T, 0.05), -5, 0.4); prism(B.p(LOB), offP(T, 1.4), 0.4, yl, false); flat(B.p(CAP), T, yl - 0.1);
+    const decks = [[75, 1], [120, 3], [165, 1]];
+    Q.forEach(([R, back], qi) => {
+      const cuts = decks.filter(d => d[1] === qi).map(d => d[0]); let y = yl; const segs = [];
+      for (const c of cuts){ segs.push([y, c]); y = c + 2*fh; } segs.push([y, roof]);
+      for (const [ya, yb] of segs){ prism(B.p(GL), R, ya, yb, false); finsP(B.p(MULS), R, ya, yb, 3.0, 0.25, 0.07, 0.4); bandsP(B.p(SPS), R, ya, yb, fh, 0.3, 0.06); }
+      for (const c of cuts){ prism(B.p(LOB), offP(R, 4), c, c + 2*fh, false); flat(B.p(GREEN), R, c + 0.05); flat(B.p(CAP), R, c + 2*fh - 0.05);
+        const o = B.p(GOLD); for (let i = 0; i < 4; i++){ const [nx, nz, ux, uz, l] = edgeN(R, i), a = R[i], n = Math.max(2, Math.round(l/2.4));
+          for (let k = 0; k < n; k++){ const s0 = l*k/n, s1 = l*(k + 1)/n, P0 = s => [a[0] + ux*s + nx*0.15, a[1] + uz*s + nz*0.15], A = P0(s0), C = P0(s1), ym = c + fh;
+            seg(o, [A[0], c + 0.2, A[1]], [C[0], c + 2*fh - 0.2, C[1]], 0.05, 3); seg(o, [A[0], c + 2*fh - 0.2, A[1]], [C[0], c + 0.2, C[1]], 0.05, 3); seg(o, [A[0], ym, A[1]], [C[0], ym, C[1]], 0.05, 3); } } }
+      flat(B.p(ROOFC), R, roof);
+      prism(B.p(GL), R, roof, H - 0.8, false); prism(B.p(RIM), offP(R, -0.15), H - 0.8, H, false); });
+    prism(B.p(PLANT), offP(T, 9), roof, roof + 4.5);
+    const sp = redLights(B, g, cornersAt(T, H, 1.2));
+    B.flush(g); sprites(g, sp, AVL, 8);
+    return g;
+  }};
+place('szprinceplaza');
+// ---- China Merchants Tower (招商局广场写字楼, aka Shekou China Merchants Square; SOM design architect; 2013), 211 m architectural, 38 floors,
+// concrete-steel composite office (CTBUH 12183; OSM w248985519: mirror glass, height 211): a 48 x 51 m chamfered square on Wanghai Road.
+// CTBUH's text: wider at its base, then narrowing as it rises; chamfered and recessed massing, angled facets stressing the slender
+// vertical profile; notches holding balconies; a curtain wall of closely spaced horizontal glass fins on vertical aluminium struts.
+// Modelled: the chamfered plan lofted from the footprint to 84 % of it at the roof (204 m), dark blue glass with close horizontal fins
+// every 1.4 m and struts every 3 m, the four chamfers as dark recessed notches, a glass parapet with a light rim to 211 m. The taper
+// ratio, fin spacing and colours are estimates.
+LANDMARKS.szcmtower = {zh:'招商局广场写字楼', en:'China Merchants Tower', cat:'new', r:38, h:211, lt:nightLt(0.6),
+  build(){
+    const g = new THREE.Group(), B = mkB(), T = D.szcmtower.T, H = 211, roof = 204, yl = 14;
+    const GL = GLB('#4f6f86', 4.9, 3.0), HF = {c:'#b9c7cf', m:0, lk:0.45, lc:'#eef4ff'}, NOTCH = {c:'#2c3940', glow:'#ffe2b8', gk:0.35}, RIM = {c:'#dfe6e8', m:0, lk:0.55, lc:'#f0f6ff', glow:'#e2ecf8', gk:0.3};
+    const sF = y => lerp(1, 0.84, Math.pow(cl01((y - yl)/(roof - yl)), 1.2)), ring = y => { const s = sF(Math.max(y, yl)); return T.map(p => [p[0]*s, p[1]*s]); };
+    prism(B.p(STONE), offP(T, -0.2), -5, 0.4); prism(B.p(LOB), offP(T, 1.4), 0.4, yl, false); flat(B.p(CAP), T, yl - 0.1);
+    const ys = [yl, 60, 110, 160, roof];
+    // long faces in glass, chamfer edges (the short ones) as dark notches
+    const L = T.map((p, i) => Math.hypot(T[(i + 1) % T.length][0] - p[0], T[(i + 1) % T.length][1] - p[1])), isCh = i => L[i] < 12;
+    for (let j = 0; j < ys.length - 1; j++){ const A = ring(ys[j]), C = ring(ys[j + 1]);
+      for (let i = 0; i < T.length; i++){ const k = (i + 1) % T.length; q4(B.p(isCh(i) ? NOTCH : GL), [A[i][0], ys[j], A[i][1]], [A[k][0], ys[j], A[k][1]], [C[k][0], ys[j + 1], C[k][1]], [C[i][0], ys[j + 1], C[i][1]]); } }
+    for (let y = yl + 1.4; y < roof - 0.3; y += 1.4){ const R = ring(y), O = offP(R, -0.45), o = B.p(HF);
+      for (let i = 0; i < R.length; i++){ if (isCh(i)) continue; const k = (i + 1) % R.length; q4(o, [R[i][0], y, R[i][1]], [R[k][0], y, R[k][1]], [O[k][0], y, O[k][1]], [O[i][0], y, O[i][1]]); } }
+    { const o = B.p(HF); for (let i = 0; i < T.length; i++){ if (isCh(i)) continue; const n = Math.round(L[i]/3);
+        for (let k = 1; k < n; k++) for (let j = 0; j < ys.length - 1; j++) wline(o, ring, i, k/n, ys[j], k/n, ys[j + 1], 0.12, 0.2, 1); } }
+    const Rt = ring(roof); flat(B.p(ROOFC), offP(Rt, 0.3), roof); prism(B.p(PLANT), offP(Rt, 6), roof, roof + 4);
+    prism(B.p(GL), Rt, roof, H - 0.8, false); prism(B.p(RIM), offP(Rt, -0.2), H - 0.8, H, false);
+    const sp = redLights(B, g, cornersAt(Rt, H, 1).filter((p, i) => i % 2 === 0));
+    B.flush(g); sprites(g, sp, AVL, 8);
+    return g;
+  }};
+place('szcmtower');
 // ---- Chiwan Headquarters Building (赤湾总部大厦), 156.9 m architectural, 33 floors, 2018 (CTBUH 36869; OSM w1075436003: 33 levels, glass,
 // height 150, operator 南山集团): a 40 x 55 m rectangle with a small notch at Chiwan. Blue-grey glass with fins every 1.5 m and floor lines
 // every 4.4 m, roof at 150 m and a fin screen (facade, crown and colours estimates).
 stdTower('szchiwanhq', {zh:'赤湾总部大厦', en:'Chiwan Headquarters Building', r:40, H:156.9, roof:150, yl:10, fh:4.25,
   gl:GLB('#62808f', 4.25, 1.5), mul:MULS, ms:1.5, md:0.32, mw:0.07, sp:SPS, bh:0.34, crown:scr()});
-// ---- SF Express Headquarters Building (顺丰速运总部大楼), 200 m architectural, 45 floors, 2019 (CTBUH 30558; OSM w773895110: 45 levels,
-// height 200): a 72 x 43 m plan of two offset rectangles in Qianhai. Blue glass with light fins every 1.5 m and floor lines every 4.2 m,
-// roof at 193 m and a fin screen (facade, crown and colours estimates).
-stdTower('szsfhq', {zh:'顺丰速运总部大楼', en:'SF Express Headquarters Building', r:46, H:200, roof:193, yl:12, fh:4.0,
-  gl:GLB('#5d8199', 4.0, 1.5), mul:MULS, ms:1.5, md:0.32, mw:0.07, sp:SPS, bh:0.34, crown:scr()});
+// ---- SF Express Headquarters Building (顺丰速运总部大楼; gmp design architect), 200 m architectural, 45 floors, all-concrete office, 2019
+// (CTBUH 30558; OSM w773895110: 45 levels,
+// height 200): a 72 x 43 m plan of two offset rectangles in Qianhai. gmp's text (e-architect 2015): vertically structured, the tower
+// recedes towards the top to make generously glazed sky lounges; the facade grid is of vertical louvres two storeys high with
+// irregularly perforated lesenes giving a wave-like look, lit in the evening; a 20 m podium topped by a four-storey lobby. Modelled: a
+// 20 m glazed base, the shaft to 165 m with light lesenes every 3 m (0.7 m deep) and a band every two floors (8.4 m), then two glazed
+// sky-lounge steps set back 4 m each to the 200 m top. The setback depths and heights, the colours and the lesene spacing are estimates
+// (the perforation pattern is not modelled).
+stdTower('szsfhq', {zh:'顺丰速运总部大楼', en:'SF Express Headquarters Building', r:46, H:200, roof:165, yl:20, fh:8.4,
+  gl:GLB('#5d7f93', 4.2, 1.5), mul:{c:'#d5d8d6', m:0, lk:0.4, lc:'#fff2dc', glow:'#f2ece0', gk:0.15}, ms:3, md:0.7, mw:0.22, sp:{c:'#c9ccca', m:0, lk:0.3}, bh:0.6,
+  crown:stepCrown({c:'#8fb0c0', glow:'#ffe8c4', gk:0.45}, 4, 2)});
 
 // ================= Qianhai Museum (前海博物馆; He Jingtang's team; opened 30 Oct 2026) =================
 // OSM w1327466582 (前海博物馆, 7 levels, height 68, start_date 2026-10-30, operator Shenzhen Museum). Ourchinastory (Oct 2026, "重檐飞扬"):

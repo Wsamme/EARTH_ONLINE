@@ -665,8 +665,8 @@ LANDMARKS.nytower28 = {zh:'28号塔', en:'Tower 28', cat:'new', r:PL.nytower28.r
   const g = towerB('nytower28', [[-5, 160, P], [160, 194.2, Ph]], {gl:{c:'#5b8594', m:1, fh:3.4, cw:1.5}, mul:{c:'#c8ccd0', m:0, lk:0.3},
     roof:{c:'#7d7f80', m:0, lk:0.2}, sp:1.5, fh:3.4, lobby:{c:'#3d4650', glow:'#ffe6c0', gk:0.35}, cop:{c:'#c8ccd0', m:0, lk:0.3}});
   const B = mkB(), M = [{c:'#9aa7b1', m:0, lk:0.3}, {c:'#c4ccd2', m:0, lk:0.3}, {c:'#7f93a3', m:0, lk:0.3}];
-  for (let i = 0; i < P.length; i++){ const F = edgeF(P, i, 0.05); if (F.L < 4) continue; const n = Math.floor(F.L/3.0);
-    for (let fl = 2; fl < 56; fl++){ const y = fl*3.4; for (let k = 0; k < n; k++){ const hsh = ((fl*73856093) ^ (k*19349663) ^ (i*83492791)) >>> 0, c = hsh % 7; if (c > 2) continue;
+  for (const [Q, f0, f1] of [[P, 2, 46], [Ph, 47, 56]]) for (let i = 0; i < Q.length; i++){ const F = edgeF(Q, i, 0.05); if (F.L < 4) continue; const n = Math.floor(F.L/3.0);
+    for (let fl = f0; fl < f1; fl++){ const y = fl*3.4; for (let k = 0; k < n; k++){ const hsh = ((fl*73856093) ^ (k*19349663) ^ (i*83492791)) >>> 0, c = hsh % 7; if (c > 2) continue;
       const u = (k + 0.5)*F.L/n; quadP(B.p(M[c]), F.f(u - 1.45, y, 0), F.f(u + 1.45, y, 0), F.f(u + 1.45, y + (hsh % 3 ? 1.1 : 3.3), 0), F.f(u - 1.45, y + (hsh % 3 ? 1.1 : 3.3), 0)); } } }
   // the stack of balconies up the middle of the tall block's long face
   { const i = longest(Ph), F = edgeF(Ph, i, 0); for (let fl = 3; fl < 56; fl++) { const p = F.f(F.L/2, 0, 0.9); boxP(B.p({c:'#c8ccd0', m:0, lk:0.3}), 3.2, 0.25, 1.8, p[0], fl*3.4, p[2], Math.atan2(-F.uz, F.ux)); } }
@@ -767,10 +767,12 @@ for (const [k, h, n] of [['nywatchtower', 43.7, 12], ['nywatchtower_b', 37.5, 13
 // corner tower rises above the roofline of the original building ... topped by an ornate cornice surmounted by a steeply pitched
 // pyramidal roof" (enwiki); granite and terracotta facades, slate roof (GSA restoration 2010-13). Footprint = OSM r3262986.
 // From the aerial photo: the original block is the south part (Johnson Street) with pavilions at the corners, two tourelles on the
-// Johnson Street front, a glazed roof over the old work floor; the tall pyramid roof is at the south-east corner (Adams Street /
-// Johnson Street) - the corner tower. Photo (enwiki lead image): light grey granite, the tower about three times the eaves height with
-// tiers of arched openings, a big balconied arch under the cornice and a steep pyramid with pinnacles; the round tourelles on the short
-// Johnson Street front. Estimates: storey heights, the mansard (7 m), the tower (11 m square, cornice at 44.5 m, pyramid to the OSM
+// Johnson Street front, a glazed roof over the old work floor. Photo (enwiki lead image): light grey granite, the tower about three
+// times the eaves height with tiers of arched openings, a big balconied arch under the cornice and a steep pyramid with pinnacles,
+// standing at the corner of the long front and the short front with the tourelles (Johnson Street), the long front on the left: the
+// tower is placed at the south-west corner (Cadman Plaza East / Johnson Street), where the OSM outline has a square corner projection
+// (8 x 8 m). (The aerial photo alone was ambiguous between the SW and SE corners: reported as uncertain.) Estimates: storey heights,
+// the mansard (7 m), the tower (9.6 m square, cornice at 44.5 m, pyramid to the OSM
 // 53.9 m, finial), the addition's walls at 21.5 m with a dormered mansard to 30.5 m (its seven storeys partly in the roof;
 // the photo shows one continuous eave and dormer line). Night: floodlit granite, lit windows.
 // Frame: rot -2.9 deg; -x = Cadman Plaza East, +x = Adams Street, +z = Johnson Street (south), -z = Tillary Street.
@@ -809,15 +811,15 @@ LANDMARKS.nybkpost = {zh:'布鲁克林邮政总局', en:'Brooklyn General Post O
   const zs = bbO(S).z1;
   for (const x of [-9, 3]){ latheP(B.p(gran), x, zs - 0.4, [[2.8, Y0], [2.8, YW + 1.5]], 14, false); latheP(B.p(slate), x, zs - 0.4, [[3.0, YW + 1.5], [0.02, YW + 7.5]], 14, false); }
   // the square corner tower at Adams / Johnson Streets
-  const b = bbO(S), T = rectP(b.x1 - 11, b.x1, b.z1 - 11, b.z1);
+  const b = bbO(S), T = rectP(b.x0, b.x0 + 9.6, b.z1 - 9.6, b.z1);
   prismP(B.p(gran), T, Y0, 44.5, true); corP(B.p(tc), T, 43.6, 1.2, 0.7); band1(B.p(tc), T, 30.0, 0.6, 0.25); band1(B.p(tc), T, 37.0, 0.5, 0.2);
   for (let i = 0; i < 4; i++){ const F = edgeF(T, i, 0.07);
     for (const u of [F.L*0.33, F.L*0.67]){ archP(B.p(win), F, u, 19.8, 1.6, 2.8, 0); archP(B.p(win), F, u, 25.2, 1.6, 3.0, 0); }
     for (const u of [F.L*0.3, F.L*0.7]) archP(B.p(win), F, u, 31.0, 2.2, 3.4, 0);
     archP(B.p(win), F, F.L/2, 38.0, 4.4, 2.8, 0);
     const p = F.f(F.L/2, 0, 0.9); latheP(B.p(gran), p[0], p[2], [[1.9, 37.4], [1.9, 38.3]], 12, false); }
-  pyrP(B.p(slate), offP(T, -0.5), 44.6, 53.9); segP(B.p(iron), [b.x1 - 5.5, 53.8, b.z1 - 5.5], [b.x1 - 5.5, 56.0, b.z1 - 5.5], 0.15, 6, 0.04);
-  for (const [x, z] of [[b.x1 - 0.8, b.z1 - 0.8], [b.x1 - 10.2, b.z1 - 0.8], [b.x1 - 0.8, b.z1 - 10.2], [b.x1 - 10.2, b.z1 - 10.2]]) pinP(B.p(slate), x, 44.6, z, 1.0, 3.0);
+  pyrP(B.p(slate), offP(T, -0.5), 44.6, 53.9); segP(B.p(iron), [b.x0 + 4.8, 53.8, b.z1 - 4.8], [b.x0 + 4.8, 56.0, b.z1 - 4.8], 0.15, 6, 0.04);
+  for (const [x, z] of [[b.x0 + 0.8, b.z1 - 0.8], [b.x0 + 8.8, b.z1 - 0.8], [b.x0 + 0.8, b.z1 - 8.8], [b.x0 + 8.8, b.z1 - 8.8]]) pinP(B.p(slate), x, 44.6, z, 1.0, 3.0);
   B.flush(g); return g; }};
 place('nybkpost');
 
@@ -831,7 +833,7 @@ LANDMARKS.nyempirestores = {zh:'帝国仓库', en:'Empire Stores', cat:'old', r:
   lt:{m:0, c:'#ffd9a8', k:0.5}, build(){
   const g = new THREE.Group(), B = mkB(), D = FD.nyempirestores, Y0 = -PL.nyempirestores.dy - 5, P = cleanP(D.r, 0.3), b = bbO(P);
   const brick = {c:'#7f4b3b', m:0, lk:0.45}, schist = {c:'#5e5850', m:0, lk:0.4}, shut = {c:'#2f2a27'}, win = {c:'#3a3f44', m:1, fh:3.4, cw:1.4}, roofF = {c:'#6c665f', m:0, lk:0.15};
-  const glass = {c:'#71848d', m:1, fh:4, cw:1.6}, frame = {c:'#2c2f31'};
+  const glass = {c:'#9aaab2', m:1, fh:4, cw:1.6}, frame = {c:'#3c3f41'};
   prismP(B.p(schist), offP(P, -0.05), Y0, 0.5, true); prismP(B.p(brick), P, 0.5, 18.6, true); flatP(B.p(roofF), P, 18.62);
   for (let i = 0; i < 4; i++){ const F = edgeF(P, i, 0.07), n = Math.floor(F.L/4.6);
     for (let k = 0; k < n; k++){ const u = (k + 0.5)*F.L/n; archP(B.p(shut), F, u, 0.4, 2.4, 2.4, 0);
@@ -840,7 +842,7 @@ LANDMARKS.nyempirestores = {zh:'帝国仓库', en:'Empire Stores', cat:'old', r:
     if (i % 2 === 0) for (let k = 0; k <= 7; k++){ const p = F.f(F.L*k/7, 0, 0.1); boxP(B.p(brick), 0.9, 19.6 - 4.2, 0.5, p[0], 4.2, p[2], Math.atan2(-F.uz, F.ux)); } }
   band1(B.p(brick), P, 17.6, 0.9, 0.18); for (let i = 0; i < 4; i++){ const F = edgeF(P, i, 0.2); const n = Math.floor(F.L/0.9); for (let k = 0; k < n; k++){ const p = F.f((k + 0.5)*F.L/n, 0, 0.05); boxP(B.p(brick), 0.35, 0.5, 0.3, p[0], 17.1, p[2], Math.atan2(-F.uz, F.ux)); } }
   // the set-back glass rooftop addition
-  const RP = rectP(b.x0 + 6, b.x1 - 6, b.z0 + 8, b.z1 - 6); prismP(B.p(glass), RP, 18.6, 22.6, true); flatP(B.p(frame), RP, 22.62); mullP(B.p(frame), RP, 18.6, 22.5, 2.5, 0.12, 0.02, null, 0.1);
+  const RP = rectP(b.x0 + 12, b.x1 - 12, b.z0 + 12, b.z1 - 10); prismP(B.p(glass), RP, 18.6, 22.6, true); flatP(B.p(frame), RP, 22.62); mullP(B.p(frame), RP, 18.6, 22.5, 2.5, 0.12, 0.02, null, 0.1);
   B.flush(g); return g; }};
 place('nyempirestores');
 

@@ -196,6 +196,15 @@ function r5WaterOnScreen(py){
   }
   return w/n;
 }
+// additive materials (glows, light beams) must add colour to the mirror but not coverage: three.js r128 blends their alpha with
+// (SRC_ALPHA, ONE), which made dark streaks of beams that are invisible by day. During the mirror pass their alpha is left as it was.
+let r5Blend = false;
+function r5BlendHook(){
+  const st = renderer.state, gl = renderer.getContext(), sm = st.setMaterial;   // the renderer sets blending through state.setMaterial
+  if (!sm || sm.r5) return;
+  st.setMaterial = function(m){ const r = sm.apply(this, arguments); if (r5Blend && m && m.transparent && m.blending === THREE.AdditiveBlending) gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ZERO, gl.ONE); return r; };
+  st.setMaterial.r5 = true;
+}
 function r5Hide(on){
   const H = R5.hidden;
   if (on){
@@ -260,9 +269,9 @@ function r5Pass(){
   r5Hide(true); scene.background = null; renderer.shadowMap.autoUpdate = false; renderer.info.autoReset = false;
   try {
     renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0);
-    renderer.render(scene, r5Cam);
+    r5Blend = true; renderer.render(scene, r5Cam);
   } finally {
-    renderer.setRenderTarget(cur); renderer.setClearColor(R5.cc, ca);
+    r5Blend = false; renderer.setRenderTarget(cur); renderer.setClearColor(R5.cc, ca);
     scene.background = bg; renderer.shadowMap.autoUpdate = au; renderer.info.autoReset = ar; r5Hide(false);
   }
   R5.passCalls = renderer.info.render.calls - calls0; if (ar) renderer.info.reset();
@@ -292,6 +301,7 @@ function r5Start(){
   if (R5OFF || R5.on) return;
   if (!r5Patch(sea.material)){ R5.skipWhy = 'no light-module water'; return; }
   R5U.r5Nrm.value = r5SlopeTex();
+  r5BlendHook();
   R5.dome = scene.getObjectByName('lgSky') || null;
   R5U.r5On.value = 1; R5.on = true;
 }

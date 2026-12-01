@@ -13,10 +13,10 @@
 // and scoreboard show plain dark panels (no text).
 {
 const C0 = [0, 0], L = PD('jbs', C0), [GS, GA, NB] = L;
-K50('sgjbstadium', '惹兰勿刹体育场', 'Jalan Besar Stadium', D.jbs.A, C0, {r:rOf(L.map(b => b.r)), h:36, lt:{m:0, c:'#f2f6ff', k:0.8}, build(){
+K50('sgjbstadium', '惹兰勿刹体育场', 'Jalan Besar Stadium', D.jbs.A, C0, {r:rOf(L.map(b => b.r)), h:36, lt:{m:0, c:'#f2f6ff', k:1.1}, build(){
   const g = new THREE.Group(), B = mkB();
-  const CON = {c:'#d7d4cc', m:0, lk:0.45}, CON2 = {c:'#bdb9b0', m:0, lk:0.4}, SEAT = {c:'#3f5f86', m:0, lk:0.2}, SEAT2 = {c:'#5d7da3', m:0, lk:0.2},
-    STEEL = {c:'#eef0f1', m:0, lc:'#f4f8ff', lk:0.9}, ROOFS = {c:'#e4e7e8', m:0, lk:0.5}, CAB = '#9aa0a4', GLA = GLs('#47555e', 3.6, 2.4),
+  const CON = {c:'#d7d4cc', m:0, lk:0.7}, CON2 = {c:'#bdb9b0', m:0, lk:0.6}, SEAT = {c:'#3f5f86', m:0, lk:0.2}, SEAT2 = {c:'#5d7da3', m:0, lk:0.2},
+    STEEL = {c:'#eef0f1', m:0, lc:'#f4f8ff', lk:0.9}, ROOFS = {c:'#e4e7e8', m:0, lc:'#f4f8ff', lk:0.8}, CAB = '#9aa0a4', GLA = GLs('#47555e', 3.6, 2.4),
     SCR = {c:'#16191c', m:0, glow:'#3a4a66', gk:0.6}, FL = {c:'#fffbe8', glow:'#fff6d8', gk:1.6}, DOOR = '#5c6166';
   // ---- grandstand: sections lofted between the pitch-side front edge and the curved back edge of OSM w407288204 ----
   const FR = [[31.9, 82.9], [-11.6, 28.9], [-62.3, -16.9], [-78.6, -32.9]], BK = [[16.9, 98.4], [-20.1, 71.6], [-39.8, 55.6], [-54.1, 40.1], [-72.6, 18.1], [-88.6, -7.9], [-96.3, -15.6]];

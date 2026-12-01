@@ -8,9 +8,9 @@
 const C0 = pcen(D.simlim.B[0].r), L = PD('simlim', C0), [M, S1, S2] = L;
 K50('sgsimlim', '森林广场', 'Sim Lim Square', D.simlim.A, C0, {r:rOf(L.map(b => b.r)), h:24, lt:{m:1, c:'#fff0d8', k:0.45}, build(){
   const g = new THREE.Group(), B = mkB();
-  const W = STs('#d9d4ca', 0.3), W2 = STs('#b9b4aa', 0.25), GL = GLs('#4a5862', 3.5, 2.6), CAN = '#cfcac0';
+  const W = STs('#e2ded5', 0.3), W2 = STs('#b9b4aa', 0.25), GL = GLs('#5a6870', 3.5, 2.6), CAN = '#cfcac0';
   for (const P of [M.r, S1.r]){ foundP(B.p(FOUND50), P); shopP(B, P, 4.2, 1.0, 4.2, 1.6, CAN); wallP(B.p(W), P, 4.2, 21); capP(B.p(ROOF50), P, 21);
-    ribP(B.p(GL), P, 6.0, 20.2, 3.4, 1.3, 0.05); bandAtP(B.p(W2), P, 20.2, 0.8, 0.12); wallP(B.p(W), offP(P, -0.15), 21, 22.1); }
+    ribP(B.p(GL), P, 6.3, 20.2, 3.4, 0.9, 0.05); bandAtP(B.p(W2), P, 20.2, 0.8, 0.12); wallP(B.p(W), offP(P, -0.15), 21, 22.1); }
   raisedP(B, S2.r, 4.2, 21, W, ROOF50, 7);
   plantP(B, M.r, 21, 0.3, 3.2);
   B.flush(g); return g; }});

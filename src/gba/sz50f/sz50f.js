@@ -819,7 +819,7 @@ LANDMARKS.szbaoanlight = {zh:'白色灯塔', en:'White Lighthouse (Bao\'an)', ca
     B.flush(g); sprites(g, [0, 14.5, 0], [1, 0.95, 0.75], 10);
     return g;
   }};
-place('szbaoanlight');
+// place('szbaoanlight');   // v48 coordinator: not placed - the lighthouse's height has no source (no tag, nothing published), and the project rule is no invented data
 // ---- China Merchants History Museum (招商局历史博物馆; 观海路1号, Shekou): OSM w542438542 (museum, wikidata Q109349347): a curving two-lobed
 // plan of about 67 x 40 m. Modelled: two storeys - the full curving plan to 8.5 m in white panels with a dark glass ribbon window, the
 // upper storey set back 2.5 m to the app's 15.9 m with a glass band and a light rim. The storey heights, the set-back and the finishes are

@@ -3,7 +3,7 @@
 # ?near=lat,lon,radius (stream only the tiles within the radius). usage: python3 mktest.py <t_name.html>   (edits both files in place)
 import sys, re, os
 html = sys.argv[1]; s = open(html).read()
-m = re.search(r'<script src="([^"]+-app\.js)" defer></script>', s); assert m, 'no -app.js script tag'
+m = re.search(r'<script src="([^"?]+-app\.js)(?:\?v=[0-9a-f]+)?" defer></script>', s); assert m, 'no -app.js script tag'
 js = os.path.join(os.path.dirname(os.path.abspath(html)), m.group(1)); a = open(js).read()
 hook = ("window.__t = {camera, controls, hAt, hC, setTod, scene, renderer, get landmarks(){return landmarks}, LANDMARKS, SGR, sgXY, "
         "setView, lodTick, ev:s => eval(s)};\n")

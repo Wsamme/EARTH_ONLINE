@@ -610,7 +610,7 @@ LANDMARKS.ny195broadway = {zh:'百老汇195号', en:'195 Broadway', cat:'old', r
   B.flush(g);
   return g; }};
 place('ny195broadway');
-LANDMARKS.ny195broadway_b = {zh:'百老汇195号西翼', en:'195 Broadway (west wing)', cat:'old', r:72, h:180, label:false,
+LANDMARKS.ny195broadway_b = {zh:'百老汇195号西翼', en:'195 Broadway (west wing)', cat:'old', r:76, h:180, label:false,
   lt:{m:1, c:'#fff0d8', k:0.55}, build(){
   const g = new THREE.Group(), B = mkB(), D = FD.ny195broadway, M0 = D.p.find(p => p[1] === 114)[2];
   att195(B, [[M0[4][0] - 0.1, M0[0][1]], M0[4], M0[5], M0[6]], false);

@@ -214,7 +214,7 @@ function floorsP(og, P, y0, y1, fh, gh, off){ off = off || 0.06;
 
 // ---- generic pieces for the medium-detail keys
 // a roof that slopes in from every edge of any plan (eaves y, rise h, inset ins) with a flat top: reads as a hip roof on odd plans
-function hipAny(o, P, y, h, ins){ const Q = offP(P, -ins), n = P.length;
+function hipAny(o, P, y, h, ins){ const Q = offP(P, ins), n = P.length;   // v48 fix: offP insets for d > 0
   for (let i = 0; i < n; i++){ const j = (i+1) % n; quadP(o, [P[i][0], y, P[i][1]], [P[j][0], y, P[j][1]], [Q[j][0], y + h, Q[j][1]], [Q[i][0], y + h, Q[i][1]]); }
   flatP(o, Q, y + h); }
 function parP(o, P, y, h, t){ for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length]; wallP(o, a, b, t || 0.25, y, y + h); } }
@@ -722,7 +722,7 @@ defT('tyakasakaair', '赤坂Intercity AIR', 'Akasaka Intercity AIR', 205, 61, TW
 // Tokyo Garden Terrace Kioicho, Kioi Tower (2016; 180 m, 36 floors). OSM w428004852 (the map draws only 78 m on it; modelled to the
 // verified 180 m). Stone podium, glass shaft with white vertical stripes, the hotel floors at the top under a louvred crown. The
 // site falls toward Benkei Moat: foundations go down 12 m.
-defT('tykioi', '东京花园露台纪尾井町', 'Tokyo Garden Terrace Kioicho (Kioi Tower)', 180, 53, TWR(), (B, d) => {
+defT('tykioi', '东京花园露台纪尾井町', 'Tokyo Garden Terrace Kioicho (Kioi Tower)', 180, 63, TWR(), (B, d) => {
   const P = d.o;
   gTower(B, d, {pod:24, po:{w:STN('#d1c9bb'), mull:STN('#e4ded2'), sp:3.6, wg:GL('#6e808a'), fh:4.5, gh:2.8}, T:IN(P, 2.0), h:180, g:GL('#7b8d98'), fin:WHT, sp:3.6, fw:0.35, fd:0.5, fb:ALU2, fh:4.4, bh:0.3, ch:8});
   terr(B, P, 24, GRN);

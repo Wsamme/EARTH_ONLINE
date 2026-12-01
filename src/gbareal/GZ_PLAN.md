@@ -22,7 +22,7 @@ lat 22.0871–23.2249) holds only Nansha, eastern Panyu / Huangpu and southern Z
 
 | | October (HALF 63 km) | v48 (HALF 147 km) |
 |---|---|---|
-| engine cell | 50 m, N 2520, 6.35 M cells (~55 B/cell ≈ 350 MB) | **100 m**, N 2940, 8.64 M cells (≈ 475 MB, +125 MB) |
+| engine cell | 50 m, N 2520, 6.35 M cells (~55 B/cell ≈ 350 MB) | **140 m**, N 2100, 4.41 M cells (≈ 245 MB, −105 MB); 100 m (8.64 M) was the first build: heap +250 MB, dropped |
 | terrain grid | 70 m, TN 1801, 3.24 M vertices | **140 m**, TN 2101, 4.41 M vertices (+9 MB); chunks 21 × 21 of 100 × 100 |
 | fine water / land rasters (pipeline) | 25 m, 5040² | 50 m, 5880² |
 | tiles | 2 km, 63 × 63 | 2 km, 147 × 147 (only tiles with content are listed) |
@@ -112,3 +112,33 @@ Offline checks (SC/lm50/gz/tools/check_tiles.py, check_roads.py, against site/gb
 - roads: all 268 387 released records decoded; every one is in the new chunks unchanged (class, flags, names, ref, quantised
   points, heights) except 9 590, all flagged context and inside Guangzhou (lon 113.47–113.90, lat 22.56–23.22).
 - page: `bash SC/lm50/gz/tools/build_gz.sh <out> R/gbareal` reproduces site/gba.html byte for byte (the build script is sound).
+
+## 7. Browser tests (headless, software GL, SC/lm50/gz/tools/probe.js on mktest copies; one browser, browser + heavy lock)
+
+Run conditions: the memory cgroup of all agents is 6.27 GB; three runs were OOM-killed while another browser or a 2.7 GB heavy
+job ran next to them (the released page too, at 1.9 GB). Probes now hold the browser AND the heavy lock.
+
+Heap = JS heap after two GCs. Released page (site/gba.html + site/gbadata, test copy SC/lm50/gz/basesite/t_base.html):
+
+| view | heap MB | frame ms | calls | triangles |
+|---|---|---|---|---|
+| start | 1148 | | | |
+| HK harbour | 1433 | 5373 | 3730 | 12.7 M |
+| Futian | 1754 | 2597 | 826 | 7.8 M |
+
+v48 test page, 100 m cells (first build): start 2005, HK harbour 2326, Futian 3146, then OOM-killed (renderer 4.1 GB RSS) on the
+jump to Zhujiang New Town. → 140 m cells, far-context water left to the texture, label caps 3800 / 4400:
+
+v48 test page, 140 m cells (SC/lm50/gz140, the release candidate), 0 page errors in every run:
+
+| view | heap MB | frame ms | calls | triangles | screenshot (SC/lm50/gz/shots/) |
+|---|---|---|---|---|---|
+| start | 1717 | | | | |
+| Zhujiang New Town | 2135 | 2161 | 603 | 7.6 M | gz140_zjnt.png |
+| Tianhe | 2213 | 2442 | 587 | 8.3 M | gz140_tianhe.png |
+| Yuexiu | 2227 | 2161 | 569 | 9.1 M | gz140_yuexiu.png |
+| Baiyun airport (CAN) | 2242 | 1578 | 367 | 5.6 M | gz140_baiyun_can.png |
+| HK harbour (earlier run, before the water cut) | 2095 | 5197 | 3989 | 13.4 M | gz140_hk_harbour.png |
+| Futian (earlier run, before the water cut) | 2332 | 2967 | 1228 | 10.1 M | gz140_futian.png |
+
+The rest of the views: section 8.

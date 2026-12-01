@@ -21,7 +21,7 @@ function mbRib(o, L, o0, o1, dy0, dy1){ const F = mbFr(L);
 function mbRes(L, step){ const out = [L[0]]; for (let i = 0; i < L.length - 1; i++){ const a = L[i], b = L[i+1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l/step)); for (let k = 1; k <= n; k++){ const t = k/n; out.push([a[0] + (b[0] - a[0])*t, a[1] + (b[1] - a[1])*t, a[2] + (b[2] - a[2])*t]); } } return out; }
 {
 const C0 = [0, 0];
-K50('sgmerdekabr', '独立桥', 'Merdeka Bridge', D.mdk.A, C0, {r:300, h:12, lt:{m:0, c:'#fff0d6', k:0.6, e:0.7}, build(){
+K50('sgmerdekabr', '独立桥', 'Merdeka Bridge', D.mdk.A, C0, {r:312, h:12, lt:{m:0, c:'#fff0d6', k:0.6, e:0.7}, build(){
   mbBase(); const g = new THREE.Group(), B = mkB();
   const SLAB = {c:'#b9b4aa', m:0, lk:0.4}, FAS = {c:'#d8d4ca', m:0, lk:0.55}, PIER = {c:'#aaa499', m:0, lk:0.35}, PAR = {c:'#e2ded4', m:0, lk:0.5},
     RAIL = '#7b8186', POST = '#5b6064', LAMP = {c:'#fff2cc', glow:'#ffe6b0', gk:1.6};
@@ -50,10 +50,10 @@ K50('sgmerdekabr', '独立桥', 'Merdeka Bridge', D.mdk.A, C0, {r:300, h:12, lt:
     const st = [S0[0] + dir[0]*24.4*k, S0[1] + dir[1]*24.4*k], H = cross(st); if (!H.length) continue;
     const o0 = Math.min(...H.map(h => h.off - h.hw)), o1 = Math.max(...H.map(h => h.off + h.hw)), yb = Math.min(...H.map(h => h.y)) - 1.6;
     const P = (o, y) => [st[0] + nrm[0]*o, y, st[1] + nrm[1]*o];
-    if (k === 0 || k === 25){ const Q = [[o0 - 0.5, -1.2], [o1 + 0.5, -1.2], [o1 + 0.5, 1.2], [o0 - 0.5, 1.2]].map(([o, s]) => [st[0] + nrm[0]*o + dir[0]*s, st[1] + nrm[1]*o + dir[1]*s]); prismP(B.p(PIER), Q, -5, yb, false); continue; }
+    if (k === 0 || k === 25){ const Q = [[o0 - 0.5, -1.2], [o1 + 0.5, -1.2], [o1 + 0.5, 1.2], [o0 - 0.5, 1.2]].map(([o, s]) => [st[0] + nrm[0]*o + dir[0]*s, st[1] + nrm[1]*o + dir[1]*s]); prismP(B.p(PIER), Q, -9, yb, false); continue; }
     // crosshead
     { const Q = [[o0 + 0.3, -0.9], [o1 - 0.3, -0.9], [o1 - 0.3, 0.9], [o0 + 0.3, 0.9]].map(([o, s]) => [st[0] + nrm[0]*o + dir[0]*s, st[1] + nrm[1]*o + dir[1]*s]); prismP(B.p(PIER), Q, yb - 1.2, yb, true); }
-    const nc = Math.max(2, Math.round((o1 - o0)/7.5)); for (let i = 0; i <= nc; i++){ const o = o0 + 1.2 + (o1 - o0 - 2.4)*i/nc, p = P(o, 0); latheP(B.p(PIER), [[0.55, -6], [0.55, yb - 1.2]], p[0], p[2], 10); }
+    const nc = Math.max(2, Math.round((o1 - o0)/7.5)); for (let i = 0; i <= nc; i++){ const o = o0 + 1.2 + (o1 - o0 - 2.4)*i/nc, p = P(o, 0); latheP(B.p(PIER), [[0.55, -9], [0.55, yb - 1.2]], p[0], p[2], 10); }
   }
   // ---- the building under the south-west approach (OSM w981901833, app pieces 6.4 / 12.2-15.5 m are estimates): a plain low block
   // kept 2 m below the deck (estimate) ----

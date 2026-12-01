@@ -141,7 +141,8 @@ K50('sgvadapathira', '斯里瓦达巴提拉卡里阿曼庙', 'Sri Vadapathira Ka
 }
 // ---- Little India Arcade, 48 Serangoon Road (sglittleindiaarcade): the block of restored two-storey shophouses between Campbell Lane
 // and Hastings Road (OSM w176326884 ... w176326918, 2 levels, gabled; name:zh 小印度拱廊 on w176326900; POI n4747461712 inside).
-// Estimates: 3.6 / 3.4 m storeys, pastel colours per unit, five-foot way along the street faces, clay-tile gable roofs.
+// Estimates: 3.6 / 3.4 m storeys, pastel colours per unit, five-foot way recessed in the street faces, clay-tile pitched roofs (ridges parallel
+// to the street, front and rear halves) with gable ends on the party walls.
 {
 const C0 = pcen(D.arc.B[4].r), L = PD('arc', C0);
 K50('sglittleindiaarcade', '小印度拱廊', 'Little India Arcade', D.arc.A, C0, {r:rOf(L.map(b => b.r)), h:11, lt:{m:0, c:'#ffe4bc', k:0.6}, build(){
@@ -153,16 +154,20 @@ K50('sglittleindiaarcade', '小印度拱廊', 'Little India Arcade', D.arc.A, C0
     // long axis of the unit (its two longest edges run front to back): ridge along it, gable ends on the short edges
     const E = edgesF(P).sort((a, c) => c.L - a.L), ax = E[0].ang, c = pcen(P), f = frame(c[0], c[1], ax), loc = P.map(p => f.L(p[0], p[1]));
     let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (const [u, v] of loc){ u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
-    hipF(B.p(ROOF), f, u0, u1, v0, v1, 7.0, 2.2, 0.35, true);
+    // pitched roofs with the ridges parallel to the street (front and rear halves of the deep unit), gable ends on the party walls
+    const um = (u0 + u1)/2;
+    for (const [ua, ub] of [[u0, um], [um, u1]]){ const uc = (ua + ub)/2, h = 2.0, ov = 0.45;
+      quadP(B.p(ROOF), f(ua - ov, 7.0, v0), f(ua - ov, 7.0, v1), f(uc, 7.0 + h, v1), f(uc, 7.0 + h, v0)); quadP(B.p(ROOF), f(ub + ov, 7.0, v1), f(ub + ov, 7.0, v0), f(uc, 7.0 + h, v0), f(uc, 7.0 + h, v1));
+      for (const v of [v0, v1]) triP(B.p(W), f(ua, 7.0, v), f(ub, 7.0, v), f(uc, 7.0 + h, v)); }
     for (const s of [0, 1]){ const u = s ? u1 : u0, F = (t, y, w) => f(u + (s ? 1 : -1)*(w || 0), y, t);
-      slabP(B.p(W), [[v0, 7.0], [v1, 7.0], [(v0 + v1)/2, 9.2]], F, -0.05, 0.06);
-      // short street faces: upper windows with shutters, ground shopfront behind the five-foot way columns
+      // street faces (the short ends): upper windows with shutters, ground shopfront behind the five-foot way and its columns
       const vm = (v0 + v1)/2, hw = (v1 - v0)/2;
       for (const d of [-0.5, 0.5]){ shapeP(B.p(WIN), rectO(vm + d*hw - 0.55, vm + d*hw + 0.55, 4.3, 6.2), F, 0.06); for (const sd of [-1, 1]) shapeP(B.p(SH), rectO(vm + d*hw + sd*0.6, vm + d*hw + sd*1.05, 4.3, 6.2), F, 0.08); }
-      bandAtP(B.p(TRIM), polyF(f, rectO(u0, u1, v0, v1)), 3.6, 0.35, 0.1);
-      shapeP(B.p(SHOP), rectO(v0 + 0.6, v1 - 0.6, 0.3, 3.1), F, 0.04); }
-    // five-foot way: columns along the two long edges (the arcade facing the lanes and Serangoon Road)
-    for (const e of edgesF(P)) if (e.L > 8) for (let u = 1.5; u < e.L - 1; u += 3.0){ const p = e.F(u, 0, 0.5); boxP(B.p(TRIM), 0.4, 3.4, 0.4, p[0], 0.3, p[2]); }
+      slabP(B.p(TRIM), rectO(v0, v1, 6.5, 7.0), F, 0, 0.2);
+      shapeP(B.p(SHOP), rectO(v0 + 0.6, v1 - 0.6, 0.3, 3.1), F, -1.6);
+      quadP(B.p(TRIM), F(v0, 3.4, -1.6), F(v1, 3.4, -1.6), F(v1, 3.4, 0), F(v0, 3.4, 0));
+      for (const v of [v0 + 0.25, v1 - 0.25]){ const p = F(v, 0, -0.2); boxP(B.p(TRIM), 0.45, 3.1, 0.45, p[0], 0.3, p[2]); } }
+    bandAtP(B.p(TRIM), polyF(f, rectO(u0, u1, v0, v1)), 3.6, 0.35, 0.1);
   });
   B.flush(g); return g; }});
 }

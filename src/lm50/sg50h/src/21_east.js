@@ -140,7 +140,7 @@ K50('sgchangicitypt', '樟宜城点', 'Changi City Point', D.ccp.A, C0, {r:rOf([
 {
 const A0 = [1.356417, 103.969628], C0 = [-5.0, 0];
 const dir = [-0.252, 0.968], nrm = [-0.968, -0.252];      // wall direction (north to south) and its outward normal (west, to the forecourt)
-K50('sgchangiprison', '樟宜监狱门墙与塔楼', 'Changi Prison Gate and Wall', A0, C0, {r:93, h:13, lt:{m:0, c:'#fff2dc', k:0.35}, build(){
+K50('sgchangiprison', '樟宜监狱大门与围墙', 'Changi Prison Gate and Wall', A0, C0, {r:93, h:13, lt:{m:0, c:'#fff2dc', k:0.35}, build(){
   const g = new THREE.Group(), B = mkB();
   const CON = STs('#8d8c86', 0.3), CON2 = STs('#77766f', 0.3), WH = STs('#f1efe9', 0.6), STL = {c:'#9aa0a2', m:0, lk:0.55}, STL2 = STs('#7d8386', 0.4);
   const ang = Math.atan2(dir[1], dir[0]), f = frame(0, 0, ang);       // u along the wall (south +), v outward (v > 0 is the forecourt side)

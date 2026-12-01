@@ -949,7 +949,7 @@ function hfcPod(key, pods, bl, r){
       for (const pn of pods){ const P = S(pn), y0 = Z.base(pn), y1 = Z.top(pn);
         found(B, '#8e8a84', P, Z, y0); prismP(B.p('#bdb8ac'), P, y0, y1);
         floorsP(B.p('#3c4144'), P, y0 + 1.5, y1 - 1.2, 4.5, 1.4, 0.08); bandsP(B.p('#a9a498'), P, y0, y1, 4.5, 0.5, 0.12);
-        parP(B.p('#a9a498'), P, y1, 1.1, 0.3); flatP(B.p('#7f8f6c'), offO(P, -1.5), y1 + 0.06); }
+        parP(B.p('#a9a498'), P, y1, 1.1, 0.3); flatP(B.p('#7f8f6c'), P, y1 + 0.06); }
       for (const n of bl){ const P = S(n), y0 = Z.base(n), y1 = Z.top(n);
         prismP(B.p('#e2dccd'), P, y0, y1); const nf = Math.max(1, Math.round((y1 - y0)/3.6)); floorsP(B.p({c:'#3f474b', m:1}), P, y0 + 0.9, y1 - 0.6, (y1 - y0)/nf, 1.6, 0.08);
         parP(B.p('#cfc7b5'), P, y1, 1.0, 0.25); flatP(B.p('#8f8e8a'), P, y1 + 0.03); }

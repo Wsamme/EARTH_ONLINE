@@ -513,7 +513,10 @@ defH('tyqueen', '横滨税关本关厅舍（Queen塔）', 'Yokohama Customs (the
 });
 
 // =====================================================================================================================
-// ★ Kanagawa Prefectural Office main building, "the King" (completed 1928; tower 48.60 m: Yokohama Customs museum sheet, targets hs).
+// ★ Kanagawa Prefectural Office main building, "the King" (completed 31 October 1928; original plan by Obi Karo, first prize of the
+// 1926 competition; RC, five storeys + basement and a nine-storey tower; eaves 22.64 m, tower 48.60 m; roughened (scratch) tiles,
+// terracotta and stone with Art Deco geometric patterns; the tower "inspired by the five-layered tower of Buddhism": Kanagawa
+// Prefecture page "Tower of King"; 48.60 m also on the Yokohama Customs museum sheet, targets hs).
 // OSM r1317667 with its building:part set (relation r12431516; mapper heights, not verified): four 23 m five-storey wings round two
 // light courts, 26 m end pavilions, a 19 m central block, the 49 m square tower (147 m²) near the front, the 6 m entrance porch on
 // the east front. Brown scratch-tile walls with strong vertical piers, a granite base storey, cream stone bands; the tower's ribbed
@@ -533,7 +536,7 @@ defH('tyking', '神奈川县厅本厅舍（King塔）', 'Kanagawa Prefectural Of
   // entrance porch (porte-cochère): stone piers, flat roof with a parapet
   { const ob = obE(POR); prismP(B.p(TRM), POR, 4.6, 6.0); flatP(B.p(ROOF2), POR, 6.02); parP(B.p(TRM), POR, 6.0, 0.8, 0.35);
     for (const su of [-1, -0.33, 0.33, 1]) for (const sv of [-1, 1]) boxO(B.p(TRM), ob, su*(ob.L/2 - 0.6) - 0.5, su*(ob.L/2 - 0.6) + 0.5, sv*(ob.W/2 - 0.6) - 0.5, sv*(ob.W/2 - 0.6) + 0.5, 0, 4.6);
-    const ie = edgeTo(C19.length ? POR : POR, 1, 0.3); archE(B.p(DK), null, POR, ie, 0.5, 3.0, 0.2, 3.2, 's'); }
+    const ie = edgeTo(POR, 1, 0.3); archE(B.p(DK), null, POR, ie, 0.5, 3.0, 0.2, 3.2, 's'); }
   // ---- the tower
   const ob = obE(TW), c = [ob.cx, ob.cz], hs = Math.min(ob.L, ob.W)/2, R = a => ob.rect(-a, a, -a, a), Sq = R(hs);
   prismP(B.p(TIL), Sq, 0.3, 36.6);
@@ -552,8 +555,10 @@ defH('tyking', '神奈川县厅本厅舍（King塔）', 'Kanagawa Prefectural Of
   prismP(B.p(CU2), e1, 40.9, 41.2, false, true);
   prismP(B.p(TIL), R(h2 - 1.9), 42.9, 44.4); prismP(B.p(TRM), R(h2 - 1.7), 44.2, 44.6, true);
   for (let i = 0; i < 4; i++) archE(B.p(DK), null, R(h2 - 1.9), i, 0.5, 0.9, 43.0, 43.9, 'r');
-  pyrP(B.p(CU), R(h2 - 1.2), 44.6, 3.6); prismP(B.p(CU2), R(h2 - 1.2), 44.4, 44.6, false, true);
-  segP(B.p(CU2), [c[0], 48.0, c[1]], [c[0], 48.6, c[1]], 0.09, 4); revP(B.p(CU2), c, [[47.9, 0.25], [48.15, 0.3], [48.35, 0.12]], 6);
+  pyrP(B.p(CU), R(h2 - 1.2), 44.6, 2.8); prismP(B.p(CU2), R(h2 - 1.2), 44.4, 44.6, false, true);
+  // pagoda-like finial (rings on a mast) to 48.6 m
+  segP(B.p(CU2), [c[0], 47.0, c[1]], [c[0], 48.6, c[1]], 0.1, 6); for (const y of [47.45, 47.75, 48.05]) revP(B.p(CU2), c, [[y, 0.34], [y + 0.12, 0.34]], 8);
+  revP(B.p(CU2), c, [[48.3, 0.16], [48.45, 0.2], [48.6, 0.04]], 6);
 });
 
 // =====================================================================================================================
@@ -761,11 +766,11 @@ defH('tykanagawamus', '神奈川县立历史博物馆', 'Kanagawa Prefectural Mu
   for (const Q of M) heriP(B, Q, 0.3, 13.6, {w:ST, base:ST2, bh:4.2, win:WG, w0:5.2, fh:4.2, wh:2.8, ww:1.4, sp:3.6, top:1.2, tr:TRM, sc:[4.2], co:0.5, par:1.2});
   for (const Q of L4){ prismP(B.p(ST2), Q, 0.3, 4.0); flatP(B.p(ROOF2), Q, 4.0); }
   for (const Q of M) winsP(B.p(WG), Q, 1.3, 3.5, 99, 3.6, 1.2, 2.2, 0.07);
-  // giant columns on the two long street fronts of the main block
-  const Q0 = M[0];
-  for (const dir of [[0.53, 0.85], [0.85, -0.53]]){ const i = edgeTo(Q0, dir[0], dir[1], 15), [a, b] = EP(Q0, i), L = Math.hypot(b[0]-a[0], b[1]-a[1]); colonnadeP(B, a, b, Math.max(4, Math.round(L/4.2)), 4.2, 13.0, 0.45, 0.7, TRM, TRM, 2.0); }
-  // the dome tower
-  const c = cenA(DM), r = Math.sqrt(Math.abs(area2(DM))/PI)*1.02;
+  // the dome tower and giant columns on the two street fronts that meet at it
+  const c = cenA(DM), r = Math.sqrt(Math.abs(area2(DM))/PI)*1.02, Q0 = M[0];
+  for (let i = 0; i < Q0.length; i++){ const [a, b] = EP(Q0, i), L = Math.hypot(b[0]-a[0], b[1]-a[1]); if (L < 12 || dSeg(c[0], c[1], a, b) > 22) continue;
+    const da = Math.hypot(a[0] - c[0], a[1] - c[1]), db = Math.hypot(b[0] - c[0], b[1] - c[1]), A = da < db ? b : a, Bq = da < db ? a : b, ux = (Bq[0] - A[0])/L, uz = (Bq[1] - A[1])/L, Bs = [Bq[0] - ux*(r + 1.5), Bq[1] - uz*(r + 1.5)];
+    colonnadeP(B, A, Bs, Math.max(4, Math.round((L - r - 1.5)/4.0)), 4.2, 13.0, 0.42, 0.65, TRM, TRM, 1.6); }
   prismP(B.p(ST), circP(c, r, 8), 0.3, 15.2); prismP(B.p(TRM), circP(c, r + 0.35, 8), 13.6, 15.4);
   prismP(B.p(ST), circP(c, r*0.82, 8), 15.4, 18.6); prismP(B.p(TRM), circP(c, r*0.86, 8), 18.4, 18.9, true);
   for (let i = 0; i < 8; i++){ const a = i/8*TAU + PI/8; boxP(B.p(WG), 1.0, 2.0, 0.1, c[0] + Math.cos(a)*r*0.8, 16.0, c[1] + Math.sin(a)*r*0.8, -a + HP); }
@@ -950,13 +955,13 @@ const bayQ = (B, d, side) => { const A = [-17.8, -20.2], dx = 37.2, dz = -55.9, 
     prismP(B.p(STN(t > 15 ? '#d8d4ca' : '#e4e0d6', 0.45)), Q, 0.3, t - 1.0); flr(B, GL('#5d6e77', {glow:'#ffe2b8', gk:0.5}), Q, 0.6, t - 1.4, 3.1, 2.2);
     prismP(B.p(WHT), OUT(Q, 0.25), t - 1.0, t - 0.6, true); deckP(B, Q, t - 0.6); } };
 D.tybayquarter_b = D.tybayquarter;
-defT('tybayquarter', '横滨Bay Quarter', 'Yokohama Bay Quarter', 22.5, 90, {m:1, c:'#fff0d8', k:0.45}, (B, d) => bayQ(B, d, 1));
+defT('tybayquarter', '横滨Bay Quarter', 'Yokohama Bay Quarter', 17, 90, {m:1, c:'#fff0d8', k:0.45}, (B, d) => bayQ(B, d, 1));
 defT('tybayquarter_b', '横滨Bay Quarter（西翼）', 'Yokohama Bay Quarter (west wing)', 22.5, 90, {m:1, c:'#fff0d8', k:0.45}, (B, d) => bayQ(B, d, -1));
 LANDMARKS.tybayquarter_b.label = false;
 
 // Muza Kawasaki Symphony Hall (2004). OSM w129620284 (app height 37.5 m, used as an estimate). The hall's lens-shaped block west of
 // Kawasaki Station, next to the Central Tower: stone and glass walls, a curved metal roof rising toward the stage end.
-defT('tymuza', 'Muza川崎交响音乐厅', 'Muza Kawasaki Symphony Hall', 37.5, 60, {m:1, c:'#fff0d8', k:0.4}, (B, d) => {
+defT('tymuza', 'Muza川崎交响音乐厅', 'Muza Kawasaki Symphony Hall', 37.5, 62, {m:1, c:'#fff0d8', k:0.4}, (B, d) => {
   const P = d.o, ob = obE(P), RF = {c:'#9ea4a8', m:0, lk:0.25};
   fndP(B, P, d);
   podP(B, P, 0.3, 12, {w:STN('#c9c2b4', 0.45), wg:GL('#5f6f78'), fh:4.4, gh:2.6, lob:6});
@@ -994,7 +999,12 @@ defH('tykawasakidaishi', '川崎大师平间寺大本堂', 'Kawasaki Daishi (Hei
   const P = d.o, ob = obE(P), TI = {c:'#55595c', m:0, lk:0.12}, TM = {c:'#7a3a26', m:0, lk:0.25}, PL = {c:'#e7e0d0', m:0, lk:0.35}, SB = STN('#a7a196', 0.35), RB = {c:'#46494b', m:0, lk:0.1};
   fndP(B, P, d);
   hallBody(B, IN(P, 1.5), 1.4, 10.8, PL, TM, SB, 2.6);
-  const Ru = ob.L/2 + 1.6, Rv = ob.W/2 + 1.6; irimoyaO(B, ob, Ru, Rv, 10.8, 6.0, 6.6, TI, TM, RB);
+  // irimoya: hipped lower slopes from the eaves up to the gable's base rectangle, then the gable with its pediment triangles and ridge
+  const Ru = ob.L/2 + 1.6, Rv = ob.W/2 + 1.6, gu = Ru*0.62, gv = Rv*0.42, y0 = 10.8, y1 = 18.2, y2 = 24.0, O = [[-Ru, -Rv], [Ru, -Rv], [Ru, Rv], [-Ru, Rv]], I = [[-gu, -gv], [gu, -gv], [gu, gv], [-gu, gv]];
+  for (let k = 0; k < 4; k++){ const j = (k + 1) % 4; quadP(B.p(TI), o3(ob, O[k][0], y0, O[k][1]), o3(ob, O[j][0], y0, O[j][1]), o3(ob, I[j][0], y1, I[j][1]), o3(ob, I[k][0], y1, I[k][1])); }
+  gableO(B.p(TI), ob, -gu - 0.6, gu + 0.6, -gv, gv, y1, y2 - y1, true, B.p(TM)); ribsO(B.p(RB), ob, -gu - 0.6, gu + 0.6, -gv, gv, y1, y2 - y1, true, 0.9);
+  boxO(B.p(RB), ob, -gu - 1.0, gu + 1.0, -0.4, 0.4, y2 - 0.2, y2 + 0.4); for (const s of [-1, 1]){ const q = ob.p(s*(gu + 0.7), 0); boxP(B.p(RB), 1.0, 1.6, 0.9, q[0], y2 - 0.2, q[1], ob.ry); }
+  prismP(B.p(TM), ob.rect(-Ru, Ru, -Rv, Rv), y0 - 0.4, y0, false, true);
 });
 
 // Land Axis Tower (2000). OSM w23876976 (height 168.30 m, 35 levels: OSM tags, not verified). Slab tower at Saitama-Shintoshin: grey-blue
@@ -1004,9 +1014,10 @@ defT('tylandaxis', 'Land Axis塔', 'Land Axis Tower', 168.3, 38, TWR(), (B, d) =
 });
 
 // Saitama Stadium 2002 (opened 2001). The app's stadium record (no OSM match; OSM stadium area w119665760) with the four stands of current
-// OSM (w1500640640–43) and the two roof wings over the side stands (OSM w119665756 / w119665765, mapped as buildings). Raked concrete
-// bowls in two tiers, the pitch left to the app's ground, the two curved roof wings with their trusses. Stand and roof heights are
-// estimates (upper rim ~30 m, roof edge ~36–40 m).
+// OSM (w1500640640–43), the two roof wings over the side stands and the low decks east and west (OSM w119665756 / 65). Raked concrete
+// bowls in two tiers, the pitch left to the app's ground, the two roof wings over the side stands, the low concourse decks (the OSM
+// "roof" outlines w119665756 / 65 are 2.5–3 m high in the data, so they are drawn as decks). Stand and roof heights are estimates
+// (upper rim ~30 m, roof ~35–38 m).
 defT('tysaitamastadium', '埼玉2002体育场', 'Saitama Stadium 2002', 40, 152, {m:0, c:'#f4f8ff', k:0.75, e:0.35}, (B, d) => {
   const P = d.o, CON = STN('#c9c6bf', 0.4), SEAT = {c:'#b2463c', m:0, lk:0.2}, SEAT2 = {c:'#8c3a33', m:0, lk:0.2}, RF = {c:'#e9ebe9', m:0, lk:0.45}, TR = {c:'#b8bec2', m:0, lk:0.3};
   fndP(B, P, d);
@@ -1016,11 +1027,18 @@ defT('tysaitamastadium', '埼玉2002体育场', 'Saitama Stadium 2002', 40, 152,
   const sec = [[0, 1.2], [0.42, 11.5], [0.47, 12.5], [0.97, 29.5], [1, 30.0]], R = sec.map(([t, y]) => lerpR(t).map(p => [p[0], y, p[1]]));
   for (let s = 0; s < R.length - 1; s++){ const o = B.p(s === 1 || s === 3 ? CON : (s === 0 ? SEAT : SEAT2)); for (let i = 0; i < 96; i++){ const j = (i + 1) % 96; quadP(o, R[s][i], R[s][j], R[s + 1][j], R[s + 1][i]); } }
   prismP(B.p(CON), outer, 0.3, 30.5, true); bandsP(B.p(STN('#b4b0a8', 0.38)), outer, 0.3, 30, 6.0, 0.5, 0.06); floorsP(B.p(LOBBY), outer, 0.5, 5.5, 99, 4.5, 0.06);
-  prismP(B.p(CON), inner, 0, 1.2, true);
-  // roof wings over the side stands: sloped membrane from the outer edge (40 m) down to the inner edge (36 m), trusses underneath
-  for (const W of d.roofs){ const cw = cenA(W), f = (x, z) => { const t = Math.min(1, Math.hypot(x - pc[0], z - pc[1])/Math.max(1, Math.hypot(cw[0] - pc[0], cw[1] - pc[1])*1.4)); return 35.5 + 4.5*t; };
-    flatP(B.p(RF), W, f); flatP(B.p(TR), W, (x, z) => f(x, z) - 0.6);
-    for (const q of resP(W, 28)) segP(B.p(TR), [q[0], f(q[0], q[1]) - 0.6, q[1]], [q[0], 29.5, q[1]], 0.25, 4); }
+  prismP(B.p(CON), inner, 0, 1.2, true); flatP(B.p({c:'#4f8a3c', m:0, lk:0.25}), inner, 1.15);
+  // roof wings over the main (west) and back (east) stands: from beyond the outer rim to above the lower tier, sloping down inward,
+  // thinning toward their ends (form and heights estimates); trusses down to the rim
+  { const mx = Math.max(...outer.map(p => Math.abs(p[0] - pc[0]))), R1 = lerpR(1.03), R0 = lerpR(0.3), wgt = i => { const t = Math.abs(outer[i][0] - pc[0])/mx; return t < 0.42 ? 0 : Math.min(1, (t - 0.42)/0.3); };
+    for (let i = 0; i < 96; i++){ const j = (i + 1) % 96, wi = wgt(i), wj = wgt(j); if (wi <= 0 && wj <= 0) continue;
+      const P0 = (k, w) => { const a = R1[k], b = R0[k], t = 1 - w*0.95; return [a[0] + (b[0] - a[0])*(1 - t), a[1] + (b[1] - a[1])*(1 - t)]; };
+      const ai = R1[i], aj = R1[j], bi = P0(i, wi), bj = P0(j, wj), yo = 38.0, yi = k => 38.0 - 3.0*k;
+      quadP(B.p(RF), [ai[0], yo, ai[1]], [aj[0], yo, aj[1]], [bj[0], yi(wj), bj[1]], [bi[0], yi(wi), bi[1]]);
+      quadP(B.p(TR), [bi[0], yi(wi) - 0.5, bi[1]], [bj[0], yi(wj) - 0.5, bj[1]], [aj[0], yo - 0.5, aj[1]], [ai[0], yo - 0.5, ai[1]]);
+      if (i % 4 === 0 && wi > 0.3) segP(B.p(TR), [ai[0], yo - 0.5, ai[1]], [outer[i][0], 30.2, outer[i][1]], 0.3, 4); } }
+  // low concourse decks east and west of the bowl (OSM w119665756 / w119665765, app heights 2.5 / 3 m)
+  for (const W of d.roofs){ prismP(B.p(CON), W, 0, 2.8); flatP(B.p(STN('#b8b3a8', 0.35)), W, 2.82); railP(B.p(TR), IN(W, 0.4), () => 2.8, 1.1, 3.0, true); }
 });
 
 // Kadokawa Culture Museum (2020; Kuma Kengo; about 20,000 split-face granite slabs 70 mm thick, black and white speckled: TECTURE MAG).

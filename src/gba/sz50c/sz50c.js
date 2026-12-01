@@ -586,7 +586,7 @@ place('szshooting');
 // linking wing w527641711 (10.5 m) wrapping them, and a 17 x 19 m block (18.5 m) in the north-west of the area - all four are this model.
 // Modelled: the octagons as stepped octagonal halls with a band of windows and a pyramidal glass cap, the wing with ribbon windows, the
 // block as a plain annex. Heights are the app's; caps, windows and colours estimates (no source describes the building).
-LANDMARKS.szsciencehall = {zh:'深圳科学馆', en:'Shenzhen Science Hall', cat:'new', r:69, h:20, lt:{m:1, c:'#ffe8c6', k:0.6},
+LANDMARKS.szsciencehall = {zh:'深圳科学馆', en:'Shenzhen Science Hall', cat:'new', r:56, h:20, lt:{m:1, c:'#ffe8c6', k:0.6},
   build(){
     const g = new THREE.Group(), B = mkB(), E = D.szsciencehall, W = {c:'#e2ddd2', m:0, lk:0.4, lc:'#ffe8c8'}, CAPG = {c:'#7f98a6', glow:'#e6efff', gk:0.45};
     const oct = (P, h) => { BASE(B, P); prism(B.p(W), P, 0.4, h - 3, false); ribbons(B.p(WIN), P, 0.4, h - 3, 4.2, 1.8, 1.4);

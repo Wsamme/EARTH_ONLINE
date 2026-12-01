@@ -336,6 +336,11 @@ function signP(B, P, i, s0, s1, y0, y1, off, col, cab){
   quadP(C, [b[0], y0 - 0.2, b[2]], [b2[0], y0 - 0.2, b2[2]], [b2[0], y1 + 0.2, b2[2]], [b[0], y1 + 0.2, b[2]]);
   quadP(C, [a2[0], y1 + 0.2, a2[2]], [b2[0], y1 + 0.2, b2[2]], [b[0], y1 + 0.2, b[2]], [a[0], y1 + 0.2, a[2]]);
 }
+// sub-keys of a split target: geometry shifted to its own centroid (cx, cz in the parent's frame) and placed there, so that r / the
+// terrain sampling stay local; same rotation as the parent
+const shiftP = (P, cx, cz) => P.map(([x, z]) => [x - cx, z - cz]);
+function subPlace(key, parent, cx, cz){ const p = PL[parent], c = Math.cos(p[2]), s = Math.sin(p[2]);
+  SG_PLACES.push({type:key, lat:p[0] + (cx*s - cz*c)/111048, lon:p[1] + (cx*c + cz*s)/84516, rot:p[2]}); }
 // soft-lit abstract sign colours (plain fields; low glow so they read as signs at night without imagery)
 const SGN = [{c:'#3a5f8a', glow:'#6fa8ff', gk:0.55}, {c:'#8a3a44', glow:'#ff7a88', gk:0.5}, {c:'#7a6a2e', glow:'#ffd870', gk:0.5},
              {c:'#2f6e5c', glow:'#6fffd0', gk:0.45}, {c:'#5c3f82', glow:'#c49bff', gk:0.5}, {c:'#d8dde2', glow:'#ffffff', gk:0.35}];
@@ -365,7 +370,7 @@ function clockP(B, P, i, s, y, r, face, rim, hand){
 // lantern on the 237 m octagon; the stepped wings at 55 / 68 / 76 m east and west, the 20 m corner blocks and the four curved 30 m
 // entrance colonnades. Copper colour: dark weathered copper (photos; not verified). Night: lit offices; the lantern glows.
 LANDMARKS.nyworldwideplaza = {zh:'环球广场', en:'Worldwide Plaza', cat:'new', r:55, h:237,
-  lt:{m:1, c:'#ffe6c2', k:0.7, e:0.55}, build(){
+  lt:{m:1, c:'#ffe6c2', k:0.7, e:0.55, anim:'none'}, build(){
   const g = new THREE.Group(), B = mkB(), D = PD.nyworldwideplaza;
   const BR = {c:'#cdb07a', m:0, lk:0.12}, RU = {c:'#8f4e30', m:0, lk:0.1}, WB = {c:'#e4ded2', m:0, lk:0.18};
   const SPm = {c:'#b39563', m:1, fh:3.96, cw:1.6}, GL = {c:'#3c4146', m:1, fh:3.96, cw:1.6, lc:'#ffe6c2', lk:0.45};
@@ -458,10 +463,10 @@ place('nyparamount');
 // windows; its real facade is not modelled.
 const TSB = [[[-32.7, 30.4], [-32.6, 20.1], [-29.5, 20.2], [-29.3, -2.2], [-28.2, -8.0], [-28.2, -13.7], [-27.8, -18.7], [-32.4, -18.8], [-32.5, -28.7], [-52.0, -28.8],
   [-51.8, -30.6], [-70.7, -30.8], [-70.5, -28.9], [-86.2, -28.8], [-86.0, -0.1], [-86.0, 30.4]], [[-86.0, -0.1], [-128.9, -0.1], [-128.9, 30.4], [-86.0, 30.4]]];
-TSB.forEach((P, i) => { const k = 'nyparamount_' + 'bc'[i];
-  LANDMARKS[k] = {zh:'时代广场大楼', en:'Times Square Building (block)', cat:'old', r:i ? 28 : 64, h:81, label:false, lt:{m:1, c:'#ffe4c0', k:0.6, e:0.55},
+TSB.forEach((P0, i) => { const k = 'nyparamount_' + 'bc'[i], [cx, cz] = cent(P0), P = shiftP(P0, cx, cz), r = Math.ceil(Math.max(...P.map(q => Math.hypot(q[0], q[1])))) + 1;
+  LANDMARKS[k] = {zh:'时代广场大楼', en:'Times Square Building (block)', cat:'old', r, h:81, label:false, lt:{m:1, c:'#ffe4c0', k:0.6, e:0.55, anim:'none'},
     build(){ const g = new THREE.Group(), B = mkB(); fillB(B, [[0, 81, P]], {W:{c:'#b9a990', m:0, lk:0.1}}); B.flush(g); return g; }};
-  SG_PLACES.push({type:k, lat:PL.nyparamount[0], lon:PL.nyparamount[1], rot:PL.nyparamount[2]}); });
+  subPlace(k, 'nyparamount', cx, cz); });
 
 // =====================================================================================================================
 // ★ W. R. Grace Building (1114 Avenue of the Americas; Gordon Bunshaft / SOM, 1971-74), between 42nd and 43rd Streets east of Sixth
@@ -471,7 +476,7 @@ TSB.forEach((P, i) => { const k = 'nyparamount_' + 'bc'[i];
 // so the slope is drawn from the sidewalk to the tower faces at 70 m, flaring out at the foot. Facade: continuous travertine piers
 // between black window strips, following the curve. Night: lit offices; the travertine catches the street light.
 LANDMARKS.nygracebldg = {zh:'格雷斯大厦', en:'W. R. Grace Building', cat:'new', r:47, h:192,
-  lt:{m:1, c:'#fff0dc', k:0.65, e:0.5}, build(){
+  lt:{m:1, c:'#fff0dc', k:0.65, e:0.5, anim:'none'}, build(){
   const g = new THREE.Group(), B = mkB(), D = PD.nygracebldg;
   const TR = {c:'#e6e0d2', m:0, lc:'#fff2dc', lk:0.25}, GL = {c:'#22262a', m:1, fh:3.75, cw:1.52, lc:'#fff0dc', lk:0.45};
   const TRD = {c:'#d2cbbb', m:0, lk:0.12};
@@ -601,9 +606,10 @@ function mastP(o, x, z, y0, y1, y2, w0, w1, n){
 // diamond 252 m base of the mast and the 341 m mast; setbacks at 80 / 120 / 160 m; the 35 m podium on Broadway and 42nd Street; the
 // 10-40 m drum at the Broadway / 43rd Street corner (a cylindrical screen in reality: an abstract lit colour field here). Glass on
 // the Times Square (north / west) faces, light stone with punched windows on the 42nd Street and east faces (photos; not verified).
-// The existing screens nytsq2 run along the Broadway podium. Night: lit offices, soft crown sign fields, red aviation light.
+// The existing screens nytsq2 run along the Broadway podium. Night: lit offices, soft crown sign fields, red aviation light; the
+// crown light drifts in colour ('cycle': the mast is LED-lit in reality; colours not verified).
 LANDMARKS.ny4ts = {zh:'时代广场四号', en:'4 Times Square', cat:'new', r:52, h:341,
-  lt:{m:1, c:'#e6efff', k:0.65, e:0.5}, build(){
+  lt:{m:1, c:'#e6efff', k:0.65, e:0.5, anim:'cycle', c2:'#7fb2ff'}, build(){
   const g = new THREE.Group(), B = mkB(), D = PD.ny4ts.filter(p => !(p[1] >= 225 && p[1] < 260 && p[0] === 0 && p[1] !== 245) && p[1] !== 341 && p[1] !== 225 && p[1] !== 40 && p[1] !== 10);
   const G = {c:'#58718a', m:1, fh:4.2, cw:1.52, lc:'#e6efff', lk:0.5}, M = {c:'#aeb5bb', m:0, lk:0.15}, SB = {c:'#8d969e', m:0};
   const W = {c:'#cfc6b4', m:0, lk:0.12}, SP = {c:'#a99f8c', m:1, fh:4.2, cw:1.6}, GL = {c:'#3c444b', m:1, fh:4.2, cw:1.6, lc:'#e6efff', lk:0.4};
@@ -639,7 +645,7 @@ const G1540 = {c:'#3f6688', m:1, fh:4.1, cw:1.52, lc:'#dfeaff', lk:0.5}, M1540 =
 // the OSM parts: the 20 m podium (the existing screens nytsq4 cover its Broadway face), the 132 m south wing, the 155 m shaft
 // stepping to 168 / 178 / 188 m, and the 168-223 m spire frame on the west. Night: lit offices, a cool-lit spire.
 LANDMARKS.nybertelsmann = {zh:'百老汇1540号', en:'1540 Broadway', cat:'new', r:50, h:223,
-  lt:{m:1, c:'#dfeaff', k:0.65, e:0.5}, build(){
+  lt:{m:1, c:'#dfeaff', k:0.65, e:0.5, anim:'none'}, build(){
   const g = new THREE.Group(), B = mkB(), D = B1540.main;
   curtain(B, D, {G:G1540, M:M1540, R:RF, C:M1540, SB:{c:'#9fb0c0', m:0}, sp:1.52, mw:0.12, fh:4.1, bh:0.3, ch:1.0, gh:6, LB:LOBBY});
   const G = G1540;
@@ -649,8 +655,8 @@ LANDMARKS.nybertelsmann = {zh:'百老汇1540号', en:'1540 Broadway', cat:'new',
   mastP(B.p(ST), sx, sz, 176, 214, 223.4, 6.5, 1.4, 6);
   B.flush(g); return g; }};
 place('nybertelsmann');
-LANDMARKS.nybertelsmann_b = {zh:'百老汇1540号北翼', en:'1540 Broadway (north-east wing)', cat:'new', r:42, h:132, label:false,
-  lt:{m:1, c:'#dfeaff', k:0.65, e:0.5}, build(){
+LANDMARKS.nybertelsmann_b = {zh:'百老汇1540号北翼', en:'1540 Broadway (north-east wing)', cat:'new', r:47, h:132, label:false,
+  lt:{m:1, c:'#dfeaff', k:0.65, e:0.5, anim:'none'}, build(){
   const g = new THREE.Group(), B = mkB();
   curtain(B, B1540.b, {G:G1540, M:M1540, R:RF, C:M1540, SB:{c:'#9fb0c0', m:0}, sp:1.52, mw:0.12, fh:4.1, bh:0.3, ch:1.0, gh:6, LB:LOBBY});
   B.flush(g); return g; }};
@@ -662,7 +668,7 @@ SG_PLACES.push({type:'nybertelsmann_b', lat:PL.nybertelsmann[0], lon:PL.nybertel
 // over the taller half; abstract soft-lit sign fields on the base faces toward the square (the real base carries large signs).
 // Night: lit offices, the crown frame edged in light.
 LANDMARKS.nytstower = {zh:'时代广场大厦', en:'Times Square Tower', cat:'new', r:41, h:221,
-  lt:{m:1, c:'#e9f1ff', k:0.65, e:0.5}, build(){
+  lt:{m:1, c:'#e9f1ff', k:0.65, e:0.5, anim:'none'}, build(){
   const g = new THREE.Group(), B = mkB(), D = PD.nytstower.filter(p => p[0] === 0).map(p => [p[0], p[1] === 218 ? 208.8 : p[1], p[2]]);
   const G = {c:'#5e7a92', m:1, fh:4.3, cw:1.52, lc:'#e9f1ff', lk:0.5}, M = {c:'#c7cdd2', m:0, lk:0.2}, SB = {c:'#a3acb4', m:0};
   curtain(B, D, {G, M, R:RF, C:M, SB, sp:1.52, mw:0.14, fh:4.3, bh:0.32, ch:0.8, gh:7, LB:LOBBY});
@@ -685,7 +691,7 @@ place('nytstower');
 // corner podium carries a large curved screen in reality: an abstract soft colour band here (the existing screens nytsq1 cover the
 // Seventh Avenue face). Night: lit offices, the crown frame lit.
 LANDMARKS.ny3ts = {zh:'时代广场三号', en:'3 Times Square', cat:'new', r:42, h:201,
-  lt:{m:1, c:'#e3eeff', k:0.65, e:0.5}, build(){
+  lt:{m:1, c:'#e3eeff', k:0.65, e:0.5, anim:'none'}, build(){
   const g = new THREE.Group(), B = mkB(), sc = t => t <= 134 ? t : 134 + (t - 134)*(148.1 - 134)/(153 - 134);
   const D = PD.ny3ts.filter(p => p[1] !== 169.2 && p[1] !== 200.9).map(p => [p[0] > 0 ? sc(p[0]) : 0, sc(p[1]), p[2]]);
   const G = {c:'#4f6d86', m:1, fh:4.5, cw:1.52, lc:'#e3eeff', lk:0.5}, M = {c:'#c3cbd2', m:0, lk:0.2}, SB = {c:'#97a4ae', m:0};
@@ -710,7 +716,7 @@ place('ny3ts');
 // middle, the east (Broadway) side open between bridges at 67 / 80-110 / 130-157 m, the curved 40 m podium front on Broadway (behind
 // the existing screens nytsq5). Concrete colour and window pattern from photos (light precast, punched windows; not verified).
 LANDMARKS.nymarquis = {zh:'纽约万豪侯爵酒店', en:'New York Marriott Marquis', cat:'new', r:72, h:175,
-  lt:{m:1, c:'#ffe6c4', k:0.7, e:0.55}, build(){
+  lt:{m:1, c:'#ffe6c4', k:0.7, e:0.55, anim:'none'}, build(){
   const g = new THREE.Group(), B = mkB(), D = PD.nymarquis;
   const W = {c:'#cdc5b6', m:0, lk:0.12}, SP = {c:'#a69d8d', m:1, fh:3.4, cw:1.9}, GL = {c:'#3e4449', m:1, fh:3.4, cw:1.9, lc:'#ffe6c4', lk:0.45};
   tiers(B, D.filter(p => p[1] !== 175), {W, SP, GL, R:RF, C:W, SH:SHOPG, sp:1.9, ww:1.2, fh:3.4, wh:1.9, gh:6, top:1.0, minL:1.5, co:0.15, ch:0.8});
@@ -726,7 +732,7 @@ place('nymarquis');
 // pinwheel), and the 25-32 m theatre podium (its Broadway face behind the existing screens nytsq3). Facade: white vertical piers and
 // dark windows (photos; not verified). Night: lit offices, the fins washed in light.
 LANDMARKS.nyastorplaza = {zh:'阿斯特广场一号', en:'One Astor Plaza', cat:'new', r:60, h:227,
-  lt:{m:1, c:'#fff0de', k:0.65, e:0.5}, build(){
+  lt:{m:1, c:'#fff0de', k:0.65, e:0.5, anim:'none'}, build(){
   const g = new THREE.Group(), B = mkB(), D = PD.nyastorplaza;
   const W = {c:'#e4e1da', m:0, lc:'#fff2e0', lk:0.3}, SP = {c:'#b9b5ac', m:1, fh:3.7, cw:1.5}, GL = {c:'#3b4146', m:1, fh:3.7, cw:1.5, lc:'#fff0de', lk:0.45};
   const body = D.filter(p => p[1] < 220);
@@ -774,16 +780,16 @@ LANDMARKS.nyknickerbocker = {zh:'尼克博克酒店', en:'Knickerbocker Hotel', 
       shapeP(B.p(GL), archPts(1.0, 2.2, 5), [p[0] + f.nx*0.52, YM + 1.6, p[2] + f.nz*0.52], f.ux, f.uz, 0); } }
   B.flush(g); return g; }};
 place('nyknickerbocker');
-LANDMARKS.nyknickerbocker_b = {zh:'尼克博克酒店后楼', en:'Knickerbocker Hotel (rear block)', cat:'old', r:9, h:56, label:false, lt:{m:1, c:'#ffe2b4', k:0.8, e:0.55}, build:knkRear(KNK[1])};
-LANDMARKS.nyknickerbocker_c = {zh:'尼克博克酒店后翼', en:'Knickerbocker Hotel (rear wing)', cat:'old', r:18, h:56, label:false, lt:{m:1, c:'#ffe2b4', k:0.8, e:0.55}, build:knkRear(KNK[2])};
-for (const k of ['nyknickerbocker_b', 'nyknickerbocker_c']) SG_PLACES.push({type:k, lat:PL.nyknickerbocker[0], lon:PL.nyknickerbocker[1], rot:PL.nyknickerbocker[2]});
+[['nyknickerbocker_b', '尼克博克酒店后楼', 'Knickerbocker Hotel (rear block)', KNK[1]], ['nyknickerbocker_c', '尼克博克酒店后翼', 'Knickerbocker Hotel (rear wing)', KNK[2]]].forEach(([k, zh, en, P0]) => {
+  const [cx, cz] = cent(P0), P = shiftP(P0, cx, cz), r = Math.ceil(Math.max(...P.map(q => Math.hypot(q[0], q[1])))) + 1;
+  LANDMARKS[k] = {zh, en, cat:'old', r, h:56, label:false, lt:{m:1, c:'#ffe2b4', k:0.8, e:0.55, anim:'none'}, build:knkRear(P)}; subPlace(k, 'nyknickerbocker', cx, cz); });
 
 // McGraw-Hill Building (Raymond Hood, 1931), 330 West 42nd Street between Eighth and Ninth Avenues. Blue-green terracotta Art Deco
 // setbacks (target note); no height in the enwiki infobox: the OSM part tops (20 / 40 / 60 / 120 / 130 / 138 m and the 148 m crown
 // slab) are used as they are (not verified). Horizontal bands of blue-green terracotta between continuous window strips (photos;
 // not verified); the crown slab (once carrying the company name in large letters) is drawn plain, without letters.
 LANDMARKS.nymcgrawhill = {zh:'麦格劳-希尔大厦', en:'McGraw-Hill Building', cat:'old', r:42, h:148,
-  lt:{m:1, c:'#e9fff6', k:0.65, e:0.55}, build(){
+  lt:{m:1, c:'#e9fff6', k:0.65, e:0.55, anim:'none'}, build(){
   const g = new THREE.Group(), B = mkB(), D = PD.nymcgrawhill.filter(p => p[1] !== 148);
   const TC = {c:'#4f8f86', m:0, lc:'#e0fff4', lk:0.25}, TCd = {c:'#3d756e', m:0}, GL = {c:'#3a4347', m:1, fh:3.75, cw:1.3, lc:'#e9fff6', lk:0.45};
   const GLD = {c:'#b39a5a', m:0, lk:0.3};
@@ -805,7 +811,7 @@ place('nymcgrawhill');
 // outline, 202.8 m in the data; drawn to the verified 203.9 m). Dark glass between dark metal mullions, a two-storey glazed base
 // (photos; not verified). Night: lit offices.
 LANDMARKS.nyparamountplaza = {zh:'派拉蒙广场', en:'Paramount Plaza', cat:'new', r:50, h:204,
-  lt:{m:1, c:'#ffeedd', k:0.6, e:0.5}, build(){
+  lt:{m:1, c:'#ffeedd', k:0.6, e:0.5, anim:'none'}, build(){
   const g = new THREE.Group(), B = mkB(), P = PD.nyparamountplaza[0][2];
   const G = {c:'#2f3438', m:1, fh:3.8, cw:1.52, lc:'#ffeedd', lk:0.45}, M = {c:'#4d5358', m:0, lk:0.08}, SB = {c:'#3a3f43', m:0};
   curtain(B, [[0, 203.9, P]], {G, M, R:RF, C:M, SB, sp:1.52, mw:0.2, fh:3.8, bh:0.6, ch:1.5, gh:9, LB:LOBBY});
@@ -832,7 +838,7 @@ function ribSlab(B, parts, S){
 // the north and south and the 215-229 m crown block (54 x 18 m), drawn as a barrel vault whose arched ends face east and west; the
 // 25-38 m low wings east and west of the tower. Granite colour and window grid from photos (warm grey; not verified).
 LANDMARKS.nyaxa = {zh:'AXA公平中心', en:'AXA Equitable Center', cat:'new', r:69, h:229,
-  lt:{m:1, c:'#fff0dc', k:0.65, e:0.5}, build(){
+  lt:{m:1, c:'#fff0dc', k:0.65, e:0.5, anim:'none'}, build(){
   const g = new THREE.Group(), B = mkB(), D = PD.nyaxa.filter(p => p[1] !== 229);
   const W = {c:'#b9aa9a', m:0, lk:0.12}, SP = {c:'#8a7d70', m:1, fh:3.9, cw:1.6}, GL = {c:'#3b4247', m:1, fh:3.9, cw:1.6, lc:'#fff0dc', lk:0.45};
   tiers(B, D, {W, SP, GL, R:RF, C:W, SH:SHOPG, sp:1.6, ww:1.05, fh:3.9, wh:2.4, gh:7, top:1.5, minL:1.5, co:0.15, ch:1.0});
@@ -853,7 +859,7 @@ place('nyaxa');
 // plaza with a pool. Tiers from the OSM parts (the 229 m slab, the 40 m west wing). Rib colour and spacing from photos (light
 // limestone-coloured piers, dark glass; not verified).
 LANDMARKS.ny1251 = {zh:'美洲大道1251号', en:'1251 Avenue of the Americas', cat:'new', r:79, h:229,
-  lt:{m:1, c:'#fff2de', k:0.6, e:0.5}, build(){
+  lt:{m:1, c:'#fff2de', k:0.6, e:0.5, anim:'none'}, build(){
   const g = new THREE.Group(), B = mkB(), D = PD.ny1251.map(p => [p[0], p[1] === 229 ? 228.6 : p[1], p[2]]);
   ribSlab(B, D, {G:{c:'#2e3438', m:1, fh:3.96, cw:1.5, lc:'#fff2de', lk:0.45}, PC:{c:'#ddd8cc', m:0, lk:0.15}, sp:1.55, w:0.5, d:0.9, fh:3.96, gh:7});
   // the plaza pool on Sixth Avenue (east of the slab), a low granite rim
@@ -865,7 +871,7 @@ place('ny1251');
 // roof 205.4 m, top floor 195.1 m, 51 floors (enwiki infobox). The XYZ tower with red-granite ribs (target note). Tiers from the OSM
 // parts (the 205 m slab and the 40 m wing round it).
 LANDMARKS.ny1221 = {zh:'美洲大道1221号', en:'1221 Avenue of the Americas', cat:'new', r:72, h:205,
-  lt:{m:1, c:'#fff2de', k:0.6, e:0.5}, build(){
+  lt:{m:1, c:'#fff2de', k:0.6, e:0.5, anim:'none'}, build(){
   const g = new THREE.Group(), B = mkB(), D = PD.ny1221.map(p => [p[0], p[1] === 205 ? 205.4 : p[1], p[2]]);
   ribSlab(B, D, {G:{c:'#2c3135', m:1, fh:3.96, cw:1.5, lc:'#fff2de', lk:0.45}, PC:{c:'#8a4c42', m:0, lk:0.12}, sp:1.55, w:0.5, d:0.9, fh:3.96, gh:7});
   B.flush(g); return g; }};
@@ -875,7 +881,7 @@ place('ny1221');
 // roof 180.4 m, top floor 170.1 m, 45 floors (enwiki infobox). The third XYZ tower (target note). Tiers from the OSM parts (181.8 m slab
 // drawn to the verified 180.4 m, the 60 / 40 / 25 m wings). Rib colour from photos (light grey limestone; not verified).
 LANDMARKS.ny1211 = {zh:'美洲大道1211号', en:'1211 Avenue of the Americas', cat:'new', r:82, h:180.4,
-  lt:{m:1, c:'#fff2de', k:0.6, e:0.5}, build(){
+  lt:{m:1, c:'#fff2de', k:0.6, e:0.5, anim:'none'}, build(){
   const g = new THREE.Group(), B = mkB(), D = PD.ny1211.map(p => [p[0], p[1] === 181.8 ? 180.4 : p[1], p[2]]);
   ribSlab(B, D, {G:{c:'#2e3337', m:1, fh:3.96, cw:1.5, lc:'#fff2de', lk:0.45}, PC:{c:'#c9c6bd', m:0, lk:0.15}, sp:1.55, w:0.5, d:0.9, fh:3.96, gh:7});
   B.flush(g); return g; }};
@@ -886,7 +892,7 @@ place('ny1211');
 // the west half of the lot over the stepped full-block base (40 / 60 / 64 / 70 m). Dark glass and dark mullions (photos; not
 // verified).
 LANDMARKS.ny1290 = {zh:'美洲大道1290号', en:'1290 Avenue of the Americas', cat:'new', r:78, h:174,
-  lt:{m:1, c:'#ffeedd', k:0.6, e:0.5}, build(){
+  lt:{m:1, c:'#ffeedd', k:0.6, e:0.5, anim:'none'}, build(){
   const g = new THREE.Group(), B = mkB(), D = PD.ny1290;
   const G = {c:'#2d3337', m:1, fh:3.9, cw:1.5, lc:'#ffeedd', lk:0.45}, M = {c:'#454c51', m:0}, SB = {c:'#383e43', m:0};
   curtain(B, D, {G, M, R:RF, C:M, SB, sp:1.5, mw:0.18, fh:3.9, bh:0.9, ch:1.2, gh:7, LB:LOBBY});
@@ -897,7 +903,7 @@ place('ny1290');
 // 44 floors (enwiki infobox). Dark glass tower (target note). Tiers from the OSM parts (the 175 m square tower drawn to the verified
 // 182.9 m roof, the 175-180 m penthouse scaled with it). Dark glass in a dark grid (photos; not verified).
 LANDMARKS.ny1166 = {zh:'美洲大道1166号', en:'1166 Avenue of the Americas', cat:'new', r:42, h:183,
-  lt:{m:1, c:'#ffeedd', k:0.6, e:0.5}, build(){
+  lt:{m:1, c:'#ffeedd', k:0.6, e:0.5, anim:'none'}, build(){
   const g = new THREE.Group(), B = mkB(), D = PD.ny1166.map(p => p[1] === 175 ? [0, 176.5, p[2]] : [176.5, 182.9, p[2]]);
   const G = {c:'#2a2f33', m:1, fh:3.9, cw:1.5, lc:'#ffeedd', lk:0.45}, M = {c:'#1a1d20', m:0}, SB = {c:'#22262a', m:0};
   curtain(B, D, {G, M, R:RF, C:M, SB, sp:1.5, mw:0.22, fh:3.9, bh:0.8, ch:1.2, gh:8, LB:LOBBY});
@@ -908,7 +914,7 @@ place('ny1166');
 // Bryant Park: roof 192.0 m, 41 floors (enwiki infobox). Reclad glass tower (target note). Tiers from the OSM parts (the 181 m block, the
 // 192 m west section, the 12 m corner wings). Clear blue-grey glass (photos; not verified). Night: lit offices.
 LANDMARKS.nysalesforce = {zh:'纽约Salesforce大厦', en:'Salesforce Tower (New York)', cat:'new', r:42, h:192,
-  lt:{m:1, c:'#e6f0ff', k:0.65, e:0.5}, build(){
+  lt:{m:1, c:'#e6f0ff', k:0.65, e:0.5, anim:'none'}, build(){
   const g = new THREE.Group(), B = mkB(), D = PD.nysalesforce;
   const G = {c:'#6a8296', m:1, fh:4.2, cw:1.52, lc:'#e6f0ff', lk:0.5}, M = {c:'#c7ced4', m:0, lk:0.2}, SB = {c:'#a2adb6', m:0};
   curtain(B, D, {G, M, R:RF, C:M, SB, sp:1.52, mw:0.1, fh:4.2, bh:0.25, ch:0.9, gh:7, LB:LOBBY});
@@ -919,7 +925,7 @@ place('nysalesforce');
 // (enwiki infobox). Glass tower with stepped vertical fins (target note). Tiers from the OSM parts: the 200 / 204 / 208 m stepped
 // slabs, the 102-118 m west and end blocks, the thin 115 / 193 m fins at the steps, the 20-25 m base. Night: lit offices.
 LANDMARKS.nyrandomhouse = {zh:'兰登书屋大厦', en:'Random House Tower', cat:'new', r:45, h:208.5,
-  lt:{m:1, c:'#e8f0ff', k:0.65, e:0.5}, build(){
+  lt:{m:1, c:'#e8f0ff', k:0.65, e:0.5, anim:'none'}, build(){
   const g = new THREE.Group(), B = mkB(), D = PD.nyrandomhouse.map(p => [p[0], p[1] === 208 ? 208.5 : p[1], p[2]]);
   const G = {c:'#5d7487', m:1, fh:4.0, cw:1.52, lc:'#e8f0ff', lk:0.5}, M = {c:'#c3c9ce', m:0, lk:0.2}, SB = {c:'#9aa5ae', m:0};
   const fin = p => (bbox(p[2])[1] - bbox(p[2])[0]) < 3;
@@ -933,7 +939,7 @@ place('nyrandomhouse');
 // 200 m pieces), the long east-west wings stepping 90 / 150 / 200 m, the 15-22 m base; the dome on the 226-245 m octagon rings with the
 // eight ribs (238-246 m) and the spire to 248.1 m. Cladding colour from photos (light stone-coloured; not verified).
 LANDMARKS.nycityspire = {zh:'城市尖顶大厦', en:'CitySpire', cat:'new', r:49, h:248,
-  lt:{m:1, c:'#fff0dc', k:0.65, e:0.5}, build(){
+  lt:{m:1, c:'#fff0dc', k:0.65, e:0.5, anim:'none'}, build(){
   const g = new THREE.Group(), B = mkB(), D = PD.nycityspire.filter(p => (p[0] === 0 || p[0] === 22 || p[0] === 150) && bbox(p[2])[3] < 30);
   const W = {c:'#cfc7b8', m:0, lc:'#fff0dc', lk:0.25}, SP = {c:'#a49b8b', m:1, fh:3.3, cw:1.5}, GL = {c:'#3e4549', m:1, fh:3.3, cw:1.5, lc:'#fff0dc', lk:0.45};
   const CU = {c:'#6c8a78', m:0, lc:'#d8f0e2', lk:0.45}, CUD = {c:'#4c6457', m:0};
@@ -951,19 +957,20 @@ LANDMARKS.nycityspire = {zh:'城市尖顶大厦', en:'CitySpire', cat:'new', r:4
 place('nycityspire');
 // the through-block arcade wing of CitySpire to 55th Street (OSM part w266804737, 22 m), its own key so that the tower's hull keeps
 // clear of the 55 m neighbour beside it
-LANDMARKS.nycityspire_b = {zh:'城市尖顶大厦南翼', en:'CitySpire (south wing)', cat:'new', r:24, h:22, label:false,
-  lt:{m:1, c:'#fff0dc', k:0.65, e:0.5}, build(){
-  const g = new THREE.Group(), B = mkB(), D = PD.nycityspire.filter(p => p[1] === 22 && bbox(p[2])[3] > 30);
+const CSB = PD.nycityspire.filter(p => p[1] === 22 && bbox(p[2])[3] > 30), CSC = cent(CSB[0][2]);
+LANDMARKS.nycityspire_b = {zh:'城市尖顶大厦南翼', en:'CitySpire (south wing)', cat:'new', r:17, h:22, label:false,
+  lt:{m:1, c:'#fff0dc', k:0.65, e:0.5, anim:'none'}, build(){
+  const g = new THREE.Group(), B = mkB(), D = CSB.map(p => [p[0], p[1], shiftP(p[2], CSC[0], CSC[1])]);
   tiers(B, D, {W:{c:'#cfc7b8', m:0, lk:0.12}, SP:{c:'#a49b8b', m:1, fh:3.3, cw:1.5}, GL:{c:'#3e4549', m:1, fh:3.3, cw:1.5, lc:'#fff0dc', lk:0.45}, R:RF, sp:1.5, ww:0.95, fh:3.3, wh:2.0, gh:6, top:1.0, minL:1.2, co:0.12, ch:0.6});
   B.flush(g); return g; }};
-SG_PLACES.push({type:'nycityspire_b', lat:PL.nycityspire[0], lon:PL.nycityspire[1], rot:PL.nycityspire[2]});
+subPlace('nycityspire_b', 'nycityspire', CSC[0], CSC[1]);
 
 // Metropolitan Tower (146 West 57th Street; Schuman, Lichtenstein, Claman & Efron, 1985): roof 218.2 m, 68 floors (enwiki infobox).
 // Black-glass tower on 57th Street, a triangle above a rectangular base (target note). Tiers from the OSM parts: the 218 m triangular
 // tower (west and south faces square to the grid, the long face on the north-east diagonal), the 60 / 65 m base filling the rest of
 // the rectangle and the 40 m strip on 57th Street. Night: lit apartments.
 LANDMARKS.nymettower = {zh:'大都会大厦', en:'Metropolitan Tower', cat:'new', r:31, h:218,
-  lt:{m:1, c:'#ffe8cc', k:0.6, e:0.5}, build(){
+  lt:{m:1, c:'#ffe8cc', k:0.6, e:0.5, anim:'none'}, build(){
   const g = new THREE.Group(), B = mkB(), D = PD.nymettower.map(p => [p[0], p[1] === 218 ? 218.2 : p[1], p[2]]);
   const G = {c:'#1f2326', m:1, fh:3.2, cw:1.5, lc:'#ffe8cc', lk:0.45}, M = {c:'#111315', m:0}, SB = {c:'#181b1d', m:0};
   curtain(B, D, {G, M, R:RF, C:M, SB, sp:1.5, mw:0.08, fh:3.2, bh:0.25, ch:1.2, gh:7, LB:LOBBY});
@@ -995,7 +1002,7 @@ place('nymad');
 // Tall glass residential tower (target note). Tiers from the OSM parts: the 206 m tower (two offset slabs joined in an S / Z plan) on the
 // 12 / 15 m podium. Glass colours from photos (dark blue-grey with lighter grey bands; not verified). Night: lit apartments.
 LANDMARKS.nysky = {zh:'天空大厦', en:'Sky', cat:'new', r:89, h:206,
-  lt:{m:1, c:'#ffe6c8', k:0.6, e:0.5}, build(){
+  lt:{m:1, c:'#ffe6c8', k:0.6, e:0.5, anim:'none'}, build(){
   const g = new THREE.Group(), B = mkB(), D = PD.nysky;
   const G = {c:'#3f5363', m:1, fh:3.0, cw:1.5, lc:'#ffe6c8', lk:0.45}, M = {c:'#9ea8b0', m:0, lk:0.15}, SB = {c:'#7f8b95', m:0};
   curtain(B, D, {G, M, R:RF, C:M, SB, sp:1.5, mw:0.1, fh:3.0, bh:0.35, ch:1.0, gh:6, LB:LOBBY});
@@ -1011,7 +1018,7 @@ place('nysky');
 // parts of the relation r2438875: each tower a stepped cluster (140 / 150 / 170 / 186 / 189 m wings round the 199 m core; the east
 // core's 205 m data top is drawn at the verified 199 m), on the 25 m podium with the 43.6 m block. Night: lit apartments.
 LANDMARKS.nysilvertowers = {zh:'银塔', en:'Silver Towers', cat:'new', r:54, h:199,
-  lt:{m:1, c:'#ffe8cc', k:0.6, e:0.5}, build(){
+  lt:{m:1, c:'#ffe8cc', k:0.6, e:0.5, anim:'none'}, build(){
   const g = new THREE.Group(), B = mkB(), D = PD.nysilvertowers.map(p => [p[0], p[1] === 205 ? 199 : p[1], p[2]]);
   const G = {c:'#8e9aa3', m:1, fh:3.3, cw:1.5, lc:'#ffe8cc', lk:0.45}, M = {c:'#c9d0d5', m:0, lk:0.2}, SB = {c:'#aab3ba', m:0};
   curtain(B, D, {G, M, R:RF, C:M, SB, sp:1.5, mw:0.1, fh:3.3, bh:0.3, ch:0.9, gh:6, LB:LOBBY});
@@ -1027,7 +1034,7 @@ place('nysilvertowers');
 // OSM part tops (55 / 13-15 m); the surface steps down in storey-high terraces (glass risers, pale terraces) toward the south-west,
 // the north and east walls vertical in steel. A simplification: the courtyard is not carved out (its shape is not in the data).
 LANDMARKS.nyvia57 = {zh:'西57街VIA', en:'Via 57 West', cat:'new', r:86, h:142,
-  lt:{m:1, c:'#ffe8cc', k:0.6, e:0.5}, build(){
+  lt:{m:1, c:'#ffe8cc', k:0.6, e:0.5, anim:'none'}, build(){
   const g = new THREE.Group(), B = mkB();
   const XW = -75.2, XE = 76.0, ZN = -30.2, ZS = 29.6, hNW = 13, hNE = 142.3, hSW = 13, hSE = 55, FH = 3.2, NZ = 24;
   const H = (x, z) => { const u = (x - XW)/(XE - XW), v = (z - ZN)/(ZS - ZN); return lerp(lerp(hNW, hNE, u), lerp(hSW, hSE, u), v); };
@@ -1076,10 +1083,10 @@ function mpTower(D, low){ return function(){
   tiers(B, D, {W, SP, GL, R:RF, C:W, SH:SHOPG, sp:2.4, ww:1.3, fh:2.75, wh:1.6, gh:5, top:1.0, minL:1.8, co:0.15, ch:0.7});
   if (low) fillB(B, [[0, 3.5, low]], {W:{c:'#8f8a80', m:0, lk:0.1}});
   B.flush(g); return g; }; }
-LANDMARKS.nymanhattanplaza = {zh:'曼哈顿广场', en:'Manhattan Plaza', cat:'new', r:42, h:130.5,
-  lt:{m:1, c:'#ffe4c0', k:0.6, e:0.55}, build:mpTower(PD.nymanhattanplaza, [[30.4,30.8],[34.2,25.3],[33.7,3.0],[17.8,4.1],[17.6,5.9],[12.7,6.0],[12.7,1.8],[-1.3,1.7],[-3.1,3.7],[-3.1,9.4],[-1.0,9.4],[-1.1,17.6],[0.9,17.7],[1.0,23.1],[-0.9,23.0],[-0.9,31.0]])};
+LANDMARKS.nymanhattanplaza = {zh:'曼哈顿广场', en:'Manhattan Plaza', cat:'new', r:44, h:130.5,
+  lt:{m:1, c:'#ffe4c0', k:0.6, e:0.55, anim:'none'}, build:mpTower(PD.nymanhattanplaza, [[30.4,30.8],[34.2,25.3],[33.7,3.0],[17.8,4.1],[17.6,5.9],[12.7,6.0],[12.7,1.8],[-1.3,1.7],[-3.1,3.7],[-3.1,9.4],[-1.0,9.4],[-1.1,17.6],[0.9,17.7],[1.0,23.1],[-0.9,23.0],[-0.9,31.0]])};
 place('nymanhattanplaza');
 LANDMARKS.nymanhattanplaza_b = {zh:'曼哈顿广场二号楼', en:'Manhattan Plaza (west tower)', cat:'new', r:42, h:133.7, label:false,
-  lt:{m:1, c:'#ffe4c0', k:0.6, e:0.55}, build:mpTower(PD.nymanhattanplaza_b)};
+  lt:{m:1, c:'#ffe4c0', k:0.6, e:0.55, anim:'none'}, build:mpTower(PD.nymanhattanplaza_b)};
 place('nymanhattanplaza_b');
 }

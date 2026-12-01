@@ -471,4 +471,153 @@ defH('tyyasuda', '东京大学安田讲堂', 'Yasuda Auditorium (University of T
     boxO(B.p(ST), ob, u1, u1 + 0.5, -vP - 0.2, vP + 0.2, 6.3, 6.6); boxO(B.p(ST2), ob, u1, u1 + 0.6, -vP - 0.6, vP + 0.6, 0, yB);
     balP(B.p(ST), ob.p(u1 + 0.35, vP), ob.p(u1 + 0.35, -vP), 6.6, 0.9, 0.45); }
 });
+
+// subdivide every edge of P into pieces of at most `mx` metres (corners kept)
+const subdivP = (P, mx) => { const o = []; for (let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length], n = Math.max(1, Math.ceil(Math.hypot(b[0]-a[0], b[1]-a[1])/mx));
+  for (let k = 0; k < n; k++) o.push([a[0] + (b[0]-a[0])*k/n, a[1] + (b[1]-a[1])*k/n]); } return o; };
+// distance from p to the nearest vertex of the corner list C
+const dCorner = (C, p) => C.reduce((m, c) => Math.min(m, Math.hypot(p[0] - c[0], p[1] - c[1])), 1e9);
+
+// =====================================================================================================================
+// ★ Tokyo Bunka Kaikan (1961; Maekawa Kunio — Maekawa Associates, built by Shimizu; large hall 2,303 seats, small hall 649; the huge
+// concrete eave (大庇) that wraps the building; walls of special precast concrete panels with crushed marble: BELCA award sheet,
+// ja.wikipedia). OSM r5419119 and its building:part set (mapper heights, not verified): the 87 x 81 m base block (7 m), the inner
+// body (10 m), the hexagonal large-hall auditorium (15 m) with its stage house projecting at the west corner (24 m), the small hall
+// at the east (21 m with a 9 m skillion roof). Modelled: a glazed foyer recessed under the great eave on the two faces toward the
+// park plaza and the National Museum of Western Art (north-east and east-south-east), panel walls elsewhere; the eave as a deep
+// concave concrete fascia whose upper edge flares outward and turns up toward the corners; the large hall's curved roof, the stage
+// house, and the small hall's tilted roof. Eave heights (soffit ~6.2 m, top ~10 m), the corner up-turn and the direction in which the
+// small hall roof rises are estimates.
+// =====================================================================================================================
+defT('tybunkakaikan', '东京文化会馆', 'Tokyo Bunka Kaikan', 24, 76, {m:0, c:'#ffe0b4', k:0.8, e:0.4}, (B, d) => {
+  const part = t => d.p.find(p => p[1] === t)[2];
+  const Pb = part(7), Pm = part(10), Ph = part(15), Ps = part(24), Pq = part(21), ob = obE(Pb);
+  const CON = STN('#c8c1b3', 0.5), CON2 = STN('#b1aa9c', 0.42), PC = STN('#8c8378', 0.32), PC2 = STN('#7c7468', 0.3), RFc = {c:'#6f6c66', m:0, lk:0.1};
+  const FOY = {c:'#3f3a33', glow:'#ffd29a', gk:0.8}, MUL = {c:'#2d2d2c', m:0, lk:0.1};
+  fndP(B, d.o, d); fndP(B, OUT(Pb, 1.6), d);
+  // foyer faces: those of the base block whose outward normal points to the plaza / Western Art (north-east) or the park exit (east)
+  const foyE = i => { const [nx, nz] = outN(Pb, i); return (nx*0.45 - nz*0.89 > 0.6) || (nx*0.87 + nz*0.49 > 0.6); };
+  const Wl = IN(Pb, 3.2);
+  prismP(B.p(PC), Wl, 0.3, 6.4, true);
+  floorsE(B.p(FOY), Wl, 0.45, 6.2, 99, 5.75, 0.08, foyE);
+  mullP(B.p(MUL), Wl, 0.4, 6.2, 2.4, 0.12, 0.12, foyE);
+  mullP(B.p(PC2), Wl, 0.4, 6.2, 3.0, 0.5, 0.04, i => !foyE(i), 0.25);
+  // perimeter columns under the eave on the foyer faces, and the forecourt slab
+  for (let i = 0; i < Pb.length; i++){ if (!foyE(i)) continue; const [a, b] = EP(IN(Pb, 1.4), i), L = Math.hypot(b[0]-a[0], b[1]-a[1]), n = Math.round(L/9.6);
+    for (let k = 1; k < n; k++){ const t = k/n; segP(B.p(CON), [a[0] + (b[0]-a[0])*t, 0.3, a[1] + (b[1]-a[1])*t], [a[0] + (b[0]-a[0])*t, 6.3, a[1] + (b[1]-a[1])*t], 0.42, 8); } }
+  prismP(B.p(CON2), OUT(Pb, 1.2), 0, 0.3);
+  // ---- the great eave: soffit, a concave fascia flaring outward, the top edge turning up toward the corners
+  const C = Pb, Q = subdivP(Pb, 3.0), kick = (i, p, y) => y > 8.9 ? 1.25*Math.pow(1 - Math.min(1, dCorner(C, p)/18), 2)*(y - 8.9)/1.1 : 0;
+  const rings = profRings(Q, [[6.2, -0.4], [6.9, 0.0], [7.7, 0.35], [8.5, 0.75], [9.3, 1.25], [10.0, 1.75]], kick);
+  loftP(B.p(CON), rings, false);
+  { const top = rings[rings.length - 1], inn = IN(Q, 0.6).map((p, i) => [p[0], top[i][1] - 0.2, p[1]]);
+    for (let i = 0; i < Q.length; i++){ const j = (i + 1) % Q.length; quadP(B.p(CON2), top[i], top[j], inn[j], inn[i]); } }
+  flatP(B.p(CON2), IN(Pb, 0.4), 6.2);                                           // soffit
+  bandsP(B.p(CON2), OUT(Pb, 0.05), 6.2, 9.0, 1.4, 0.06, 0.02);                   // board-marked lines on the fascia
+  flatP(B.p(RFc), IN(Pb, 0.6), 9.75);
+  // inner body rising a little above the eave (roof terraces, rehearsal rooms)
+  prismP(B.p(PC), Pm, 9.6, 10.9); prismP(B.p(CON), OUT(Pm, 0.2), 10.6, 11.1, true);
+  // ---- the large hall: hexagonal auditorium walls to 13 m and a gently curved roof to 15 m; its stage house to 24 m
+  prismP(B.p(PC), Ph, 9.6, 13.0, true);
+  loftP(B.p(RFc), profRings(Ph, [[13.0, 0], [13.9, -2.6], [14.5, -5.4], [14.9, -8.6]]), false); flatP(B.p(RFc), IN(Ph, 8.6), 14.9);
+  prismP(B.p(CON), OUT(Ph, 0.2), 12.7, 13.2, true);
+  prismP(B.p(PC), Ps, 0.3, 24.0); mullP(B.p(PC2), Ps, 0.3, 23.4, 3.2, 0.45, 0.04, null, 0.3);
+  prismP(B.p(CON), OUT(Ps, 0.25), 23.2, 24.2, true); flatP(B.p(RFc), Ps, 24.05);
+  // ---- the small hall: walls to 12 m, a single tilted roof plane rising 9 m toward the north-east
+  { const c = cenP(Pq), dir = [0.45, -0.89]; let lo = 1e9, hi = -1e9; for (const p of Pq){ const t = (p[0] - c[0])*dir[0] + (p[1] - c[1])*dir[1]; lo = Math.min(lo, t); hi = Math.max(hi, t); }
+    const yR = (x, z) => 12 + 9*(((x - c[0])*dir[0] + (z - c[1])*dir[1]) - lo)/(hi - lo);
+    prismP(B.p(PC), Pq, 9.6, yR); prismP(B.p(CON), OUT(Pq, 0.2), (x, z) => yR(x, z) - 0.5, (x, z) => yR(x, z) + 0.2, true);
+    mullP(B.p(PC2), Pq, 9.6, 12, 3.0, 0.4, 0.04, null, 0.25); }
+});
+
+// =====================================================================================================================
+// ★ National Museum of Nature and Science, Japan Gallery (former Tokyo Science Museum main building; completed 1931 — the sources
+// give Dec 1930 / Sep 1931; Ministry of Education Building Section, engineer Kasuya Kenzō; neo-Renaissance; reinforced concrete, 3
+// storeys, partly 4, 1 basement; aeroplane-shaped plan; front central tower block and a rooftop equatorial observatory; a dome over
+// the central hall with stained glass by the Ogawa Sanchi studio: bunka.go.jp heritage DB 旧東京科学博物館本館, ja.wikipedia).
+// OSM w152340253 (2255 m²; height tag 23.3 m, mapper value, taken as the top of the dome). The plan in its own frame: the "wings" are
+// the 84 m bar running north–south with rounded (apsidal) ends, the "nose" the entrance block projecting west, the fuselage and the
+// tail plane the east part. Modelled: a rusticated ground floor, regular bays of tall windows between pilasters on the upper
+// floors, string course, a strong cornice and attic; the crossing raised as a lantern block carrying a drum and a ribbed dome; a
+// small observatory dome on the tail roof. Cornice (~15.5 m), the crossing (~19 m) and the colours are estimates from photographs.
+// =====================================================================================================================
+defH('tykahaku', '国立科学博物馆日本馆', 'National Museum of Nature and Science (Japan Gallery)', 24, 48, {m:0, c:'#ffe2b6', k:0.95, e:0.45, anim:'breathe'}, (B, d) => {
+  const P = d.o, ob = obE(P, 29.7*DEG);
+  const WL = STN('#d9cdb2', 0.5), WL2 = STN('#c5b89c', 0.46), TR = STN('#e9e1cf', 0.55), RFc = {c:'#7a7770', m:0, lk:0.1}, DM = {c:'#7f8e86', m:0, lk:0.22}, DM2 = {c:'#6c7a72', m:0, lk:0.2};
+  const WG = WINW, DK = {c:'#2b2723', m:0, lk:0.05};
+  const yB = 1.3, yG = 5.4, yC = 15.4, yA = 16.9;
+  fndP(B, P, d);
+  // body: granite-like base, rusticated ground floor (banded), upper walls, string course, cornice and attic parapet
+  prismP(B.p(WL2), OUT(P, 0.25), 0, yB, true);
+  prismP(B.p(WL2), P, yB, yG, true); bandsP(B.p(WL), P, yB, yG, 0.62, 0.1, 0.05);
+  prismP(B.p(WL), P, yG, yC, true);
+  prismP(B.p(TR), OUT(P, 0.25), yG - 0.1, yG + 0.45, true);
+  prismP(B.p(TR), OUT(P, 0.55), yC - 0.5, yC + 0.15, true); prismP(B.p(TR), OUT(P, 0.3), yC - 1.1, yC - 0.5, true);
+  prismP(B.p(WL), P, yC + 0.15, yA, true); prismP(B.p(TR), OUT(P, 0.12), yA - 0.25, yA, true);
+  flatP(B.p(RFc), IN(P, 0.3), yA - 0.6);
+  // windows: ground floor, then tall paired upper windows (2nd and 3rd floors) in 3.6 m bays, pilasters between the bays
+  winsP(B.p(WG), P, 2.0, yG - 0.4, 99, 3.6, 1.4, 2.6, 0.07);
+  winsP(B.p(WG), P, 6.4, 9.8, 99, 3.6, 1.5, 3.2, 0.07);
+  winsP(B.p(WG), P, 10.9, 14.0, 99, 3.6, 1.5, 2.9, 0.07);
+  mullP(B.p(TR), P, yG + 0.45, yC - 1.1, 3.6, 0.55, 0.12, null, 0.25);
+  // ---- the nose (west entrance block): three arched openings on the front, a raised attic with a stepped centre
+  { const uF = -32.3 - 0.1;
+    for (const v of [-4.0, 0, 4.0]) archOpen(B.p(DK), B.p(TR), ob, uF, v, 2.4, yB, 3.7, 'r', -1);
+    boxO(B.p(TR), ob, -32.9, -32.2, -6.2, 6.0, yB, yB + 0.3);
+    prismP(B.p(WL), ob.rect(-32.2, -24.5, -6.5, 6.5), yA, yA + 1.6); prismP(B.p(TR), OUT(ob.rect(-32.2, -24.5, -6.5, 6.5), 0.2), yA + 1.3, yA + 1.75, false); }
+  // ---- the central crossing: a lantern block rising above the roofs, a drum with windows and the ribbed dome to 23.3 m
+  { const X = ob.rect(-15.7, -2.0, -8.0, 8.0), yX = 18.2, c = ob.p(-8.85, 0.1);
+    prismP(B.p(WL), X, yA - 0.6, yX); prismP(B.p(TR), OUT(X, 0.3), yX - 0.6, yX + 0.1, false);
+    winsP(B.p(WG), X, yA + 0.2, yX - 0.9, 99, 2.6, 1.0, 1.4, 0.07);
+    const rD = 5.2; prismP(B.p(WL2), circP(c, rD, 16), yX, yX + 1.4); prismP(B.p(TR), circP(c, rD + 0.25, 16), yX + 1.3, yX + 1.6);
+    domeP(B.p(DM), c, yX + 1.6, rD, 3.2, 16, 6);
+    for (let i = 0; i < 16; i += 2){ const a = i/16*TAU; segP(B.p(DM2), [c[0] + Math.cos(a)*rD, yX + 1.6, c[1] + Math.sin(a)*rD], [c[0] + Math.cos(a)*0.9, yX + 4.7, c[1] + Math.sin(a)*0.9], 0.12, 3); }
+    prismP(B.p(TR), circP(c, 0.9, 8), yX + 4.6, yX + 4.85); domeP(B.p(DM2), c, yX + 4.85, 0.7, 0.25, 8, 3); }
+  // ---- the tail-roof observatory: a small round room with a hemispherical dome
+  { const c = ob.p(24.5, 0.5); prismP(B.p(WL), circP(c, 2.6, 12), yA - 0.6, yA + 2.2); domeP(B.p({c:'#c9cbc8', m:0, lk:0.3}), c, yA + 2.2, 2.6, 2.4, 12, 4); }
+  // rounded wing ends: emphasise the apses with a stone band
+  for (const s of [-1, 1]){ const c = ob.p(-8.9, s*36.4); prismP(B.p(TR), circP(c, 6.6, 14).filter(p => s*ob.loc(p[0], p[1])[1] > 36.0), yC - 1.1, yC - 0.5, true); }
+});
+
+// =====================================================================================================================
+// ★ Bunkyo Civic Center (Bunkyo City Office; completed 1994 (OSM start_date 1994-11); Nikken Sekkei (en.wikipedia); 28 floors above
+// ground and 4 below, 142 m (tabi-mag.jp, en.wikipedia text; the en.wikipedia infobox and the OSM tag give 146 m — taken here as the
+// top of the rooftop structures); the 25th-floor observation lounge 105 m above the ground on the east, west and north sides with a
+// restaurant on the south (tabi-mag.jp, Bunkyo City floor guide); the Civic Hall (large hall 1F north, small hall 2F south) in the
+// lower floors). OSM w322358860, a 65 x 39 m slab long north–south with a 3 m bay on the west face. Modelled: a two-storey glazed
+// base for the halls and lobby, the shaft in pale grey panels with a regular punched-window grid and recessed full-height glass
+// strips at the centre of the long faces, the observation floor as a continuous glass band, the upper floors and a louvred
+// crown to 142 m with masts to 146 m. Facade details are approximate (from photographs).
+// =====================================================================================================================
+defT('tybunkyocivic', '文京Civic Center', 'Bunkyo Civic Center', 146, 42, {m:1, c:'#fff0d8', k:0.6}, (B, d) => {
+  const P = d.o, ob = obE(P, -90.88*DEG), hu = ob.L/2, hv = ob.W/2;
+  const PAN = STN('#c9cccd', 0.38), PAN2 = STN('#aeb2b4', 0.34), GLd = GL('#405060'), GLo = {c:'#33424e', glow:'#fff1d6', gk:0.75}, WG = GL('#3a4651');
+  const yL = 10.5, yO0 = 103.6, yO1 = 110.2, yU = 124.0, yR = 142.0;
+  fndP(B, P, d);
+  // base: glazed two-storey hall / lobby floors behind a colonnade line, granite plinth
+  prismP(B.p(STN('#8f8d88', 0.3)), OUT(P, 0.4), 0, 0.4);
+  prismP(B.p(LOBBY), IN(P, 1.6), 0.3, yL, true); flatP(B.p(PAN2), P, yL - 0.05);
+  mullP(B.p(PAN), P, 0.3, yL, 4.8, 0.9, -0.2, null, 0.9);
+  bandsP(B.p(PAN2), IN(P, 1.6), 0.3, yL, 5.2, 0.6, 0.05);
+  // shaft: panels with punched windows every floor (4.15 m), deep column lines, and the central glass strips on the long faces
+  const fh = (yO0 - yL)/22;
+  prismP(B.p(PAN), P, yL, yO0, true);
+  winsP(B.p(WG), P, yL + 0.9, yO0 - 0.6, fh, 2.4, 1.7, 2.3, 0.07);
+  mullP(B.p(PAN2), P, yL, yO0, 7.2, 0.7, 0.0, null, 0.45);
+  for (const s of [-1, 1]){ const vF = s*(hv + 0.05);
+    boxO(B.p(GLd), ob, -4.2, 4.2, vF - (s > 0 ? 0.3 : -0.3), vF + (s > 0 ? 0.05 : -0.05) * 1, yL, yU);
+    for (let y = yL + fh; y < yU; y += fh) boxO(B.p(PAN2), ob, -4.2, 4.2, vF - 0.32*s - 0.05, vF + 0.12*s, y, y + 0.35); }
+  // the observation floor: continuous glass band, slab edges
+  prismP(B.p(GLo), OUT(P, 0.15), yO0, yO1, true);
+  prismP(B.p(PAN2), OUT(P, 0.3), yO0 - 0.6, yO0, true); prismP(B.p(PAN2), OUT(P, 0.3), yO1, yO1 + 0.6, true);
+  mullP(B.p(PAN), OUT(P, 0.15), yO0, yO1, 3.6, 0.18, 0.04);
+  // upper floors and the crown
+  prismP(B.p(PAN), P, yO1 + 0.6, yU, true); winsP(B.p(WG), P, yO1 + 1.6, yU - 0.6, 4.4, 2.4, 1.7, 2.4, 0.07);
+  mullP(B.p(PAN2), P, yO1 + 0.6, yU, 7.2, 0.7, 0.0, null, 0.45);
+  prismP(B.p(PAN2), OUT(P, 0.35), yU - 0.2, yU + 0.8, true);
+  const T = IN(P, 1.8); prismP(B.p(ALU2), T, yU + 0.8, yR - 1.2, true); mullP(B.p(ALU), T, yU + 0.8, yR - 1.2, 1.4, 0.16, 0.03);
+  prismP(B.p(PAN), OUT(T, 0.2), yR - 1.2, yR, true); flatP(B.p(ROOF), T, yR - 0.4);
+  for (const u of [-hu*0.45, hu*0.45]){ const q = ob.p(u, 0); segP(B.p(ALU2), [q[0], yR - 0.4, q[1]], [q[0], 146, q[1]], 0.22, 6); boxP(B.p(RED), 0.5, 0.6, 0.5, q[0], 145.4, q[1], 0); }
+  aviP(B, T, yR);
+});
 }

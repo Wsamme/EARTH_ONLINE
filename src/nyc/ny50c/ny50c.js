@@ -300,7 +300,7 @@ LANDMARKS.ny111eighth = {zh:'第八大道111号', en:'111 Eighth Avenue', cat:'o
   const g = new THREE.Group(), B = mkB(), D = FD.ny111eighth;
   const brick = {c:'#bba68a', m:1, fh:4.9, cw:2.2}, pier = {c:'#a99377', m:0, lk:0.6}, win = {c:'#454a4f', m:1, fh:4.9, cw:2.2}, lime = {c:'#d7cfbe', m:0, lk:0.8};
   const gran = {c:'#8d8a85', m:0, lk:0.5}, tc = {c:'#cdbb9c', m:0, lk:0.8}, lob = {c:'#3d3b38', glow:'#ffe2b8', gk:0.4}, roof = {c:'#77736c', m:0, lk:0.2};
-  stackP(B, D.st, {wall:brick, roof, strip:{sp:3.2, ww:2.2, y0:1.0, yt:1.0}, stripM:win, band:{fh:4.9, bh:0.9, off:0.09}, bandM:brick,
+  stackP(B, D.st, {wall:brick, roof, strip:{sp:3.2, ww:1.7, y0:1.0, yt:1.0}, stripM:win, band:{fh:4.9, bh:1.1, off:0.09}, bandM:brick,
     cop:{h:1.0, out:0.3}, copM:tc, wy0:10.2, minE:3.5});
   const L = cleanP(D.st[0][2][0][0]);
   // granite base and the two limestone storeys with shop windows and loading bays
@@ -308,9 +308,126 @@ LANDMARKS.ny111eighth = {zh:'第八大道111号', en:'111 Eighth Avenue', cat:'o
   winsP(B.p(lob), offP(L, -0.12), 1.8, 9.0, 8.0, 6.4, 5.0, 3.8, 0.06); winsP(B.p(win), offP(L, -0.12), 6.6, 9.4, 8.0, 6.4, 5.0, 2.4, 0.08);
   // brick piers every second bay up the long fronts (to the edge-tier tops) and the terracotta finials along the copings
   mullP(B.p(pier), L, 10.2, 40.4, 6.4, 0.9, 0, i => edgeF(L, i).L > 30, 0.35);
-  for (const [y0, y1, rings] of D.st) if (y1 >= 56) for (const [R] of rings){ const P = cleanP(R, 0.4);
+  for (const [y0, y1, rings] of D.st) if (y1 >= 68) for (const [R] of rings){ const P = cleanP(R, 0.4);
     for (const p of P){ boxP(B.p(tc), 0.9, 1.8, 0.9, p[0], y1, p[1]); pinP(B.p(tc), p[0], y1 + 1.8, p[1], 0.7, 1.4); } }
   B.flush(g);
   return g; }};
 place('ny111eighth');
+
+// ===== American Copper Buildings / The Copper (SHoP Architects for JDS, 2014-18), 626 First Avenue: two residential towers on the
+// former Kips Bay Generating Station lot, the West Tower 540 ft (164.6 m, 48 floors) and the East Tower 470 ft (143.3 m) (enwiki);
+// north and south elevations clad in copper (staggered panels in patterns that radiate from the sky bridge), east and west
+// elevations floor-to-ceiling glass; the towers are shaped to appear to bend towards each other ("dance"); a three-storey glass
+// sky bridge (floors 27-29, 100 ft long, glass with an aluminium mesh interlayer that reads as opaque) links them, private terraces
+// on its roof; the copper starts about 20 ft (6 m) above the ground (enwiki). Plans, roof and bridge levels = the OSM parts (West
+// 154 m + roof box 164.7 m, East 132.5 m + roof box 143.1 m, bridge 82-93.6 m). The size of the bend (4.5 m at the bridge, easing
+// out 40 m below and 30 m above it) is an estimate from photos. Night: lit flats, the bridge glowing.
+// Frame: rot -29 deg; the West Tower at -x / -z, the East Tower at +x / +z, -z = 36th Street, +z = 35th Street, +x = the FDR Drive.
+LANDMARKS.nycopper = {zh:'美国铜楼', en:'American Copper Buildings', cat:'new', r:62, h:164.6,
+  lt:{m:1, c:'#ffe9cf', k:0.5}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.nycopper;
+  const cu = {c:'#9a5c3e', m:1, fh:3.05, cw:1.6}, cu2 = {c:'#7c4a33', m:0, lk:0.5}, cu3 = {c:'#b0714d', m:0, lk:0.5};
+  const gl = {c:'#5c6a72', m:1, fh:3.05, cw:1.5}, mul = {c:'#3a3f43', m:0, lk:0.3}, brg = {c:'#8d9396', m:1, fh:3.8, cw:2.0, glow:'#ffe2bb', gk:0.18};
+  const lob = {c:'#3f4448', glow:'#fff0d8', gk:0.45}, stone = {c:'#9c968c', m:0, lk:0.4}, roof = {c:'#6c6a66', m:0, lk:0.2};
+  const YB0 = 82, YB1 = 93.6, A = 4.5;
+  // bend profile of a tower's inner (facing) end: 0 below YB0 - 40, A from YB0 to YB1, back to 0 at YB1 + 30
+  const bend = y => y <= YB0 - 40 ? 0 : y < YB0 ? A*(y - YB0 + 40)/40 : y <= YB1 ? A : y < YB1 + 30 ? A*(1 - (y - YB1)/30) : 0;
+  const YS = [0, 6, YB0 - 40, YB0, YB1, YB1 + 30];
+  function tower(x0, x1, z0, z1, H, sgn, mech, Hm){
+    // sgn = +1: the inner end is at x1 (West Tower), -1: at x0 (East Tower)
+    const ys = YS.concat([H]).filter(y => y <= H).sort((a, b) => a - b), sec = y => { const d = bend(y)*sgn; return sgn > 0 ? rectP(x0, x1 + d, z0, z1) : rectP(x0 + d, x1, z0, z1); };
+    for (let i = 0; i < ys.length - 1; i++){ const ya = Math.max(ys[i], 6), yb = ys[i + 1]; if (yb <= 6) continue;
+      const Pa = sec(ya), Pb = sec(yb);
+      // copper long faces (z0 / z1 = north / south), glass ends
+      const face = (i0, i1, mat) => quadP(B.p(mat), [Pa[i0][0], ya, Pa[i0][1]], [Pa[i1][0], ya, Pa[i1][1]], [Pb[i1][0], yb, Pb[i1][1]], [Pb[i0][0], yb, Pb[i0][1]]);
+      face(0, 1, cu); face(2, 3, cu); face(1, 2, gl); face(3, 0, gl); }
+    // glass ends: mullions every 1.5 m (straight part), floor bands; copper faces: staggered panel bands in two tones
+    for (let y = 6 + 3.05; y < H - 1; y += 3.05){ const P = sec(y); prismP(B.p(mul), offP(P, -0.05), y - 0.12, y + 0.12, true);
+      const k = Math.round((y - 6)/3.05);
+      for (const [za, s] of [[z0, -1], [z1, 1]]){ const xa = P[0][0], xb = P[1][0], L = xb - xa, n = Math.floor(L/3.2);
+        for (let j = 0; j < n; j++){ if ((j*7 + k*3) % 5 > 1) continue; const u = xa + (j + 0.5)*L/n, w = L/n*0.9;
+          quadP(B.p((j + k) % 2 ? cu2 : cu3), [u - w/2, y + 0.15, za + s*0.06], [u + w/2, y + 0.15, za + s*0.06], [u + w/2, y + 2.9, za + s*0.06], [u - w/2, y + 2.9, za + s*0.06]); } } }
+    { const P = sec(H); flatP(B.p(roof), P, H + 0.02); prismP(B.p(cu2), offP(P, -0.1), H - 1.2, H + 1.0, true); }
+    // the glass base below the copper (6 m) and the roof box
+    { const P = sec(0); prismP(B.p(lob), offP(P, 0.6), -5, 6.1); prismP(B.p(stone), offP(P, -0.05), 5.4, 6.4, true); mullP(B.p(mul), P, -5, 6, 4.5, 0.6, -0.3, null, 0.35); }
+    prismP(B.p(cu2), mech, H, Hm); flatP(B.p(roof), mech, Hm + 0.02); prismP(B.p(cu3), offP(mech, -0.15), Hm - 1.0, Hm + 0.4, true);
+  }
+  tower(-52.45, 1.95, -22.76, -4.44, 154, 1, cleanP(partT(D, 164.7)), 164.6);
+  tower(1.8, 47.5, 6.1, 26.5, 132.5, -1, cleanP(partT(D, 143.1)), 143.3);
+  // the sky bridge: three storeys between the facing ends, glass that reads opaque, terrace rail on top
+  { const BR = cleanP(partT(D, 93.6, 82)), Q = offP(BR, 0.3);
+    prismP(B.p(brg), Q, YB0, YB1); mullP(B.p(mul), Q, YB0, YB1, 1.5, 0.08, 0.02, null, 0.1); bandsP(B.p(mul), Q, YB0, YB1, 3.85, 0.2, 0.03);
+    prismP(B.p(mul), offP(Q, -0.1), YB1, YB1 + 1.1, true); }
+  B.flush(g);
+  return g; }};
+place('nycopper');
+
+// ===== Macy's Herald Square (R. H. Macy & Co. Store; De Lemos & Cordes 1901-02, one storey added 1910; Seventh Avenue section by
+// Robert D. Kohn 1922-24 with later additions): almost the whole block between Broadway, Seventh Avenue, 34th and 35th Streets,
+// except the small corner buildings at 34th / Broadway (5 storeys) and 35th / Seventh. NRHP nomination (NHL 1978): the Broadway
+// section 9 storeys + 1 (1910), red brick on storeys 4-7, stone on 8-9 with round-arched Palladian windows on each exposed side,
+// brick top storey, seven projecting hexagonal bays on each of the middle three floors of the Broadway front; the Seventh Avenue
+// section 20 storeys, walls uniform for 13 floors then recessed irregularly through the next 7, red brick 5th-13th, grey-painted
+// brick above; a grey three-to-four-storey stone base on all sides but 35th Street (all brick, freight entrances); entrances under
+// large metal awnings; the 34th Street main entrance between two red marble pillars, a bronze clock and two pairs of caryatids
+// above. Estimates (not published): the split between the two sections (x = -20), the heights (Broadway section 50.8 m = the OSM
+// tag; Seventh Avenue section 61 m at the 13th floor, 92 m at the 20th) and the setback depths. Store signage = plain dark panels
+// (no name, no star). Night: lit floors, the floodlit Broadway front and the glowing show windows.
+// Frame: rot -29 deg; -x = Seventh Avenue, +x = Broadway / Herald Square, -z = 35th Street, +z = 34th Street.
+LANDMARKS.nymacys = {zh:'梅西百货先驱广场店', en:"Macy's Herald Square", cat:'old', r:120, h:92,
+  lt:{m:1, c:'#fff0d6', k:0.5}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.nymacys;
+  const red = {c:'#9b4f3d', m:1, fh:4.8, cw:2.0}, grey = {c:'#a9a7a1', m:1, fh:4.4, cw:2.0}, stone = {c:'#c8c3b6', m:1, fh:4.8, cw:2.0}, stone2 = {c:'#bdb7a8', m:0, lk:0.9};
+  const base = {c:'#a8a59d', m:0, lk:0.7}, marble = {c:'#8e4a43', m:0, lk:0.6}, win = {c:'#3e4246', m:1, fh:4.8, cw:2.0}, show = {c:'#4a4a45', glow:'#ffe6c0', gk:0.6};
+  const awn = {c:'#2f3133', m:0, lk:0.3}, panel = {c:'#3a3c3e', m:0, lk:0.6}, bronze = {c:'#6b5a3a', m:0, lk:0.6}, roof = {c:'#76736d', m:0, lk:0.2};
+  const L = cleanP(D.r, 0.5), XS = -20, YBw = 50.8, YB = 17.2;
+  const BW = clipX(L, XS, 200), SA = clipX(L, -200, XS);
+  // ---- the stone base (3-4 storeys) round the south, east and west fronts; brick on 35th Street
+  prismP(B.p(base), L, -5, YB, true);
+  const eN = i => { const n = outN(L, i); return n[1] < -0.7; };
+  winsP(B.p(show), offP(L, -0.06), 0.5, 5.4, 6, 4.2, 3.4, 4.6, 0.04, i => !eN(i));
+  winsP(B.p(win), offP(L, -0.06), 6.6, YB - 0.8, 3.6, 2.1, 1.4, 2.4, 0.04);
+  corP(B.p(stone2), L, YB - 0.8, 0.9, 0.35);
+  // ---- Broadway section: brick storeys 4-7, stone 8-9 (Palladian arches), brick 10th storey (1910), cornice
+  prismP(B.p(red), BW, YB, 36.4, true); prismP(B.p(stone), BW, 36.4, 46.0, true); prismP(B.p(red), BW, 46.0, YBw); flatP(B.p(roof), BW, YBw + 0.03);
+  const eSA = i => { const a = BW[i], b = BW[(i + 1) % BW.length]; return !(Math.abs(a[0] - XS) < 0.5 && Math.abs(b[0] - XS) < 0.5); };
+  winsP(B.p(win), BW, YB + 0.8, 35.8, 4.8, 2.0, 1.25, 2.6, 0.06, eSA);
+  for (let i = 0; i < BW.length; i++){ if (!eSA(i)) continue; const F = edgeF(BW, i, 0.06), n = Math.floor(F.L/4.0);
+    for (let k = 0; k < n; k++) archP(B.p(win), F, (k + 0.5)*F.L/n, 38.0, 2.0, 4.6, 0); }
+  winsP(B.p(win), BW, 46.8, YBw - 1.2, 4.0, 2.0, 1.25, 2.0, 0.06, eSA);
+  corP(B.p(stone2), BW, 36.0, 0.8, 0.3); corP(B.p(stone2), BW, 45.4, 1.0, 0.7); corP(B.p(stone2), BW, YBw - 0.6, 0.8, 0.5);
+  // seven projecting hexagonal bays on each of the middle three floors of the Broadway front
+  { const i = edgeTo(BW, 1, 0), F = edgeF(BW, i, 0); const n = 7;
+    for (let k = 0; k < n; k++){ const u = (k + 0.5)*F.L/n, w = 3.2, d = 0.9;
+      const Q = [F.f(u - w/2, 0, 0), F.f(u + w/2, 0, 0), F.f(u + w/2 - 0.7, 0, d), F.f(u - w/2 + 0.7, 0, d)].map(p => [p[0], p[2]]);
+      prismP(B.p(stone), Q, 22.0, 36.0); winsP(B.p(win), Q, 22.6, 35.6, 4.8, 1.8, 1.1, 2.6, 0.05, j => j === 1); }
+    // the store sign facing Herald Square: a plain dark panel above the cornice
+    panelP(B.p(panel), F, F.L/2, YBw + 0.2, 26, 6.5, 0.5); }
+  // ---- Seventh Avenue section: 13 uniform floors (red brick 5-13), then recessed irregularly to the 20th (grey-painted brick)
+  const Y13 = 61, FH = 4.4;
+  prismP(B.p(red), SA, YB, Y13);
+  const eE = i => { const a = SA[i], b = SA[(i + 1) % SA.length]; return !(Math.abs(a[0] - XS) < 0.5 && Math.abs(b[0] - XS) < 0.5); };
+  winsP(B.p(win), SA, YB + 0.8, Y13 - 1.2, FH, 2.0, 1.25, 2.4, 0.06, eE); corP(B.p(stone2), SA, Y13 - 0.8, 0.8, 0.35);
+  const bb = bbP(SA), T1 = rectP(bb[0] + 4.5, XS, bb[1] + 4.0, bb[3] - 4.5), T2 = rectP(bb[0] + 9.5, XS - 6, bb[1] + 9.0, bb[3] - 9.5), T3 = rectP(bb[0] + 16, XS - 14, bb[1] + 15, bb[3] - 16);
+  const tiers = [[T1, Y13, Y13 + 2*FH], [T2, Y13 + 2*FH, Y13 + 5*FH], [T3, Y13 + 5*FH, 92]];
+  for (const [T, y0, y1] of tiers){ prismP(B.p(grey), T, y0, y1); flatP(B.p(roof), T, y1 + 0.03); winsP(B.p(win), T, y0 + 0.8, y1 - 1.0, FH, 2.0, 1.25, 2.3, 0.06);
+    corP(B.p(stone2), T, y1 - 0.6, 0.6, 0.25); }
+  flatP(B.p(roof), SA, Y13 + 0.02);
+  // ---- 34th Street entrances: metal awnings; the main entrance (red marble pillars, round arch, bronze clock, two pairs of figures)
+  { const i = edgeTo(L, 0, 1), F = edgeF(L, i, 0); const x0 = L[i][0], ux = F.ux;
+    const at = x => (x - x0)/ux;   // distance along the 34th Street edge for a given x
+    const XM = (XS + 99)/2;
+    for (const x of [XS + 14, XM, 99 - 14, -88, -64, -41, XS - 6]){ const u = at(x), w = x === XM ? 14 : 9;
+      const Q = [F.f(u - w/2, 0, 0.1), F.f(u + w/2, 0, 0.1), F.f(u + w/2, 0, 3.0), F.f(u - w/2, 0, 3.0)].map(p => [p[0], p[2]]);
+      prismP(B.p(awn), Q, 4.9, 5.5); }
+    const u = at(XM);
+    for (const du of [-4.0, 4.0]){ const p = F.f(u + du, 0, 0.6); boxP(B.p(marble), 1.4, 7.0, 1.2, p[0], 0, p[2], Math.atan2(-F.uz, F.ux)); }
+    archP(B.p(show), F, u, 0.3, 6.0, 3.2, 0.12); segP(B.p(stone2), F.f(u - 5, 7.4, 0.8), F.f(u + 5, 7.4, 0.8), 0.45, 4);
+    { const c = F.f(u, 9.4, 0.5); const q = []; for (let k = 0; k < 12; k++){ const a0 = TAU*k/12, a1 = TAU*(k + 1)/12;
+        triP(q, F.f(u, 9.4, 0.55), F.f(u + Math.cos(a0)*1.1, 9.4 + Math.sin(a0)*1.1, 0.55), F.f(u + Math.cos(a1)*1.1, 9.4 + Math.sin(a1)*1.1, 0.55)); }
+      B.p(bronze).push(...q); }
+    for (const du of [-3.6, -2.6, 2.6, 3.6]){ const p = F.f(u + du, 7.9, 0.7); segP(B.p(stone2), [p[0], 7.9, p[2]], [p[0], 10.6, p[2]], 0.32, 6, 0.24); } }
+  B.flush(g);
+  return g; }};
+place('nymacys');
 }

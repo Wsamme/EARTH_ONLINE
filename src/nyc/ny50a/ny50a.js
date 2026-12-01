@@ -474,7 +474,7 @@ LANDMARKS.nyolympic = {zh:'奥林匹克大厦', en:'Olympic Tower', cat:'new', r
 place('nyolympic');
 // the 13 m L-shaped low wing of the Olympic Tower lot (OSM part w279796499, the through-block arcade side), its own key so that the
 // tower's hull keeps clear of the Cartier Building on the corner of 52nd Street
-LANDMARKS.nyolympic_b = {zh:'奥林匹克大厦低层翼楼', en:'Olympic Tower (low wing)', cat:'new', r:42, h:13, label:false,
+LANDMARKS.nyolympic_b = {zh:'奥林匹克大厦低层翼楼', en:'Olympic Tower (low wing)', cat:'new', r:46, h:13, label:false,
   lt:{m:1, c:'#ffe6c4', k:0.6, e:0.5}, build(){
   const g = new THREE.Group(), B = mkB(), D = PD.nyolympic.filter(p => p[1] === 13);
   const G = {c:'#4a3a2c', m:1, fh:3.7, cw:1.52, lc:'#ffe6c4', lk:0.45}, M = {c:'#1d1b1a', m:0}, SB = {c:'#2a2623', m:0};
@@ -850,7 +850,7 @@ const UNG = {c:'#3f6f73', m:1, fh:3.66, cw:1.52, lc:'#e6f4ff', lk:0.45}, UNM = {
 const UNS = {c:'#4d7f84', m:0, lc:'#e6f4ff', lk:0.4};
 const UNC = {c:'#3b4144', m:0, lc:'#ffe2b8', lk:0.5};
 function canopy(B, P, h){ flatP(B.p(UNC), P, h); flatP(B.p(UNC), P, h - 0.45); wallsP(B.p(UNC), P, h - 0.45, h);
-  for (let i = 0; i < P.length; i++){ const f = edgeF(P, i); if (f.L < 3) continue; const n = Math.round(f.L/6); for (let k = 0; k <= n; k++){ const p = f.at(f.L*k/n, 0, -0.4); abox(B.p(UNM), p[0] - 0.12, p[0] + 0.12, 0, h - 0.45, p[2] - 0.12, p[2] + 0.12); } } }
+  for (let i = 0; i < P.length; i++){ const f = edgeF(P, i); if (f.L < 3) continue; const n = Math.round(f.L/6); for (let k = 0; k <= n; k++){ const p = f.at(f.L*k/n, 0, -0.4); abox(B.p(UNM), p[0] - 0.12, p[0] + 0.12, -3, h - 0.45, p[2] - 0.12, p[2] + 0.12); } } }
 function unTower(B, D, slopes){
   curtain(B, D, {G:UNG, M:UNM, R:RF, C:UNB, SB:UNB, sp:1.52, mw:0.05, fh:3.66, bh:0.12, ch:0.8, gh:5, LB:LOBBY});
   // 45-degree glass slopes on top of the step parts: from the outer edge (the step top) up to the face of the higher part
@@ -879,7 +879,7 @@ LANDMARKS.nyunplaza_b = {zh:'联合国广场二号', en:'Two United Nations Plaz
 place('nyunplaza_b');
 // the canopy on the north side of Two (OSM building=roof w379585540, 3.3 m), its own key (Two's frame and placement); the east
 // 4 m are left off so that its hull keeps clear of Uganda House
-LANDMARKS.nyunplaza_d = {zh:'联合国广场二号雨篷', en:'Two United Nations Plaza canopy', cat:'new', r:30, h:3.3, label:false,
+LANDMARKS.nyunplaza_d = {zh:'联合国广场二号雨篷', en:'Two United Nations Plaza canopy', cat:'new', r:36, h:3.3, label:false,
   lt:{m:0, c:'#ffe2b8', k:0.5, e:0.5}, build(){
   const g = new THREE.Group(), B = mkB(); canopy(B, [[19.5, -24.4], [19.5, -28.9], [-20.6, -29.1], [-20.6, -24.8]], 3.3); B.flush(g); return g; }};
 SG_PLACES.push({type:'nyunplaza_d', lat:PL.nyunplaza_b[0], lon:PL.nyunplaza_b[1], rot:PL.nyunplaza_b[2]});

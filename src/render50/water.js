@@ -202,7 +202,7 @@ function r5Hide(on){
     H.length = 0;
     const push = o => { if (o && o.visible){ o.visible = false; H.push(o); } };
     push(R5.dome);
-    if ((!R5.traffic || !R5.traffic.parent) && (R5.ran % 120) === 0) R5.traffic = scene.getObjectByName('traffic') || null;   // vehicles: tiny in the mirror
+    if ((!R5.traffic || !R5.traffic.parent) && ((R5.tq = (R5.tq || 0) + 1) % 60) === 1) R5.traffic = scene.getObjectByName('traffic') || null;   // vehicles: tiny in the mirror
     push(R5.traffic);
     if (typeof SGR !== 'undefined' && SGR.tiles) for (const T of SGR.tiles.values()){
       push(T.trees); if (T.road){ push(T.road.minor); push(T.road.paths); }   // flat streets: their mirror image is a sliver (major roads stay: bridges, flyovers)

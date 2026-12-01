@@ -2,7 +2,7 @@
 
 Round render50 (28 Nov 2026). Engine: three.js r128 (`WebGLRenderer`, WebGL 2 context, WebGL 1 fallback), one page template
 `src/city-brush-v16.html` patched per city by `sgreal/patch17.py` (+ `gbareal/tools/patch17_gba.py` for the Greater Bay page).
-All numbers below were measured headless on this machine (see "Method"): they are relative costs, not laptop frame rates.
+All numbers below were measured headless on this machine (section 2 explains the method): they are relative costs, not laptop frame rates.
 
 ## 1. How each part is rendered now (before render50)
 
@@ -62,7 +62,7 @@ analytic sky reflection along the wave-perturbed ray, **planar mirror pass** of 
 at 0), GGX sun / moon lobe whose roughness takes in the wave detail a pixel cannot show, calmer water near the coast and a thin foam
 line from a signed distance-to-coast texture made from the land / water grid, a darker water body (the palette colour was standing in
 for the missing reflection). Night: the mirror carries the windows, lamps, bridge lights and signs (Tokyo screenshot below).
-The sea is now nearly opaque, so the ground texture under it no longer shows through (the dark "streaks" in the old Hong Kong water).
+The sea is now opaque, so the ground texture under it (and shadows cast on it) no longer shows through (the dark "streaks" in the old Hong Kong water).
 
 Cost (work per frame, measured): the mirror pass draws **133-790 extra calls on frames where it renders** (Tokyo 790 at quality 2 with
 the first version; trees, minor roads, small buildings and vehicles are left out, it looks at most 2.5-7 km far, it is skipped when no
@@ -74,9 +74,8 @@ EMA > 34 ms for 3 s: 2 → 1 → 0).
 
 ### 3b. Speed (`render50/perf.js`)
 - **Shadow map on demand**: re-rendered when the sun / shadow box moved or tiles / landmarks changed, otherwise every 2nd frame near
-  the ground (moving vehicles) and every 4th frame higher up. Measured in still views after streaming: Greater Bay overview 14 of 24
-  frames skipped in that view (shadow pass 160-415 calls, 1-3 M triangles each); while tiles are still streaming most frames count as
-  "world changed" and re-render (correctly).
+  the ground (moving vehicles) and every 4th frame higher up. Measured: Greater Bay overview 14 frames skipped vs 12 rendered in that view
+  (shadow pass 160-415 calls, 1-3 M triangles each); while tiles stream, world changes are followed on every 2nd frame.
 - **Labels only when the view changed**: `placeLabels()` is skipped while camera, viewport and label list are unchanged (still runs
   every 20th frame). Measured: 0.64 ms vs 10.6 ms per frame in the Greater Bay overview, 0.1 ms vs 0.6 ms in Tokyo; label runs /
   skips are in `R50.perf.info()`.
@@ -92,8 +91,28 @@ EMA > 34 ms for 3 s: 2 → 1 → 0).
   while the camera moves.
 - Traffic: vehicles beyond ~1 km as one instanced far-LOD call already exist; their shadows could be dropped beyond ~600 m.
 
-## 5. Screenshots and data
-(see the list at the end of this file, updated with the final run)
+## 5. Final numbers (final code, `SC/render50/out/<city>_f.json`, one page load per city, off → on in the same load)
+
+| City / view (noon) | Main calls | Shadow calls | Mirror calls per rendered frame | Mirror calls per frame, still camera | Labels JS off → on | Wall ms off → on (software GL) | Page errors |
+|---|---|---|---|---|---|---|---|
+| Singapore, Marina Bay | 392 | 392 | 295 | 107 (21 rendered / 34 reused) | 0.93 → 0.23 ms | 3780 → 4168 (+10 %) | 0 |
+| Tokyo, Odaiba | 1046 | 266 | 886 | 299 (22 / 34) | 13.6 → 0.07 ms | 7299 → 7868 (+8 %) | 0 |
+| SF Bay, Golden Gate | 209 | 160 | 129 | 50 (21 / 37) | 0.93 → 0.33 ms | 2129 → 2706 (+27 %) | 0 |
+| Greater Bay, Shenzhen Bay (3rd version) | 917 | 395 | 664 | 133 (22 / 37) | 17.6 → 17.9 ms (camera still settling) | 3205 → 3483 (+9 %) | 0 |
+| Greater Bay, overview 9 km | 1005 | 415 | — (skipped: camera high) | 0 | 10.6 → 0.64 ms | — | 0 |
+
+JavaScript per frame for the whole loop on these runs: Singapore 78 → 54 ms, Tokyo 212 → 141 ms, Bay 77 → 51 ms (the label skip and
+fewer shadow submits outweigh the mirror pass's 1.5-7.7 ms; tile streaming dominates the rest). Shadow-map updates: in these short runs
+tiles were still streaming, so most frames counted as "world changed"; the final `perf.js` follows world changes only on every 2nd
+frame, so the shadow pass now runs on at most 1/2 of the frames near the ground and 1/4 higher up when the sun and box are still.
+
+Screenshots (1280 x 800, `SC/render50/out/`): before / after pairs `*_off.png` / `*_on.png`:
+- final code: `sg_f_bay_{13,ss,21}_{off,on}.png`, `tyo_f_bay_{13,21}_{off,on}.png`, `bay_f_gate_{13,ss,21}_{off,on}.png`,
+  `sg_f_over_13_off.png`; on the v48 base: `hk_g_*`, `nyc_g_*`, `gba_g_*`, `sg_g_*` (see the report for which finished);
+- earlier versions (for the record): `tyo_ab_bay_*` (version 2), `gba_ab_*` (version 3), `hk_ab_harbour_13_*`, `sg_ab_bay_13_*`
+  (version 1: the Hong Kong one shows the seabed leak fixed later by the raised mirror clip plane);
+- WebGPU prototype: `proto__gl_1_cars_32768*.png` (WebGL 2 backend), `proto__cars_32768*.png` (WebGPU backend: black canvas in the
+  headless screenshot).
 
 ## 6. Release (for the coordinator)
 

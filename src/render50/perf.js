@@ -2,7 +2,7 @@
    Measured with SC/render50/probe.js (see render50/AUDIT.md). Each part can be switched off on its own (window.R50.perf):
    - shadow: the sun's shadow map was re-rendered every frame (every caster in a box up to 6.4 km wide: buildings, trees, landmarks,
      vehicles). Now it is re-rendered when the shadow box or the sun moved, when the world changed (tiles built or rebuilt, a landmark
-     placed), and otherwise on a short cycle for the moving casters: every 2nd frame while the camera is within
+     placed; followed on every 2nd frame, as tile streaming changes it most frames), and otherwise on a short cycle for the moving casters: every 2nd frame while the camera is within
      ~600 m of the ground (vehicles, trains and ships have visible shadows there), every 4th frame above. (Geometry counts are not used as a change signal: modules
      create geometry near the view all the time.) Shadows of moving things
      lag by at most 1-3 frames (~16-50 ms at 60 fps).
@@ -30,7 +30,9 @@ function pfShadow(){
   let lightCh = false; for (let i = 0; i < 12; i++) if (s[i] !== v[i]){ s[i] = v[i]; lightCh = true; }
   // world changes: tiles (re)built, landmarks placed; things other modules add near the view are picked up by the cycle below
   const built = (typeof SGR !== 'undefined' && SGR.built) || 0, nLm = typeof landmarks !== 'undefined' && landmarks ? landmarks.length : 0;
-  const worldCh = built !== PF.built || nLm !== PF.nLm; PF.built = built; PF.nLm = nLm;
+  if (built !== PF.built || nLm !== PF.nLm) PF.worldPending = true; PF.built = built; PF.nLm = nLm;
+  const worldCh = PF.worldPending && PF.f % 2 === 0;   // streaming changes the world most frames: follow it on every 2nd frame
+  if (worldCh) PF.worldPending = false;
   const low = camera.position.y - Math.max(0, hAt(camera.position.x, -camera.position.z)) < 600;
   const cyc = low ? 2 : 4;
   if (lightCh || worldCh || PF.f % cyc === 0){ renderer.shadowMap.needsUpdate = true; PF.shRun++; PF.why[lightCh ? 0 : worldCh ? 1 : 2]++; } else PF.shSkip++;

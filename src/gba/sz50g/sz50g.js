@@ -391,15 +391,16 @@ const WHITE = {c:'#ecebe6', m:0, lk:0.35, lc:'#fff3e0'}, WHITE2 = {c:'#dedcd5', 
 // recessed glazed sky-garden bands at the steps, a flat top with a glass parapet. Modelled: a 12 m lobby, four segments whose sides
 // scale with the square root of 1 : 0.889 : 0.778 : 0.667 (the four floor areas) and which turn by 0, 3.7, 7.3 and 11 degrees,
 // 8 m recessed sky-garden bands with planting at the three steps, mullions every 1.5 m, floor lines every 4.25 m, the roof terrace at
-// 250 m with planting and a glass parapet screen to 258 m. Segment heights (equal thirds of the shaft), the even split of the
+// 250 m with planting and a glass parapet screen to 258 m, the corners of each segment cut 1.6 m (the photos show notched corners).
+// Segment heights (equal thirds of the shaft), the even split of the
 // rotation, colours and the parapet height are estimates.
 LANDMARKS.szhuide = {zh:'新城CBD商务中心', en:'Huide Tower', cat:'new', r:40, h:258, lt:{m:1, c:'#e8efff', k:0.62},
   build(){
     const g = new THREE.Group(), B = mkB(), T = D.szhuide.T, yl = 12, fh = 4.25;
     const GL = {c:'#5d84a6', m:1, fh, cw:1.5}, MUL = {c:'#c9d3da', m:0, lk:0.35, lc:'#eef4ff'}, SPN = {c:'#8797a3', m:0, lk:0.2},
-      SG = {c:'#33424d', glow:'#ffe6c2', gk:0.55}, PAR = {c:'#a9c2d3', m:0, lk:0.5, glow:'#dce9ff', gk:0.25};
+      SG = {c:'#4a5f6d', glow:'#ffe6c2', gk:0.55}, PAR = {c:'#a9c2d3', m:0, lk:0.5, glow:'#dce9ff', gk:0.25};
     const seg = [[yl, 72], [80, 136], [144, 196], [204, 250]], sc = [1, 0.943, 0.882, 0.816], an = [0, 3.67, 7.33, 11].map(a => a*PI/180);
-    const plan = k => rotP(sclP(T, sc[k]), an[k]);
+    const plan = k => chamfer(rotP(sclP(T, sc[k]), an[k]), 1.6);   // notched corners (photos) read as small chamfers
     prism(B.p(STONE), offP(T, -0.2), -5, 0.4);
     prism(B.p(LOB), offP(T, 1.6), 0.4, yl, false); flat(B.p(CAP), T, yl - 0.05); finsP(B.p(MUL), offP(T, 1.6), 0.4, yl, 3, 0.4, 0.12, 0.6);
     prism(B.p(CAP), offP(T, -0.3), yl - 1.2, yl, false);
@@ -510,9 +511,11 @@ place('szgmculture');
 // paved courts, the forecourt / plaza on the west. Modelled: a stone terrace stepped up the slope (front terrace 2.4 m below the main
 // one) with retaining walls down to the app ground; single-storey halls with ochre walls, red timber columns on open front porches,
 // gable roofs on the front hall, wings and side halls and a hip roof with a raised ridge on the main hall, glazed orange-yellow tiles,
-// paved courts, the front steps. No figures, no plaques or inscriptions. Hall heights (ridges 6-9.5 m, from the app's 7.7 m and the
+// paved courts, a front stair down the slope (14 steps, estimate). r is 16 so the app's base (the highest ground within r) sits
+// near the main hall's floor: the back of the temple is cut into the hill and the front terrace stands on its retaining walls, as on
+// the real slope (the app's terrain falls ~0.36 m per m to the west here). No figures, no plaques or inscriptions. Hall heights (ridges 6-9.5 m, from the app's 7.7 m and the
 // single-storey roofs in the imagery), wall and column colours and the roof types are estimates.
-LANDMARKS.szfengyan = {zh:'凤岩古庙', en:'Fengyan Temple', cat:'old', r:30, h:9.5, lt:{m:0, c:'#ffdcae', k:0.5, anim:'breathe'},
+LANDMARKS.szfengyan = {zh:'凤岩古庙', en:'Fengyan Temple', cat:'old', r:16, h:9.5, lt:{m:0, c:'#ffdcae', k:0.5, anim:'breathe'},
   build(){
     const g = new THREE.Group(), B = mkB(), E = D.szfengyan, T = E.T, O = E.O;
     const TILE = {c:'#d48a2c', m:0, lk:0.25}, RIDGE = {c:'#b8642a', m:0, lk:0.25}, WALL = {c:'#d8b47a', m:0, lk:0.35, lc:'#ffe2b0'},
@@ -522,7 +525,7 @@ LANDMARKS.szfengyan = {zh:'凤岩古庙', en:'Fengyan Temple', cat:'old', r:30, 
     prism(B.p(GRAN), offP(T, -1.5), -30, yf, true);
     prism(B.p(GRAN), clipZ(offP(T, -1.5).map(p => [p[1], p[0]]), -3.8, false).map(p => [p[1], p[0]]), yf, yb, true);
     // front steps (west-north-west, -x) down the slope
-    for (let i = 0; i < 8; i++) abox(B.p(GRAN), -19.5 - i*0.6, -19.4, -30, yf - i*0.35, -4, 4);
+    for (let i = 0; i < 14; i++) abox(B.p(GRAN), -19.4 - (i + 1)*1.0, -19.4, -30, yf - i*0.6, -4, 4);
     // courts
     flat(B.p(PAVE), rectP(-7.4, -10.4, -3.8, 10.3), yf + 0.05);
     flat(B.p(PAVE), rectP(-7.9, 8.3, -3.7, 26.2), yf + 0.05); flat(B.p(PAVE), rectP(-7.9, -26, -3.7, -11.1), yf + 0.05);

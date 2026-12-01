@@ -449,11 +449,12 @@ LANDMARKS.nymetlifestadium = {zh:'大都会人寿体育场', en:'MetLife Stadium
   for (let i = 0; i < N; i += 2){ const p = offP(Po, 0.3)[i]; segP(B.p(dark), [p[0], 8.2, p[1]], [p[0], 42.0, p[1]], 0.12, 4); }
   bandR(B.p(alu), offP(Po, -0.3), 42.0, offP(Po, -0.3), 47.4); bandR(B.p(alu), offP(Po, -0.3), 47.4, Pg, 47.4);
   bandR(B.p(conc), R(0.90), 48.6, Pg, 48.6);
-  // the rim: a light canopy ring over the top rows carrying the lighted solar-ring frames, steel posts and a top chord
-  bandR(B.p(conc), R(0.86), 49.6, offP(Po, -1.5), 49.6); bandR(B.p(alu), offP(Po, -1.5), 49.0, offP(Po, -1.5), 49.8);
-  bandR(B.p(ring), offP(Po, -1.2), 50.2, offP(Po, -2.2), 53.2);
-  for (let i = 0; i < N; i += 2){ const p = offP(Po, -1.0)[i], q = R(0.88)[i]; segP(B.p(dark), [p[0], 49.6, p[1]], [p[0], 54.0, p[1]], 0.18, 4); segP(B.p(dark), [p[0], 54.0, p[1]], [q[0], 49.8, q[1]], 0.12, 4); }
-  bandR(B.p(dark), offP(Po, -1.0), 53.8, offP(Po, -1.0), 54.2);
+  // the rim (aerial photo): the lighted solar-ring frames tilt in over the top rows on steel posts standing on the outer wall
+  bandR(B.p(alu), offP(Po, 0.4), 47.4, offP(Po, 0.4), 49.0);
+  bandR(B.p(ring), offP(Po, 0.6), 53.6, R(0.86), 50.6);
+  for (let i = 0; i < N; i += 3){ const p = offP(Po, 0.6)[i], q = R(0.86)[i], m = lerpR([p], [q], 0.5)[0];
+    segP(B.p(dark), [p[0], 47.4, p[1]], [p[0], 53.8, p[1]], 0.2, 4); segP(B.p(dark), [q[0], 47.0, q[1]], [q[0], 50.6, q[1]], 0.14, 4); segP(B.p(dark), [p[0], 53.8, p[1]], [q[0], 50.8, q[1]], 0.12, 4); }
+  bandR(B.p(dark), offP(Po, 0.6), 53.7, offP(Po, 0.6), 54.1);
   // the four corner HD boards hanging from the upper-deck corners (abstract colour, no images)
   for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]){ const a = Math.atan2(sz*67, sx*41), i = Math.round(((a + TAU) % TAU)/TAU*N) % N, p = R(0.86)[i];
     const ry = Math.atan2(-p[0], -p[1]) + PI; const W = 35.4, Hb = 9.1;
@@ -534,7 +535,7 @@ place('nyhudsoncourthouse');
 // pavilions, engaged columns along the fronts, the grand stair up to the main floor in the middle of the Broad Street front; an
 // entablature, an attic storey with small windows, a cornice and a parapet; low copper roofs; the ribbed gilded dome on a drum over the
 // centre with a lantern. Plan = OSM w387208849 (the Broad Street front with its central and corner pavilions on -x; the rear wing on +x).
-// Estimates (no published height): base 7 m, giant order 7.6-19.5 m, attic to 24.5 m, parapet 26 m; the drum 26-30 m (r 6 m from the
+// Estimates (no published height): base 7 m, giant order 7.6-19.5 m, attic to 24.5 m, parapet 26 m; the drum 26-30 m (r 6.8 m from the
 // aerial photo), the dome to 36 m, the lantern to 38.5 m; the rear wing 20 m.
 // Night: floodlit granite (warm white), the gilded dome glowing, lit windows.
 // Frame: rot -24.1 deg; -x = Broad Street (WNW, the front), +x = the rear wing (ESE), -z = NNE (Green Street side), +z = Franklin Street.
@@ -562,15 +563,15 @@ LANDMARKS.nynewarkcityhall = {zh:'纽瓦克市政厅', en:'Newark City Hall', ca
   corP(B.p(gr2), main, YA - 0.2, 0.9, 0.9); modP(B.p(gr2), main, YA - 0.1, 1.1, 0.7);
   corP(B.p(gr), offP(main, 0.4), YA + 0.7, YP - YA - 0.7, 0);
   // low copper roofs and the flat centre
-  loftP(B.p(cop), [ring3(offP(main, 0.8), YP), ring3(offP(main, 7.5), YP + 2.6)], false); flatP(B.p(roofF), offP(main, 7.5), YP + 2.6);
+  loftP(B.p(cop), [ring3(offP(main, 0.8), YP), ring3(offP(main, 6.0), YP + 1.6)], false); flatP(B.p(roofF), offP(main, 6.0), YP + 1.6);
   // the drum (columns between round-headed windows), the ribbed gilded dome, the lantern
   const cx = -1.2, cz = 0;
-  const C24 = []; for (let i = 0; i < 24; i++){ const a = TAU*i/24; C24.push([cx + Math.cos(a)*6.25, cz + Math.sin(a)*6.25]); }
-  cylP(B.p(gr), cx, cz, YP + 1.0, 30.0, 6.2, 6.2, 24); corP(B.p(gr2), C24, 29.5, 0.6, 0.35);
-  colRingP(B.p(gr), B.p(gr2), cx, cz, 6.5, 12, YP + 1.2, 29.4, 0.32);
-  for (let i = 0; i < 12; i++){ const a = TAU*(i + 0.5)/12, p = [cx + Math.cos(a)*6.25, cz + Math.sin(a)*6.25], F = {L:2, ux:-Math.sin(a), uz:Math.cos(a), nx:Math.cos(a), nz:Math.sin(a), f:(u, y, d) => [p[0] + -Math.sin(a)*(u - 1) + Math.cos(a)*(d || 0), y, p[1] + Math.cos(a)*(u - 1) + Math.sin(a)*(d || 0)]};
+  const C24 = []; for (let i = 0; i < 24; i++){ const a = TAU*i/24; C24.push([cx + Math.cos(a)*6.85, cz + Math.sin(a)*6.85]); }
+  cylP(B.p(gr), cx, cz, YP + 1.0, 30.0, 6.8, 6.8, 24); corP(B.p(gr2), C24, 29.5, 0.6, 0.35);
+  colRingP(B.p(gr), B.p(gr2), cx, cz, 7.1, 12, YP + 1.2, 29.4, 0.32);
+  for (let i = 0; i < 12; i++){ const a = TAU*(i + 0.5)/12, p = [cx + Math.cos(a)*6.85, cz + Math.sin(a)*6.85], F = {L:2, ux:-Math.sin(a), uz:Math.cos(a), nx:Math.cos(a), nz:Math.sin(a), f:(u, y, d) => [p[0] + -Math.sin(a)*(u - 1) + Math.cos(a)*(d || 0), y, p[1] + Math.cos(a)*(u - 1) + Math.sin(a)*(d || 0)]};
     archP(B.p(win), F, 1, 27.6, 1.2, 1.2, 0.03); }
-  domeP(B.p(gold), cx, cz, 30.1, 36.0, 5.9, 24, 7, B.p(gold), 12);
+  domeP(B.p(gold), cx, cz, 30.1, 36.2, 6.5, 24, 7, B.p(gold), 12);
   cylP(B.p(gr), cx, cz, 35.8, 37.4, 1.3, 1.3, 12); domeP(B.p(gold), cx, cz, 37.4, 38.2, 1.45, 12, 3); segP(B.p(gold), [cx, 38.1, cz], [cx, 38.5, cz], 0.1, 4, 0.02);
   // the grand stair in the middle of the Broad Street front, with its landing and cheek walls; three doors behind
   const FS = {L:22.4, ux:0, uz:-1, nx:-1, nz:0, f:(u, y, d) => [-24.9 - (d || 0), y, 11.2 - u]};

@@ -14,6 +14,8 @@ def apply(src, city):
     if os.environ.get('RENDER50', '1') == '0':
         return src
     want = [p for p in os.environ.get('RENDER50_PARTS', ','.join(PARTS)).split(',') if p in PARTS]
+    if '/* ================= render50 (' in src:   # already inserted (POSTS + EXTRA_POSTS): insert once
+        return src
     a = '/* ================= loop ================= */'
     n = src.count(a)
     assert n == 1, ('post_render50: loop marker', n)

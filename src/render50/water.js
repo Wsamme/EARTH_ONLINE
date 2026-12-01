@@ -151,7 +151,7 @@ if (r5On > 0.5){
     wCol = mix(wCol, (outgoingLight + vec3(0.35))*1.1 + lgGlintC*0.15, foam);
   }
   outgoingLight = wCol;
-  diffuseColor.a = mix(diffuseColor.a, 1.0, max(wF, r5ReflOn*0.5));
+  diffuseColor.a = 1.0;   // opaque: the ground mesh under the sea (and shadows cast on it) must not show through
 }
 `;
 function r5Patch(mat){

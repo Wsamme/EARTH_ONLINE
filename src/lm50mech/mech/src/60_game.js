@@ -88,11 +88,15 @@ const MG = (() => {
     let yaw = CAM.yaw, pitch = CAM.pitch, dist = CAM.dist, sh = clamp(1 - (dist - 150)/250, 0, 1)*13, fz = 54;
     if (ST.drop){ const u = clamp(ST.drop.t/ST.drop.dur, 0, 1); dist = lerp(330, CAM.dist, sstep(0.55, 1, u)); pitch = lerp(-0.12, CAM.pitch, sstep(0.6, 1, u)); fz = lerp(40, 54, u) + (ST.dropZ || 0)*0.6; sh = 0; }
     if (ST.down || ST.won){ CAM.yaw = wrapA(CAM.yaw + dt*0.12); dist = Math.max(dist, 220); sh = 0; pitch = Math.max(pitch, 0.25); }
-    const T = [S.X + Math.cos(yaw)*sh, S.Y - Math.sin(yaw)*sh, S.Zb + fz], f = [Math.sin(yaw)*Math.cos(pitch), Math.cos(yaw)*Math.cos(pitch), -Math.sin(pitch)];
-    let C = [T[0] - f[0]*dist, T[1] - f[1]*dist, T[2] - f[2]*dist];
-    // pulled in before the ground and standing buildings on the line from the focus
-    let k = 1; for (let i = 1; i <= 8; i++){ const u = i/8, q = [T[0] + (C[0] - T[0])*u, T[1] + (C[1] - T[1])*u, T[2] + (C[2] - T[2])*u];
-      if (q[2] < gnd(q[0], q[1]) + 3 || (q[2] < 600 && MC.bldAt(q[0], q[1], q[2], 4))){ k = Math.max(0.18, (i - 1)/8); break; } }
+    const T = [S.X + Math.cos(yaw)*sh, S.Y - Math.sin(yaw)*sh, S.Zb + fz];
+    // the line from the focus to the camera is pulled in before the ground and standing buildings; when a tower blocks it, the
+    // camera first rises (up to ~35 deg more pitch) over the roofs before it comes closer
+    const clearK = (pt) => { const f = [Math.sin(yaw)*Math.cos(pt), Math.cos(yaw)*Math.cos(pt), -Math.sin(pt)], C0 = [T[0] - f[0]*dist, T[1] - f[1]*dist, T[2] - f[2]*dist];
+      for (let i = 1; i <= 8; i++){ const u = i/8, q = [T[0] + (C0[0] - T[0])*u, T[1] + (C0[1] - T[1])*u, T[2] + (C0[2] - T[2])*u];
+        if (q[2] < gnd(q[0], q[1]) + 3 || (q[2] < 600 && MC.bldAt(q[0], q[1], q[2], 4))) return [Math.max(0.18, (i - 1)/8), C0]; }
+      return [1, C0]; };
+    let [k, C] = clearK(pitch);
+    if (k < 0.7 && !ST.drop){ for (const dp of [0.2, 0.4, 0.62]){ const r = clearK(Math.min(1.25, pitch + dp)); if (r[0] > k + 0.15){ k = r[0]; C = r[1]; } if (k >= 1) break; } }
     // ... and before the creature's body (its legs between the mech and the camera)
     { const len = Math.hypot(C[0] - T[0], C[1] - T[1], C[2] - T[2]) || 1, d = [(C[0] - T[0])/len, (C[1] - T[1])/len, (C[2] - T[2])/len], h = MC.raySph(T, d, MC.body(), len*k); if (h) k = Math.max(0.18, Math.min(k, (h.t - 6)/len)); }
     C = [T[0] + (C[0] - T[0])*k, T[1] + (C[1] - T[1])*k, T[2] + (C[2] - T[2])*k]; C[2] = Math.max(C[2], gnd(C[0], C[1]) + 4);

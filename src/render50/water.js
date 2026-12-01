@@ -8,7 +8,7 @@
    - reflection: the analytic sky of the light module along the wave-perturbed reflected ray, plus (quality 1 / 2) a planar mirror pass
      of the scene at reduced resolution (skyline, hills, ships, the city's night lights), distorted by the wave slopes; the sky in that
      pass is left transparent and comes from lgSky(), so the dome is not drawn twice; trees, minor roads, vehicles and small buildings are left
-     out of the mirror pass, it looks at most 2.5-7 km far, shadows are not re-rendered for it, it is re-rendered only every 3rd
+     out of the mirror pass, it looks at most 1.2-7 km far (shrinking while a pass draws more than ~1200 calls), shadows are not re-rendered for it, it is re-rendered only every 3rd
      frame while the camera is still, and it is skipped when no water is on screen or the camera is high;
    - sun / moon glint: GGX (Trowbridge-Reitz) lobe with the Smith visibility term and Fresnel at the half vector;
    - shore: a signed distance-to-coast texture made from the land / water grid (nat) gives a thin moving foam line at the coast and
@@ -21,7 +21,7 @@
 const R50 = window.R50 = window.R50 || {parts:{}};
 const R5Q = /[?&]r50q=(\d)/.exec(location.search), R5OFF = /[?&]r50=0/.test(location.search) || /[?&]r50water=0/.test(location.search);
 const R5 = {on:false, q:window.CB_MOBILE ? 0 : 2, pinned:R5Q ? +R5Q[1] : -1, rt:null, ema:16, slow:0, lastT:0, lastStep:0, pass:false, passMs:0, passCalls:0,
-  vis:1, visF:0, coast:null, coastM:0, var:[0, 0, 0], hidden:[], ptm:[], ups:0, dome:null, traffic:null, bg:null, cc:new THREE.Color(), skipWhy:'', frames:0, ran:0, reused:0, pass0:false, rtW:0};
+  vis:1, visF:0, coast:null, coastM:0, var:[0, 0, 0], hidden:[], ptm:[], ups:0, dome:null, traffic:null, bg:null, cc:new THREE.Color(), skipWhy:'', frames:0, ran:0, reused:0, pass0:false, rtW:0, farK:1};
 if (R5.pinned >= 0) R5.q = Math.min(2, R5.pinned);
 const R5U = {
   r5On:{value:0}, r5Nrm:{value:null}, r5Refl:{value:null}, r5ReflOn:{value:0}, r5TexM:{value:new THREE.Matrix4()}, r5PlaneY:{value:-0.05},
@@ -237,7 +237,8 @@ function r5Pass(){
   if (above < 0.8){ R5.skipWhy = 'camera at the water'; return; }
   if (above > 6500){ R5.skipWhy = 'camera high'; return; }
   const D = cp.distanceTo(controls.target);
-  r5Cam.far = Math.min(camera.far, Math.max(2500, Math.min(7000, D*2 + above*6)));
+  // draw-call budget: the mirror's far distance shrinks while a rendered pass draws more than ~1200 calls (New York: ~3300 at full range)
+  r5Cam.far = Math.min(camera.far, Math.max(1200, Math.min(7000, D*2 + above*6)*R5.farK));
   if ((R5.frames++ % 6) === 0) R5.visF = r5WaterOnScreen(py);
   if (R5.visF < 0.015){ R5.skipWhy = 'no water on screen'; return; }
   const rt = r5Target(); if (!rt){ R5.skipWhy = 'no target'; return; }
@@ -275,6 +276,7 @@ function r5Pass(){
     scene.background = bg; renderer.shadowMap.autoUpdate = au; renderer.info.autoReset = ar; r5Hide(false);
   }
   R5.passCalls = renderer.info.render.calls - calls0; if (ar) renderer.info.reset();
+  R5.farK = R5.passCalls > 1200 ? Math.max(0.3, R5.farK*0.8) : R5.passCalls < 600 ? Math.min(1, R5.farK*1.1) : R5.farK;
   R5U.r5ReflOn.value = 1; R5.pass = true; R5.pass0 = true; R5.ran++;
   R5.passMs = R5.passMs*0.9 + (performance.now() - t0)*0.1;
 }
@@ -321,7 +323,7 @@ R50.water = {
   set(q){ R5.pinned = Math.max(0, Math.min(2, q|0)); R5.q = R5.pinned; },
   auto(){ R5.pinned = -1; },
   U:R5U,
-  info:() => ({on:R5.on, q:R5.q, pinned:R5.pinned, pass:R5.pass, skip:R5.pass ? '' : R5.skipWhy, passMs:+R5.passMs.toFixed(2), passCalls:R5.passCalls, rendered:R5.ran, reused:R5.reused, waterOnScreen:+R5.visF.toFixed(3),
+  info:() => ({on:R5.on, q:R5.q, pinned:R5.pinned, pass:R5.pass, skip:R5.pass ? '' : R5.skipWhy, passMs:+R5.passMs.toFixed(2), passCalls:R5.passCalls, rendered:R5.ran, reused:R5.reused, farM:Math.round(r5Cam.far), farK:+R5.farK.toFixed(2), waterOnScreen:+R5.visF.toFixed(3),
     rt:R5.rt ? [R5.rt.width, R5.rt.height] : null, emaMs:+R5.ema.toFixed(1), coast:R5.coastM ? {M:R5.coastM, texelM:+R5.coastTx.toFixed(1)} : null, waves:R5.waves, slopeRms:R5.slopeRms ? +R5.slopeRms.toFixed(3) : null})
 };
 }

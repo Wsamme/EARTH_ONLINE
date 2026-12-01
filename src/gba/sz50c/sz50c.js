@@ -428,7 +428,12 @@ LANDMARKS.szguanshanyue = {zh:'关山月美术馆', en:'Guan Shanyue Art Museum'
       for (let k = 0; k < pts.length - 1; k++){ const a = pts[k], b = pts[k + 1], c = inn[k + 1], d = inn[k];
         q4(oR, [a[0], yw + 0.9, a[1]], [b[0], yw + 0.9, b[1]], [c[0], yd, c[1]], [d[0], yd, d[1]]);
         q4(B.p(ST), [a[0], yw, a[1]], [b[0], yw, b[1]], [b[0], yw + 0.9, b[1]], [a[0], yw + 0.9, a[1]]); }
-      for (const [p, q] of [[pts[0], inn[0]], [pts[pts.length - 1], inn[inn.length - 1]]]) q4(B.p(ST), [p[0], yw + 0.9, p[1]], [q[0], yd, q[1]], [q[0], yw, q[1]], [p[0], yw, p[1]]); }
+      for (const [p, q] of [[pts[0], inn[0]], [pts[pts.length - 1], inn[inn.length - 1]]]) q4(B.p(ST), [p[0], yw + 0.9, p[1]], [q[0], yd, q[1]], [q[0], yw, q[1]], [p[0], yw, p[1]]);
+      // standing seams down the sweep (every ~2.5 m along the curved wall) and an edge band
+      const oS = B.p(STJ);
+      for (let k = 0; k < pts.length - 1; k++){ const a = pts[k], b = pts[k + 1], c = inn[k + 1], d = inn[k], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L/2.5));
+        for (let j = 0; j < n; j++){ const t = j/n, o0 = [lerp(a[0], b[0], t), yw + 1.05, lerp(a[1], b[1], t)], o1 = [lerp(d[0], c[0], t), yd + 0.15, lerp(d[1], c[1], t)]; seg(oS, o0, o1, 0.12, 3); }
+        q4(oS, [a[0], yw + 0.9, a[1]], [b[0], yw + 0.9, b[1]], [b[0], yw + 1.6, b[1]], [a[0], yw + 1.6, a[1]]); } }
     // the circular central hall: drum, clerestory ring, cornice, low glass dome
     const C = circP(cx, cz, rd, 40);
     prism(B.p(ST), C, yw, 18.5, false); prism(B.p(CLR), offP(C, 0.2), 18.5, 21, false); finsP(B.p(ST), C, 18.5, 21, 2.2, 0.3, 0.25, 0);

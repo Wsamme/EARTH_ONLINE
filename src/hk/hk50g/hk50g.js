@@ -446,7 +446,7 @@ place('hkwhampoa', ...TGT.hkwhampoa);
 // to 207 m above the street at its north corner; chamfered skirts where the towers meet the podium; the podium roof stepping down in
 // terraces toward the south corner. The terrace levels, chamfer geometry, glass colour and the fin rhythm are approximations.
 // =====================================================================================================================
-const AIR = {G:{c:'#7e98a4', m:1, lc:'#e8f0ff'}, FIN:'#d9e2e6', SL:'#c9d3d7', POD:{c:'#6f8a96', m:1, lc:'#ffe6c4'}, GR:'#6c8f57', TR:'#4f7a3e', PV:'#2d3d55', PAV:'#cfcbc2'};
+const AIR = {G:{c:'#6c8a98', m:1, lc:'#e8f0ff'}, FIN:'#e1e8eb', SL:'#b9c6cc', POD:{c:'#6f8a96', m:1, lc:'#ffe6c4'}, GR:'#6c8f57', TR:'#4f7a3e', PV:'#2d3d55', PAV:'#cfcbc2'};
 LANDMARKS.hkairside = {zh:'AIRSIDE', en:'Airside', cat:'new', r:96, h:207, lt:{m:1, c:'#e8f0ff', k:0.65},
   build(){
     const g = new THREE.Group(), B = mkB(), Z = mkZ('hkairside', 'pod'), R = D.hkairside, rng = LMCTX.rng;

@@ -45770,7 +45770,7 @@ const MC = (() => {
     if (ST.down || ST.won || ST.drop) return false;
     if (ST.carry){ return throwRock(); }
     const A = ST.act; if (A && A.k === 'punch' && A.t < A.dur*0.55){ ST.pending = 'punch'; return true; } if (A && A.k !== 'punch') { ST.pending = 'punch'; return false; }
-    ST.side ^= 1; const tg = meleeTarget(62);
+    ST.side = ST.beamOn ? 0 : ST.side ^ 1; const tg = meleeTarget(62);     // (while the beam is held the left fist does the punching, so the beam keeps firing)
     ST.act = {k:'punch', t:0, dur:1.15, side:ST.side, tgt:tg, hit:false, bld:false}; MF.snd('whoosh', ST.S.X, ST.S.Y, ST.S.Zb + 45, 0.8); return true;
   }
   function grab(){
@@ -45865,6 +45865,7 @@ const MC = (() => {
     // the beam aims the right arm (unless the right arm is busy)
     const rBusy = A && ((A.k === 'punch' && A.side === 1) || A.k === 'grab' || A.k === 'throw' || A.k === 'carry' || A.k === 'victory' || A.k === 'down');
     ST.firing = ST.beamOn && !rBusy && ST.over <= 0 && !ST.down && !ST.won && !ST.drop;
+    if (ST.beamOn && rBusy && A && A.k !== 'down' && A.k !== 'victory' && (ST.busyT = (ST.busyT || 0) - dt) <= 0){ ST.busyT = 2.5; MU.toast(ST.carry ? 'Throw the rock first (E)' : 'Right hand busy', 1.4); }
     if (ST.firing){
       const sh = S.WP[BI.uarmR] || [-15.5, 57.5, 0], tg = H.toM(S, ST.aim.x, ST.aim.y, ST.aim.z), v = H.vsub(tg, sh), vl = H.vlen(v) || 1;
       let d = H.vsc(v, 1/vl); if (d[2] < 0.25){ d[2] = 0.25; d = H.vnorm(d); }
@@ -45893,19 +45894,23 @@ const MC = (() => {
   }
   // ---- the beam (per frame while firing): the line from the muzzle to the crosshair; what it hits
   function beam(dt){
-    if (!ST.firing){ ST.heat = Math.max(0, ST.heat - dt/4); if (ST.over > 0){ ST.over -= dt; if (ST.over <= 0) ST.heat = Math.min(ST.heat, 0.6); } MF.beamShow(null); ST.dmgAcc = 0; return; }
+    if (!ST.firing){ ST.beamT = 0; ST.heat = Math.max(0, ST.heat - dt/4); if (ST.over > 0){ ST.over -= dt; if (ST.over <= 0) ST.heat = Math.min(ST.heat, 0.6); } MF.beamShow(null); ST.dmgAcc = 0; return; }
     ST.heat += dt/6.5; if (ST.heat >= 1){ ST.heat = 1; ST.over = 3.5; MF.snd('overheat', ST.S.X, ST.S.Y, ST.S.Zb + 40, 1); MU.toast('Beam overheated', 1.6); }
+    // v48: a quarter-second charge-up (thin, no damage yet), then the full beam with a steady rumble of camera shake
+    ST.beamT = (ST.beamT || 0) + dt; const ck = clamp(ST.beamT/0.25, 0, 1);
+    if (ck >= 1 && (ST.beamShk = (ST.beamShk || 0) - dt) <= 0){ ST.beamShk = 0.12; shake(0.16, ST.S.X, ST.S.Y, ST.S.Zb, 220); }
     const o = muzzleW(); let d = [ST.aim.x - o[0], ST.aim.y - o[1], ST.aim.z - o[2]]; let dl = Math.hypot(d[0], d[1], d[2]);
     if (dl < 25){ d = [Math.sin(ST.S.hdg), Math.cos(ST.S.hdg), -0.1]; dl = 1; } d = [d[0]/dl, d[1]/dl, d[2]/dl];
     const L = body(), s = raySph(o, d, L, 2000); let t = s ? s.t : 2000, k = s ? 'kaiju' : 'sky', B = null;
     if ((ST.frame & 1) === 0 || !ST.beamHit){ const c = rayCity(o, d, t, 14); if (c && c.t < t){ t = c.t; k = c.k; B = c.b || null; } ST.beamHit = {t, k, B}; }
     else if (ST.beamHit.t < t){ t = ST.beamHit.t; k = ST.beamHit.k; B = ST.beamHit.B; }
     const hx = o[0] + d[0]*t, hy = o[1] + d[1]*t, hz = o[2] + d[2]*t;
+    if (ck < 1){ MF.beamShow(o, [o[0] + d[0]*t, o[1] + d[1]*t, o[2] + d[2]*t], k, ck); return; }
     if (k === 'kaiju'){ ST.dmgAcc += 44*dt; if (ST.dmgAcc >= 9){ hurt(ST.dmgAcc, hx, hy, hz, 0, 'beam'); ST.dmgAcc = 0; } }
     else if (k === 'bld' && B){ if (ST.beamBld !== B){ ST.beamBld = B; ST.beamBldT = 0; } ST.beamBldT += dt; if (ST.beamBldT > 0.3){ crushAt(hx, hy, hz, 4, d[0], d[1], 0.9); const F = KFXc(); if (F) try { F.fireAt(hx, hy, hz, 6, 25, true); } catch (e){ /* */ } ST.beamBld = null; ST.beamHit = null; } }
     else if (k === 'ground' && (ST.scorchT = (ST.scorchT || 0) - dt) <= 0){ ST.scorchT = 0.25; try { if (window.SGFX && SGFX.scorch) SGFX.scorch(hx, hy, 6); } catch (e){ /* */ } try { KW_().tossTraffic(hx, hy, 18, 0.6); } catch (e){ /* */ } }
-    if ((ST.sparkT = (ST.sparkT || 0) - dt) <= 0){ ST.sparkT = 0.09; if (k !== 'sky') sparks(hx, hy, hz, 14, 18); }
-    MF.beamShow(o, [hx, hy, hz], k);
+    if ((ST.sparkT = (ST.sparkT || 0) - dt) <= 0){ ST.sparkT = 0.07; if (k !== 'sky') sparks(hx, hy, hz, 26, 26); }
+    MF.beamShow(o, [hx, hy, hz], k, 1);
   }
   // ---- missiles: launches from the pods, homing, impacts
   const POD = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) POD.push([(j - 0.5)*2.6, 67.3, -2.0 + (i - 1)*2.05]);
@@ -45975,8 +45980,8 @@ const MF = (() => {
     if (FX) return FX;
     const g = new THREE.CylinderGeometry(1, 1, 1, 12, 1, true);
     const mk = (c, a) => new THREE.ShaderMaterial({uniforms:{uC:{value:new THREE.Color(c)}, uA:{value:a}, uT:{value:0}}, vertexShader:BEAM_VS, fragmentShader:BEAM_FS, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide});
-    const core = new THREE.Mesh(g, mk(0xf2fdff, 1.0)), glow = new THREE.Mesh(g, mk(0x58d8ff, 0.55));
-    for (const m of [core, glow]){ m.frustumCulled = false; m.visible = false; m.renderOrder = 8; scene.add(m); }
+    const core = new THREE.Mesh(g, mk(0xf6feff, 1.5)), glow = new THREE.Mesh(g, mk(0x58d8ff, 0.85)), haze = new THREE.Mesh(g, mk(0x2f8cff, 0.28));     // v48: heavier beam (core, glow, outer haze)
+    for (const m of [core, glow, haze]){ m.frustumCulled = false; m.visible = false; m.renderOrder = 8; scene.add(m); }
     // flares (muzzle, impact): additive sprites from a radial gradient
     const cv = document.createElement('canvas'); cv.width = cv.height = 64; const o = cv.getContext('2d'); let tex = null;
     if (o && o.createRadialGradient){ const gr = o.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(170,240,255,0.85)'); gr.addColorStop(1, 'rgba(60,180,255,0)'); o.fillStyle = gr; o.fillRect(0, 0, 64, 64); tex = new THREE.CanvasTexture(cv); }
@@ -45984,7 +45989,7 @@ const MF = (() => {
     const fl0 = new THREE.Sprite(fm()), fl1 = new THREE.Sprite(fm()); for (const s of [fl0, fl1]){ s.visible = false; s.renderOrder = 9; scene.add(s); }
     // missiles: a body, a nose cone, four fins (merged), instanced
     const mg = missileGeo(), mm = new THREE.MeshLambertMaterial({color:0xd8d4c8}), msl = new THREE.InstancedMesh(mg, mm, 24); msl.count = 0; msl.frustumCulled = false; msl.name = 'mech_missiles'; scene.add(msl);
-    FX = {core, glow, fl0, fl1, msl, rock:null, t:0}; return FX;
+    FX = {core, glow, haze, fl0, fl1, msl, rock:null, t:0}; return FX;
   }
   function missileGeo(){
     const parts = [new THREE.CylinderGeometry(0.5, 0.5, 5, 8), new THREE.ConeGeometry(0.5, 1.6, 8)]; parts[1].translate(0, 3.3, 0);
@@ -45994,12 +45999,13 @@ const MF = (() => {
   }
   // the beam from o to h (world [x, y, z]); k what it hits; null hides it
   const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _dir = new THREE.Vector3(), _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion();
-  function beamShow(o, h, k){
-    const F = ensure(); if (!o){ F.core.visible = F.glow.visible = F.fl0.visible = F.fl1.visible = false; beamSnd(false); return; }
+  function beamShow(o, h, k, ck){
+    const F = ensure(); if (!o){ F.core.visible = F.glow.visible = F.haze.visible = F.fl0.visible = F.fl1.visible = false; beamSnd(false); return; }
+    ck = ck === undefined ? 1 : ck;     // (the charge-up: 0 -> 1 over the first quarter second)
     F.t += 1/60; _a.set(o[0], o[2], -o[1]); _b.set(h[0], h[2], -h[1]); _dir.subVectors(_b, _a); const L = _dir.length(); _dir.normalize(); _q.setFromUnitVectors(_up, _dir);
     const fl = 0.85 + 0.15*Math.sin(F.t*53) + 0.08*Math.sin(F.t*91);
-    for (const [m, r] of [[F.core, 2.0*fl], [F.glow, 6.5*fl]]){ m.visible = true; m.position.copy(_a).addScaledVector(_dir, L/2); m.quaternion.copy(_q); m.scale.set(r, L, r); m.material.uniforms.uT.value = F.t; }
-    F.fl0.visible = true; F.fl0.position.copy(_a); F.fl0.scale.setScalar(24*fl); F.fl1.visible = k !== 'sky'; F.fl1.position.copy(_b); F.fl1.scale.setScalar((k === 'kaiju' ? 64 : 46)*fl);
+    for (const [m, r] of [[F.core, (0.6 + 2.6*ck)*fl], [F.glow, (1.5 + 9.5*ck)*fl], [F.haze, 20*ck*fl]]){ m.visible = true; m.position.copy(_a).addScaledVector(_dir, L/2); m.quaternion.copy(_q); m.scale.set(r, L, r); m.material.uniforms.uT.value = F.t; }
+    F.fl0.visible = true; F.fl0.position.copy(_a); F.fl0.scale.setScalar((18 + 36*ck)*fl); F.fl1.visible = k !== 'sky' && ck >= 1; F.fl1.position.copy(_b); F.fl1.scale.setScalar((k === 'kaiju' ? 120 : 85)*fl);
     beamSnd(true, o, h);
   }
   // instanced missiles along their velocity
@@ -46129,6 +46135,9 @@ const MU = (() => {
 .mhx svg{width:44px;height:44px}.mhx.on{color:#ff4b36}.mhx .hm{opacity:0;transition:opacity .08s}.mhx.hit .hm{opacity:1}
 .mhw{left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:12px;align-items:center}
 .mhw .mhwi{display:flex;align-items:center;gap:6px}.mhw .mhbar{width:84px;flex:none;height:8px}.mhw .mhbar i{background:#8de9ff}.mhw .mhbar.hot i{background:#ff4b36}
+.mhw .mhwi.fire{color:#8de9ff;text-shadow:0 0 6px #8de9ff}.mhw .mhwi.fire .mhbar{box-shadow:0 0 10px #8de9ff}.mhx.beam{color:#8de9ff;animation:mhpul .18s ease-in-out infinite alternate}
+.mhbeam{position:absolute;inset:0;opacity:0;transition:opacity .12s;background:radial-gradient(ellipse at center,transparent 58%,rgba(90,210,255,.32) 100%)}
+@keyframes mhpul{to{transform:scale(1.18)}}
 .mhw .mhwi.off{opacity:.35}.mhw .mhwi.rk{display:none}.mhw .mhwi.rk.on{display:flex;color:#ffb03a}
 .mhtoast{position:absolute;left:50%;top:18%;transform:translateX(-50%);padding:6px 12px;background:rgba(14,14,12,.8);border:1px solid rgba(236,230,214,.4);letter-spacing:.16em;opacity:0;transition:opacity .25s;white-space:nowrap}
 .mhvig{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(255,40,20,.55) 100%)}
@@ -46149,7 +46158,7 @@ const MU = (() => {
 .mhact .mhb{width:54px;height:54px}.mhact .mhb svg{width:24px;height:24px}.mhact .mhb.big{grid-column:3;grid-row:2 / span 2;height:116px}.mhact .mhb.on{background:#ece6d6;color:#141410}
 @keyframes mhbl{50%{opacity:.4}}
 .mhpod{position:absolute;inset:0;display:none;color:#8de9ff;text-shadow:0 0 6px rgba(141,233,255,.55)}
-.mh.pod .mhpod{display:block}.mh.pod .mhme,.mh.pod .mhw,.mh.pod .mhx{display:none}.mh.pod .mhfoe{top:62px}.mh.pod .mhscan{opacity:.1}
+.mh.pod .mhpod{display:block}.mh.pod .mhme,.mh.pod .mhw,.mh.pod .mhx{display:none}.mh.pod .mhscan{opacity:.1}
 .mhpod svg{width:100%;height:100%}
 .mhpod .pfr{position:absolute;inset:0}.mhpod .pfr svg{position:absolute;inset:0}
 .mhpod .pcomp{position:absolute;left:50%;top:84px;width:min(520px,60vw);height:30px;transform:translateX(-50%);overflow:hidden;-webkit-mask:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
@@ -46191,7 +46200,7 @@ const MU = (() => {
     if (U.done) return U; U.done = true;
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     const h = document.createElement('div'); h.className = 'mh'; h.hidden = true;
-    h.innerHTML = `<div class="mhscan"></div><div class="mhvig"></div>
+    h.innerHTML = `<div class="mhscan"></div><div class="mhvig"></div><div class="mhbeam"></div>
 <div class="mhbox mhme"><div class="mhrow" title="Shield">${IC.shield}<div class="mhbar sh"><i></i></div><span class="mhn" data-k="sh">400</span></div><div class="mhrow" title="Armour">${IC.mech}<div class="mhbar hp"><i></i></div><span class="mhn" data-k="hp">1000</span></div></div>
 <div class="mhbox mhfoe"><div class="mhname"><span style="display:flex;gap:6px;align-items:center">${IC.foe}<b data-k="fn">CREATURE</b></span><span data-k="fp">100%</span></div><div class="mhbar foe"><i></i></div></div>
 <div class="mhbtns"><button type="button" class="mhb" data-k="help" title="Controls" aria-label="Controls">${IC.help}</button><button type="button" class="mhb" data-k="pod" title="Cockpit view (C)" aria-label="Cockpit view">${IC.pod}</button><button type="button" class="mhb" data-k="cam" title="Camera distance (V)" aria-label="Camera distance">${IC.cam}</button><button type="button" class="mhb" data-k="quit" title="Quit (Esc)" aria-label="Quit">${IC.x}</button></div>
@@ -46201,7 +46210,7 @@ const MU = (() => {
     document.body.appendChild(h); U.h = h;
     const q = k => h.querySelector(`[data-k="${k}"]`);
     U.q = {sh:q('sh'), hp:q('hp'), fn:q('fn'), fp:q('fp'), shB:h.querySelector('.mhbar.sh i'), hpB:h.querySelector('.mhbar.hp i'), hpBar:h.querySelector('.mhbar.hp'), foeB:h.querySelector('.mhbar.foe i'),
-      x:h.querySelector('.mhx'), beam:q('beam'), beamB:q('beam').querySelector('i'), beamBar:q('beam').querySelector('.mhbar'), msl:q('msl'), mslB:q('msl').querySelector('i'), rock:q('rock'), toast:h.querySelector('.mhtoast'), vig:h.querySelector('.mhvig')};
+      x:h.querySelector('.mhx'), beam:q('beam'), beamB:q('beam').querySelector('i'), beamBar:q('beam').querySelector('.mhbar'), msl:q('msl'), mslB:q('msl').querySelector('i'), rock:q('rock'), toast:h.querySelector('.mhtoast'), vig:h.querySelector('.mhvig'), bvig:h.querySelector('.mhbeam')};
     q('help').addEventListener('click', e => { e.stopPropagation(); help(); });
     q('cam').addEventListener('click', e => { e.stopPropagation(); MG.camCycle(); });
     q('pod').addEventListener('click', e => { e.stopPropagation(); MG.podToggle(); });
@@ -46231,6 +46240,7 @@ const MU = (() => {
     if (!U.done || U.h.hidden) return; const q = U.q;
     const podOn = CAM.pod && !ST.down && !ST.won; if (U.h.classList.contains('pod') !== podOn) pod(podOn); if (podOn) podTick(dt);
     ST.hurtK = Math.max(0, ST.hurtK - dt*1.6); q.vig.style.opacity = (ST.hurtK*0.9 + (ST.hp < ST.hpMax*0.25 ? 0.25 + 0.15*Math.sin(ST.t*6) : 0)).toFixed(2);
+    q.bvig.style.opacity = ST.firing ? (0.55 + 0.25*Math.sin(ST.t*40)).toFixed(2) : '0'; q.x.classList.toggle('beam', ST.firing); q.beam.classList.toggle('fire', ST.firing);
     ST.hitMark = Math.max(0, ST.hitMark - dt); q.x.classList.toggle('hit', ST.hitMark > 0); q.x.classList.toggle('on', ST.aim.k === 'kaiju' || ST.aim.lock >= 0);
     if ((ST.frame % 4) !== 0) return;
     q.shB.style.width = (100*ST.sh/ST.shMax).toFixed(1) + '%'; q.hpB.style.width = (100*ST.hp/ST.hpMax).toFixed(1) + '%'; q.sh.textContent = Math.round(ST.sh); q.hp.textContent = Math.round(ST.hp); q.hpBar.classList.toggle('low', ST.hp < ST.hpMax*0.25);

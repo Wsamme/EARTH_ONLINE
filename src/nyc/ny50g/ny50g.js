@@ -527,6 +527,7 @@ LANDMARKS.nynewtown = {zh:'纽敦溪污水处理厂（消化蛋）', en:'Newtown
   const frame = {c:'#4f8577', m:0, lk:0.25, lc:'#ffffff'}, glass = {c:'#8fb0aa', glow:'#e6f0ff', gk:0.32}, tank = {c:'#d9d9d4', m:0, lk:0.35, lc:'#fff1dc'};
   // the base the tanks stand in (app height 8 m)
   const R0 = cleanP(D.r, 0.15); prismP(B.p(conc), R0, Y0, 8.0, true); flatP(B.p(roofF), R0, 8.02); corP(B.p(conc), R0, 7.4, 0.6, 0.15);
+  winsP(B.p({c:'#3c4247', m:1, fh:4, cw:1.6}), R0, 1.2, 6.8, 4.0, 4.0, 2.2, 1.6, 0.05, i => edgeF(R0, i).L > 6);
   // the eggs: stainless-steel surfaces of revolution with vertical seams
   const prof = [[5.6, 0], [8.6, 4], [11.2, 9], [12.3, 14], [12.1, 19], [11.0, 24], [9.2, 29], [6.8, 34], [4.6, 38], [3.0, 41], [2.2, 42.2]];
   const rAt = y => { for (let i = 0; i < prof.length - 1; i++){ const a = prof[i], b = prof[i + 1]; if (y <= b[1]) return lerp(a[0], b[0], (y - a[1])/(b[1] - a[1])); } return 2.2; };
@@ -631,23 +632,42 @@ function towerB(key, tiers, o){
 const stT = (k, map) => FD[k].st.map(([a, b, rs]) => [map && map[a] !== undefined ? map[a] : a, map && map[b] !== undefined ? map[b] : b, cleanP(rs[0][0], 0.2)]);
 
 // ===== Brooklyn Point, 138 Willoughby Street (City Point Tower III; Kohn Pedersen Fox, 2019): 723 ft (220.3 m), 57 floors (city
-// list), on the City Point podium. Footprint = OSM w700241901 with its OSM building:parts: the podium (w1523838440, 32 m OSM) and the
-// tower (w1523838441). Facade (estimated, no photo checked): blue-grey glass between slim light vertical fins, light spandrel lines; a glass
-// parapet at the roof. Estimates: fin spacing 1.6 m, floor 3.4 m, the parapet 3.5 m. Night: lit windows, a light crown.
-LANDMARKS.nybkpoint = {zh:'布鲁克林角', en:'Brooklyn Point', cat:'new', r:PL.nybkpoint.r, h:223.8,
+// list), on the City Point retail podium. KPF: the facade is "designed as two folded sheets" with reveals at the north-east and
+// south-west corners, a curtain wall of stacked double-height frames emphasising the verticals, the podium continuing the framed
+// glazing, and a "crown [that] angles up to a point"; the city's highest rooftop infinity pool (kpf.com). Footprint = OSM w700241901
+// with its OSM building:parts: the podium (w1523838440, 32 m OSM) and the tower (w1523838441, 227.1 m OSM, taken as the crown's
+// point). Estimates: glass and frame colours, frame spacing (1.6 m, bands every two floors), the crown sloping from the 220.3 m
+// roof up to the point at the north-east corner, the corner reveals as dark recessed strips. Night: lit windows, a light crown.
+LANDMARKS.nybkpoint = {zh:'布鲁克林角', en:'Brooklyn Point', cat:'new', r:PL.nybkpoint.r, h:227.1,
   lt:{m:1, c:'#dbe8ff', k:0.55}, build(){
-  return towerB('nybkpoint', stT('nybkpoint', {227.1:220.3}), {gl:{c:'#5c7286', m:1, fh:3.4, cw:1.6}, mul:{c:'#d9dde0', m:0, lk:0.3}, band:{c:'#c9ced2', m:0, lk:0.3},
-    roof:{c:'#7d7f80', m:0, lk:0.2}, sp:1.6, fh:3.4, md:0.3, pod:{c:'#b9b4aa', m:0, lk:0.4}, podTop:32, podWin:{c:'#4b5560', glow:'#ffe6c0', gk:0.3},
-    crown:[220.3, 223.8, -0.05, {c:'#9fb4c4', m:0, lk:0.6, op:0.75}], lobby:{c:'#3d4650', glow:'#ffe6c0', gk:0.35}}); }};
+  const T = stT('nybkpoint', {227.1:220.3});
+  const g = towerB('nybkpoint', T, {gl:{c:'#5c7286', m:1, fh:3.4, cw:1.6}, mul:{c:'#d9dde0', m:0, lk:0.3}, band:{c:'#c9ced2', m:0, lk:0.3},
+    roof:{c:'#7d7f80', m:0, lk:0.2}, sp:1.6, fh:6.8, md:0.3, bh:0.5, pod:{c:'#b9b4aa', m:0, lk:0.4}, podTop:32, podWin:{c:'#4b5560', glow:'#ffe6c0', gk:0.3},
+    lobby:{c:'#3d4650', glow:'#ffe6c0', gk:0.35}});
+  const B = mkB(), P = T[T.length - 1][2], b = bbO(P), dn = Math.hypot(b.w, b.d);
+  const f = (x, z) => 220.3 + 6.8*Math.max(0, ((x - b.x0) + (b.z1 - z))/dn - 0.0)*(dn/(b.w + b.d));
+  prismP(B.p({c:'#9fb4c4', m:0, lk:0.6, op:0.8}), offP(P, -0.05), 220.3, f, true);
+  for (const p of P) segP(B.p({c:'#d9dde0', m:0, lk:0.3}), [p[0], 220.3, p[1]], [p[0], f(p[0], p[1]), p[1]], 0.15, 4);
+  // corner reveals (north-east and south-west): dark recessed strips up the tower
+  for (const [x, z] of [[b.x1, b.z0], [b.x0, b.z1]]){ let q = P[0], dq = 1e9; for (const p of P){ const d = Math.hypot(p[0] - x, p[1] - z); if (d < dq){ dq = d; q = p; } }
+    prismP(B.p({c:'#2c3238'}), rectR(q[0], q[1], 1.6, 1.6, 0), 32, 220.3, false); }
+  B.flush(g); return g; }};
 place('nybkpoint');
 
-// ===== Tower 28, 42-12 28th Street, Queens Plaza (2017): 637 ft (194.2 m), 57 storeys (enwiki / city list).
-// Footprint = OSM w281343099 (one outline, no parts). Facade: glass with light metal framing and spandrel bands (no photo checked: colours estimated). Estimates:
-// floor 3.4 m, mullions 1.5 m, mechanical screen 4 m set in. Night: lit windows.
+// ===== Tower 28, 42-12 28th Street, Queens Plaza (Hill West Architects, 2017): 637 ft (194.2 m), 57 storeys (enwiki / city list);
+// "spandrel glass and fritted glass panels in a variety of different colors and patterns" rising up the tower, its mass "broken into
+// lighter volumes" (hillwest.com). Footprint = OSM w281343099 (one outline, no parts). Estimates: floor 3.4 m, the panel colours (greys
+// and pale blues) and their pattern (a fixed hash per floor and bay), mullions 1.5 m. Night: lit windows.
 LANDMARKS.nytower28 = {zh:'28号塔', en:'Tower 28', cat:'new', r:PL.nytower28.r, h:194.2,
   lt:{m:1, c:'#dbe8ff', k:0.5}, build(){
-  return towerB('nytower28', [[-5, 194.2, cleanP(FD.nytower28.r, 0.3)]], {gl:{c:'#55697a', m:1, fh:3.4, cw:1.5}, mul:{c:'#c8ccd0', m:0, lk:0.3},
-    band:{c:'#a9b0b6', m:0, lk:0.3}, roof:{c:'#7d7f80', m:0, lk:0.2}, sp:1.5, fh:3.4, bh:0.5, lobby:{c:'#3d4650', glow:'#ffe6c0', gk:0.35}, cop:{c:'#c8ccd0', m:0, lk:0.3}}); }};
+  const P = cleanP(FD.nytower28.r, 0.3);
+  const g = towerB('nytower28', [[-5, 194.2, P]], {gl:{c:'#55697a', m:1, fh:3.4, cw:1.5}, mul:{c:'#c8ccd0', m:0, lk:0.3},
+    roof:{c:'#7d7f80', m:0, lk:0.2}, sp:1.5, fh:3.4, lobby:{c:'#3d4650', glow:'#ffe6c0', gk:0.35}, cop:{c:'#c8ccd0', m:0, lk:0.3}});
+  const B = mkB(), M = [{c:'#9aa7b1', m:0, lk:0.3}, {c:'#c4ccd2', m:0, lk:0.3}, {c:'#7f93a3', m:0, lk:0.3}];
+  for (let i = 0; i < P.length; i++){ const F = edgeF(P, i, 0.05); if (F.L < 4) continue; const n = Math.floor(F.L/3.0);
+    for (let fl = 2; fl < 56; fl++){ const y = fl*3.4; for (let k = 0; k < n; k++){ const hsh = ((fl*73856093) ^ (k*19349663) ^ (i*83492791)) >>> 0, c = hsh % 7; if (c > 2) continue;
+      const u = (k + 0.5)*F.L/n; quadP(B.p(M[c]), F.f(u - 1.45, y, 0), F.f(u + 1.45, y, 0), F.f(u + 1.45, y + (hsh % 3 ? 1.1 : 3.3), 0), F.f(u - 1.45, y + (hsh % 3 ? 1.1 : 3.3), 0)); } } }
+  B.flush(g); return g; }};
 place('nytower28');
 
 // ===== Jackson Park, Long Island City (Tishman Speyer, 2018): three towers on separate footprints, one key each (the brief's split):
@@ -738,27 +758,36 @@ for (const [k, h, n] of [['nywatchtower', 43.7, 12], ['nywatchtower_b', 37.5, 13
 
 // ===== Brooklyn General Post Office (now the Conrad B. Duberstein U.S. Bankruptcy Courthouse), 271-301 Cadman Plaza East (Mifflin E.
 // Bell, revised by William A. Freret, 1885-91; north addition by the Office of the Supervising Architect under James A. Wetmore,
-// 1930-33): Romanesque Revival; "the original portion of the building is four stories in height and the 1933 addition is seven
+// 1930-33, in a compatible style): Romanesque Revival; "the original portion of the building is four stories in height and the 1933 addition is seven
 // stories tall"; round arches of polished granite on the first storey, rectangular windows on the second, round-arch openings on
 // the third, steeply pitched dormers on the fourth in a slate-covered mansard with iron cresting; semicircular tourelles; "the square
 // corner tower rises above the roofline of the original building ... topped by an ornate cornice surmounted by a steeply pitched
 // pyramidal roof" (enwiki); granite and terracotta facades, slate roof (GSA restoration 2010-13). Footprint = OSM r3262986.
 // From the aerial photo: the original block is the south part (Johnson Street) with pavilions at the corners, two tourelles on the
 // Johnson Street front, a glazed roof over the old work floor; the tall pyramid roof is at the south-east corner (Adams Street /
-// Johnson Street) - the corner tower. Estimates: storey heights, the mansard (7 m), the tower (9.5 m square, cornice at 38 m, pyramid
-// to the OSM 53.9 m), the addition's walls at 29 m with a mansard to 35 m. Night: floodlit granite, lit windows.
+// Johnson Street) - the corner tower. Photo (enwiki lead image): light grey granite, the tower about three times the eaves height with
+// tiers of arched openings, a big balconied arch under the cornice and a steep pyramid with pinnacles; the round tourelles on the short
+// Johnson Street front. Estimates: storey heights, the mansard (7 m), the tower (11 m square, cornice at 44.5 m, pyramid to the OSM
+// 53.9 m, finial), the addition's walls at 21.5 m with a dormered mansard to 30.5 m (its seven storeys partly in the roof;
+// the photo shows one continuous eave and dormer line). Night: floodlit granite, lit windows.
 // Frame: rot -2.9 deg; -x = Cadman Plaza East, +x = Adams Street, +z = Johnson Street (south), -z = Tillary Street.
 LANDMARKS.nybkpost = {zh:'布鲁克林邮政总局', en:'Brooklyn General Post Office', cat:'old', r:PL.nybkpost.r, h:53.9,
   lt:{m:0, c:'#ffe0b4', k:0.5}, build(){
   const g = new THREE.Group(), B = mkB(), D = FD.nybkpost, Y0 = -PL.nybkpost.dy - 5;
-  const gran = {c:'#a49a8f', m:0, lk:0.5}, gran2 = {c:'#8e857b', m:0, lk:0.45}, tc = {c:'#b49478', m:0, lk:0.5}, slate = {c:'#4a4d52', m:0, lk:0.15};
+  const gran = {c:'#bdb8ae', m:0, lk:0.5}, gran2 = {c:'#a29d93', m:0, lk:0.45}, tc = {c:'#c9c2b4', m:0, lk:0.5}, slate = {c:'#4a4d52', m:0, lk:0.15};
   const win = {c:'#353b42', m:1, fh:4.5, cw:1.6}, iron = {c:'#2a2c2e'}, glz = {c:'#8aa2a8', m:0, lk:0.3};
   const R0 = cleanP(D.r, 0.3), ZB = 9.0, YW = 17.5, YM = 25.0;
   const S = cleanP(clipZ(R0, ZB, 60), 0.3), N = cleanP(clipZ(R0, -60, ZB), 0.3);
   // the 1933 north addition: 7 storeys, granite, a slate mansard
-  prismP(B.p(gran), N, Y0, 29, true); winsP(B.p(win), N, 1.2, 27.5, 4.0, 3.2, 1.6, 2.4, 0.06, i => edgeF(N, i).L > 6);
-  bandsP(B.p(gran2), N, 0, 28, 8.0, 0.4, 0.07, i => edgeF(N, i).L > 6); corP(B.p(gran2), N, 28.4, 0.8, 0.5);
-  const Nr = cleanP(N, 1.5); hipP(B.p(slate), offP(Nr, 0.2), 29.2, 35, 4.5); flatP(B.p(slate), offP(Nr, 4.7), 35.02);
+  prismP(B.p(gran), N, Y0, 21.5, true);
+  for (let i = 0; i < N.length; i++){ const F = edgeF(N, i, 0.07); if (F.L < 8) continue; const n = Math.floor(F.L/4.2);
+    for (let k2 = 0; k2 < n; k2++){ const u = (k2 + 0.5)*F.L/n; archP(B.p(win), F, u, 1.0, 2.4, 3.0, 0);
+      for (const y of [6.6, 10.6]) quadP(B.p(win), F.f(u - 0.8, y, 0), F.f(u + 0.8, y, 0), F.f(u + 0.8, y + 2.4, 0), F.f(u - 0.8, y + 2.4, 0)); archP(B.p(win), F, u, 15.2, 1.6, 2.6, 0); } }
+  for (const y of [5.6, 14.4]) band1(B.p(tc), N, y, 0.45, 0.1, i => edgeF(N, i).L > 6); corP(B.p(tc), N, 20.9, 0.8, 0.5);
+  const Nr = cleanP(N, 1.5); hipP(B.p(slate), offP(Nr, 0.2), 21.7, 30.5, 5.5); flatP(B.p(slate), offP(Nr, 5.7), 30.52);
+  for (let i = 0; i < N.length; i++){ const F = edgeF(N, i, 0); if (F.L < 10) continue; const n = Math.floor(F.L/6);
+    for (let k2 = 0; k2 < n; k2++){ const u = (k2 + 0.5)*F.L/n, p = F.f(u, 0, -1.6), ry = Math.atan2(-F.uz, F.ux);
+      boxP(B.p(gran), 2.2, 3.4, 2.0, p[0], 21.8, p[2], ry); pyrP(B.p(slate), rectR(p[0], p[2], 2.4, 2.2, ry), 25.2, 27.6); } }
   // the original south block: 4 storeys under a steep slate mansard with dormers
   prismP(B.p(gran), S, Y0, YW, true);
   for (let i = 0; i < S.length; i++){ const F = edgeF(S, i, 0.07); if (F.L < 8) continue; const n = Math.floor(F.L/5.2);
@@ -777,18 +806,22 @@ LANDMARKS.nybkpost = {zh:'布鲁克林邮政总局', en:'Brooklyn General Post O
   const zs = bbO(S).z1;
   for (const x of [-9, 3]){ latheP(B.p(gran), x, zs - 0.4, [[2.8, Y0], [2.8, YW + 1.5]], 14, false); latheP(B.p(slate), x, zs - 0.4, [[3.0, YW + 1.5], [0.02, YW + 7.5]], 14, false); }
   // the square corner tower at Adams / Johnson Streets
-  const b = bbO(S), T = rectP(b.x1 - 9.5, b.x1, b.z1 - 9.5, b.z1);
-  prismP(B.p(gran), T, Y0, 38, true); corP(B.p(tc), T, 37.2, 1.0, 0.6);
-  for (let i = 0; i < 4; i++){ const F = edgeF(T, i, 0.07); for (const [y, w, hs] of [[19.5, 1.5, 2.6], [25.5, 1.5, 2.6], [31.0, 2.2, 3.4]]) for (const u of (w > 2 ? [F.L/2] : [F.L/3, F.L*2/3])) archP(B.p(win), F, u, y, w, hs, 0);
-    const p = F.f(F.L/2, 0, 0.8); latheP(B.p(iron), p[0], p[2], [[1.4, 30.6], [1.4, 31.4]], 10, false); }
-  pyrP(B.p(slate), offP(T, -0.5), 38.2, 53.9);
+  const b = bbO(S), T = rectP(b.x1 - 11, b.x1, b.z1 - 11, b.z1);
+  prismP(B.p(gran), T, Y0, 44.5, true); corP(B.p(tc), T, 43.6, 1.2, 0.7); band1(B.p(tc), T, 30.0, 0.6, 0.25); band1(B.p(tc), T, 37.0, 0.5, 0.2);
+  for (let i = 0; i < 4; i++){ const F = edgeF(T, i, 0.07);
+    for (const u of [F.L*0.33, F.L*0.67]){ archP(B.p(win), F, u, 19.8, 1.6, 2.8, 0); archP(B.p(win), F, u, 25.2, 1.6, 3.0, 0); }
+    for (const u of [F.L*0.3, F.L*0.7]) archP(B.p(win), F, u, 31.0, 2.2, 3.4, 0);
+    archP(B.p(win), F, F.L/2, 38.0, 4.4, 2.8, 0);
+    const p = F.f(F.L/2, 0, 0.9); latheP(B.p(gran), p[0], p[2], [[1.9, 37.4], [1.9, 38.3]], 12, false); }
+  pyrP(B.p(slate), offP(T, -0.5), 44.6, 53.9); segP(B.p(iron), [b.x1 - 5.5, 53.8, b.z1 - 5.5], [b.x1 - 5.5, 56.0, b.z1 - 5.5], 0.15, 6, 0.04);
+  for (const [x, z] of [[b.x1 - 0.8, b.z1 - 0.8], [b.x1 - 10.2, b.z1 - 0.8], [b.x1 - 0.8, b.z1 - 10.2], [b.x1 - 10.2, b.z1 - 10.2]]) pinP(B.p(slate), x, 44.6, z, 1.0, 3.0);
   B.flush(g); return g; }};
 place('nybkpost');
 
 // ===== Empire Stores, 55 Water Street, DUMBO / Fulton Ferry (1869, additions 1885; converted 2016-17 by Studio V Architecture and S9
 // Architecture): "seven buildings", 5 floors (enwiki infobox), schist walls, iron hoisting wheels kept; a public central passageway,
-// courtyard and rooftop (enwiki). Footprint = OSM r9710630 (81 x 58 m). Photos: brick warehouse walls over a dark stone ground
-// storey, arched openings with iron shutters, a set-back glass rooftop addition. Estimates: the seven party-wall divisions (equal
+// courtyard and rooftop (enwiki). Footprint = OSM r9710630 (81 x 58 m). Photo (enwiki lead image): red-brown brick walls with tiers of
+// round-arched openings closed by iron shutters, a corbelled brick cornice; aerial photo: rooftop structures (the rooftop addition). Estimates: the seven party-wall divisions (equal
 // widths along Water Street), storey heights to the OSM 18.6 m, the rooftop pavilion (4 m, set back 6 m). Night: lit windows, warm wash.
 // Frame: rot -2.2 deg; +z = Water Street (south), -z = the park / river (north).
 LANDMARKS.nyempirestores = {zh:'帝国仓库', en:'Empire Stores', cat:'old', r:PL.nyempirestores.r, h:22.6,
@@ -796,13 +829,13 @@ LANDMARKS.nyempirestores = {zh:'帝国仓库', en:'Empire Stores', cat:'old', r:
   const g = new THREE.Group(), B = mkB(), D = FD.nyempirestores, Y0 = -PL.nyempirestores.dy - 5, P = cleanP(D.r, 0.3), b = bbO(P);
   const brick = {c:'#7f4b3b', m:0, lk:0.45}, schist = {c:'#5e5850', m:0, lk:0.4}, shut = {c:'#2f2a27'}, win = {c:'#3a3f44', m:1, fh:3.4, cw:1.4}, roofF = {c:'#6c665f', m:0, lk:0.15};
   const glass = {c:'#71848d', m:1, fh:4, cw:1.6}, frame = {c:'#2c2f31'};
-  prismP(B.p(schist), P, Y0, 4.2, true); prismP(B.p(brick), P, 4.2, 18.6, true); flatP(B.p(roofF), P, 18.62);
+  prismP(B.p(schist), offP(P, -0.05), Y0, 0.5, true); prismP(B.p(brick), P, 0.5, 18.6, true); flatP(B.p(roofF), P, 18.62);
   for (let i = 0; i < 4; i++){ const F = edgeF(P, i, 0.07), n = Math.floor(F.L/4.6);
     for (let k = 0; k < n; k++){ const u = (k + 0.5)*F.L/n; archP(B.p(shut), F, u, 0.4, 2.4, 2.4, 0);
       for (const y of [5.4, 8.8, 12.2, 15.4]){ archP(B.p(win), F, u, y, 1.5, 1.7, 0); quadP(B.p(shut), F.f(u - 1.45, y, 0.03), F.f(u - 0.8, y, 0.03), F.f(u - 0.8, y + 2.2, 0.03), F.f(u - 1.45, y + 2.2, 0.03)); } }
     // party walls of the seven stores rise a little above the roof line on the long fronts
     if (i % 2 === 0) for (let k = 0; k <= 7; k++){ const p = F.f(F.L*k/7, 0, 0.1); boxP(B.p(brick), 0.9, 19.6 - 4.2, 0.5, p[0], 4.2, p[2], Math.atan2(-F.uz, F.ux)); } }
-  band1(B.p(schist), P, 18.0, 0.6, 0.15);
+  band1(B.p(brick), P, 17.6, 0.9, 0.18); for (let i = 0; i < 4; i++){ const F = edgeF(P, i, 0.2); const n = Math.floor(F.L/0.9); for (let k = 0; k < n; k++){ const p = F.f((k + 0.5)*F.L/n, 0, 0.05); boxP(B.p(brick), 0.35, 0.5, 0.3, p[0], 17.1, p[2], Math.atan2(-F.uz, F.ux)); } }
   // the set-back glass rooftop addition
   const RP = rectP(b.x0 + 6, b.x1 - 6, b.z0 + 8, b.z1 - 6); prismP(B.p(glass), RP, 18.6, 22.6, true); flatP(B.p(frame), RP, 22.62); mullP(B.p(frame), RP, 18.6, 22.5, 2.5, 0.12, 0.02, null, 0.1);
   B.flush(g); return g; }};
@@ -813,13 +846,14 @@ place('nyempirestores');
 // (its bronze lettering left out), small windows with iron grilles either side, a belt course, four recessed upper floors with
 // crowned-arch windows, then a row of small attic windows between brick corbels supporting a crenellated parapet, "a large clock set
 // in the center" of the parapet - the penthouse's clock-face window (enwiki; drawn as a plain round dial, no numerals or lettering).
-// Footprint = OSM r3314082. Estimates: OSM height 36.2 m, storey heights, the main front on Old Fulton Street (-z, the nearest named
+// Photo (enwiki lead image): red brick, the arched entrance with the clock above it in the lettered parapet band, a corbelled
+// arcade under the parapet, narrow paired windows in recessed panels, the corner with Elizabeth Place. Footprint = OSM r3314082. Estimates: OSM height 36.2 m, storey heights, the main front on Old Fulton Street (-z, the nearest named
 // street), window counts. Night: floodlit brick, the clock window glowing.
 // Frame: rot -20.9 deg; -z = Old Fulton Street, +x = Front Street end (the 1906 extension).
 LANDMARKS.nyeaglewarehouse = {zh:'鹰牌仓库', en:'Eagle Warehouse', cat:'old', r:PL.nyeaglewarehouse.r, h:37.4,
   lt:{m:0, c:'#ffd9a8', k:0.55}, build(){
   const g = new THREE.Group(), B = mkB(), D = FD.nyeaglewarehouse, Y0 = -PL.nyeaglewarehouse.dy - 5, P = cleanP(D.r, 0.3);
-  const brick = {c:'#8a4b36', m:0, lk:0.5}, brick2 = {c:'#7a3f2d', m:0, lk:0.45}, stone = {c:'#c2b49c', m:0, lk:0.5}, win = {c:'#353a40', m:1, fh:3.8, cw:1.5};
+  const brick = {c:'#9c5440', m:0, lk:0.5}, brick2 = {c:'#86452f', m:0, lk:0.45}, stone = {c:'#c2b49c', m:0, lk:0.5}, win = {c:'#353a40', m:1, fh:3.8, cw:1.5};
   const iron = {c:'#26282a'}, dial = {c:'#efe8d8', glow:'#fff0cc', gk:0.6}, roofF = {c:'#6b665f', m:0, lk:0.15}, YT = 36.2;
   prismP(B.p(brick), P, Y0, YT, true); flatP(B.p(roofF), P, YT - 1.5);
   band1(B.p(stone), P, 5.8, 0.5, 0.12); band1(B.p(stone), P, 26.0, 0.4, 0.12);
@@ -871,24 +905,33 @@ place('nytransfiguration');
 
 // ===== Red Hook Grain Terminal, Gowanus Bay / Erie Basin (Office of the State Engineer, 1922; abandoned): "12 stories tall, 70 feet
 // (21 m) wide, and 429 feet (131 m) long, containing sixty 120-foot-tall (37 m) cement silos" (enwiki; a 54-bin elevator in the
-// original design; the building "remains abandoned"). Footprint = OSM w248168048 (with its annexes / headhouse ends). The OSM height
-// 58.7 m (unverified) is taken for the headhouse at the north end; the silo block at 37 m (enwiki). Estimates: the silo layout (two
-// rows of round bins as seen in the ground plan; the long walls show the bins as a row of half-cylinders), headhouse windows.
-// Night: dark, a faint wash. Frame: rot -24.1 deg; the long axis along z, -z = north end.
+// original design; the building "remains abandoned"). Footprint = OSM w248168048 (app height 58.7 m). Photo (enwiki lead image, from
+// the ballfields to the west): the bins expressed as a long row of half-cylinders from the ground up, pale concrete streaked dark, a
+// dark gallery band with small windows along the whole top, a big dark headhouse rising over the southern part, a small square tower
+// at the north end. Estimates: the bins' top 34 m and the gallery to 38 m (photo proportions), the headhouse (z 18-62, full width) to
+// the OSM 58.7 m, the north tower to 46 m, the flute pitch 5.9 m. Night: dark, a faint wash.
+// Frame: rot -24.1 deg; the long axis along z, -z = north end, -x = the ballfields (west), +x = the water.
 LANDMARKS.nyredhookgrain = {zh:'红钩谷物码头', en:'Red Hook Grain Terminal', cat:'old', r:PL.nyredhookgrain.r, h:58.7,
   lt:{m:0, c:'#ffe2b8', k:0.25}, build(){
-  const g = new THREE.Group(), B = mkB(), D = FD.nyredhookgrain, Y0 = -PL.nyredhookgrain.dy - 5, P = cleanP(D.r, 0.3);
-  const conc = {c:'#b7b1a5', m:0, lk:0.3}, conc2 = {c:'#a29b8e', m:0, lk:0.25}, stain = {c:'#8d867b', m:0, lk:0.25}, win = {c:'#2e3236', m:0, lk:0.1}, roofF = {c:'#6f6b64', m:0, lk:0.1};
-  prismP(B.p(conc2), P, Y0, 8, true); flatP(B.p(roofF), P, 8.02);
-  // the silo block: two rows of round bins along the long axis (x -12..9), z -64..66, to 37 m
-  const z0 = -64, z1 = 66, nb = 15, rr = (z1 - z0)/nb/2;
-  for (const x of [-7.3, 3.4]) for (let k = 0; k < nb; k++){ const z = z0 + rr*(2*k + 1); latheP(B.p(k % 3 === 1 ? stain : conc), x, z, [[rr*0.98, 7.9], [rr*0.98, 37]], 12, false); }
-  prismP(B.p(conc2), rectP(-12.6, 8.8, z0, z1), 34.0, 37.4, true);
-  // the north headhouse (to the OSM height) and the south end tower
-  const H = cleanP(clipZ(P, -80, -66), 0.3); prismP(B.p(conc), H, 8, 58.7, true); flatP(B.p(roofF), H, 58.72);
-  winsP(B.p(win), H, 10, 56, 4.2, 3.0, 1.2, 1.8, 0.06, i => edgeF(H, i).L > 5);
-  const S = cleanP(clipZ(P, 66, 90), 0.3); prismP(B.p(conc), S, 8, 40, true); flatP(B.p(roofF), S, 40.02); winsP(B.p(win), S, 10, 38, 4.2, 3.0, 1.2, 1.8, 0.06, i => edgeF(S, i).L > 5);
-  prismP(B.p(conc), rectP(-12.6, 8.8, -66, -60), 37, 46, true); winsP(B.p(win), rectP(-12.6, 8.8, -66, -60), 38, 45, 3.5, 2.6, 1.0, 1.6, 0.06, null);
+  const g = new THREE.Group(), B = mkB(), D = FD.nyredhookgrain, Y0 = -PL.nyredhookgrain.dy - 5, P = cleanP(D.r, 0.3), pb = bbO(P);
+  const conc = {c:'#c9c3b5', m:0, lk:0.3}, stain = {c:'#9a9386', m:0, lk:0.25}, dark = {c:'#4d4842', m:0, lk:0.2}, win = {c:'#26292c', m:0, lk:0.1}, roofF = {c:'#6f6b64', m:0, lk:0.1};
+  const XW = -12.4, XE = 10.8, Z0 = -76, Z1 = 76, YB = 34, YG = 38;
+  // the bin block: core prism + half-cylinder flutes along both long walls, weathering streaks
+  prismP(B.p(conc), rectP(XW, XE, Z0, Z1), Y0, YB, true); prismP(B.p(conc), P, Y0, 6, true); flatP(B.p(roofF), P, 6.02);
+  const pit = 5.9, nb = Math.floor((Z1 - Z0)/pit);
+  for (const [x, sg] of [[XW, -1], [XE, 1]]) for (let k = 0; k < nb; k++){ const zc = Z0 + (k + 0.5)*(Z1 - Z0)/nb, r = pit/2;
+    const pts = []; for (let a = 0; a <= 6; a++){ const t = -HP + PI*a/6; pts.push([x + sg*Math.cos(t)*r*0.55, zc + Math.sin(t)*r]); }
+    for (let a = 0; a < 6; a++){ const p = pts[a], q = pts[a + 1]; quadP(B.p((k*5 + a) % 7 === 0 ? stain : conc), [p[0], Y0, p[1]], [q[0], Y0, q[1]], [q[0], YB, q[1]], [p[0], YB, p[1]]); } }
+  for (let k = 0; k < 18; k++){ const z = Z0 + 4 + k*8.3 + ((k*37) % 5); quadP(B.p(stain), [XW - 1.7, 8 + (k % 3)*4, z], [XW - 1.7, 8 + (k % 3)*4, z + 1.4], [XW - 1.7, YB, z + 1.4], [XW - 1.7, YB, z]); }
+  // the dark gallery band along the top, with small windows
+  const Gp = rectP(XW - 1.0, XE + 1.0, Z0 - 1, Z1 + 1); prismP(B.p(dark), Gp, YB, YG, true); flatP(B.p(roofF), Gp, YG + 0.02);
+  winsP(B.p(win), Gp, YB + 1.2, YG - 0.8, 4, 4.5, 1.2, 1.4, 0.06, null);
+  // the headhouse over the southern part and the north-end tower
+  const H = rectP(XW - 1.0, XE + 1.0, 18, 62); prismP(B.p(dark), H, YG, 58.7, true); flatP(B.p(roofF), H, 58.72); winsP(B.p(win), H, YG + 1.5, 57.5, 3.8, 4.0, 1.4, 1.8, 0.06, null);
+  corP(B.p(dark), H, 58.2, 0.5, 0.3);
+  const T = rectP(XW + 1, XW + 9, Z0, Z0 + 8); prismP(B.p(dark), T, YG, 46, true); flatP(B.p(roofF), T, 46.02); winsP(B.p(win), T, YG + 1.5, 45, 3.5, 2.6, 1.0, 1.6, 0.06, null);
+  // the remaining parts of the footprint (the bulges on the water side and the ends): low dark sheds
+  for (const Q of [clipZ(P, -90, Z0 - 1), clipZ(P, Z1 + 1, 90), clipX(P, XE + 1, 40)]){ if (Q.length < 3) continue; const R = cleanP(Q, 0.3); prismP(B.p(dark), R, Y0, 12, true); flatP(B.p(roofF), R, 12.02); }
   B.flush(g); return g; }};
 place('nyredhookgrain');
 
@@ -950,7 +993,7 @@ function resampL(L, n){ const d = [0]; for (let i = 1; i < L.length; i++) d.push
 // wrapped by Ned Kahn's "shimmer wall" - "over 33,000 aluminum flappers which wrap the building's exterior", about 1,000 ft long,
 // lit at night by a programme of scenes inspired by ocean life (Focus Lighting). The aquarium site polygon (OSM w118767087) is far too
 // big for one hull, so the key is anchored on the Ocean Wonders building itself (OSM w604729335, app height 20.6 m). Estimates: the
-// wall height 15 m with the roof deck pavilions set back to the app height, the flapper texture as fine vertical strips.
+// wall height 15 m with the roof deck pavilions set back to the app height, the flappers drawn as a grid of small askew plates (0.7 x 0.9 m).
 // Night: colour scenes on the wall ('cycle'). Frame: rot +0.2 deg; +z = the boardwalk (south).
 LANDMARKS.nyaquarium = {zh:'纽约水族馆', en:'New York Aquarium', cat:'new', r:PL.nyaquarium.r, h:20.6,
   lt:{m:0, c:'#3fb8ff', k:0.9, anim:'cycle', c2:'#2e6bff', e:0.6}, build(){
@@ -959,7 +1002,9 @@ LANDMARKS.nyaquarium = {zh:'纽约水族馆', en:'New York Aquarium', cat:'new',
   const glass = {c:'#4f6470', glow:'#ffe6c0', gk:0.25};
   prismP(B.p(conc), P, Y0, 1.0, true); prismP(B.p(alu), offP(P, -0.05), 1.0, 15.0, true); flatP(B.p(roofF), P, 15.02);
   for (let i = 0; i < P.length; i++){ const F = edgeF(P, i, 0.08); const n = Math.floor(F.L/0.9);
-    for (let k = 0; k < n; k++){ const u = (k + 0.5)*F.L/n, y0 = 1.2 + (k % 3)*0.4; quadP(B.p(alu2), F.f(u - 0.18, y0, 0), F.f(u + 0.18, y0, 0), F.f(u + 0.18, 14.6, 0), F.f(u - 0.18, 14.6, 0)); } }
+    for (let k = 0; k < n; k++){ const u = (k + 0.5)*F.L/n;
+      for (let r = 0; r < 13; r++){ const y = 1.4 + r*1.02, t = ((k*7 + r*3) % 5)*0.06;   // the flappers: small plates hanging a little askew
+        quadP(B.p((k + r) % 3 ? alu : alu2), F.f(u - 0.36, y + 0.9, 0), F.f(u + 0.36, y + 0.9, 0), F.f(u + 0.36, y, 0.05 + t), F.f(u - 0.36, y, 0.05 + t)); } } }
   corP(B.p(conc), P, 14.6, 0.6, 0.2);
   const b = bbO(P), RP = rectP(b.x0 + 14, b.x1 - 12, b.z0 + 9, b.z1 - 9); prismP(B.p(conc), RP, 15, 20.6, true); flatP(B.p(roofF), RP, 20.62);
   winsP(B.p(glass), RP, 15.8, 19.8, 4, 3.0, 2.4, 3.2, 0.06, null);
@@ -1026,21 +1071,32 @@ place('nystillwell');
 
 // ===== Floyd Bennett Field: the Administration Building (now the William Fitts Ryan Visitor Center), 1930-31: "a two-story
 // neo-Georgian building set back from Flatbush Avenue with a four-story observation tower" (enwiki). Footprint = OSM w285107139 (app
-// height 16.1 m, taken as the tower top). Photos: red brick with white trim and a white central tower. Estimates: the wall height
-// 9 m, the tower 7 x 7 m in the middle of the building rising to 16.1 m with a glazed top storey, window rhythm.
+// height 16.1 m, taken as the tower top). Photo (Commons): dark red brick over a white raised basement, round-arched first-storey and
+// rectangular second-storey windows in white surrounds, a white frieze band (its lettering left out), a white two-column entrance
+// pavilion with steps. Estimates: the entrance on the -x projection, the tower (7 x 7 m) over the airfield-side bay to 16.1 m with a
+// glazed top storey, wall height 9.6 m, window rhythm.
 // Night: warm wash, lit windows. Frame: rot +40.5 deg; the long axis along z; +x = the airfield side bay.
 LANDMARKS.nyfloydbennett = {zh:'弗洛伊德·贝内特机场航站楼', en:'Floyd Bennett Field', cat:'old', r:PL.nyfloydbennett.r, h:17.5,
   lt:{m:0, c:'#ffe0b0', k:0.5}, build(){
   const g = new THREE.Group(), B = mkB(), D = FD.nyfloydbennett, Y0 = -PL.nyfloydbennett.dy - 5, P = cleanP(D.r, 0.3);
-  const brick = {c:'#8e4a38', m:0, lk:0.45}, wht = {c:'#ece8de', m:0, lk:0.55}, win = {c:'#3a4046', m:1, fh:4.2, cw:1.4}, roofF = {c:'#d9d7d0', m:0, lk:0.2}, glz = {c:'#6f8794', glow:'#ffe6c0', gk:0.35};
-  prismP(B.p(brick), P, Y0, 9.0, true); flatP(B.p(roofF), P, 9.02); corP(B.p(wht), P, 8.5, 0.6, 0.3); band1(B.p(wht), P, 0.0, 0.8, 0.08);
-  winsP(B.p(win), P, 1.2, 8.0, 4.2, 3.2, 1.4, 2.4, 0.06, i => edgeF(P, i).L > 3);
-  for (let i = 0; i < P.length; i++){ const F = edgeF(P, i, 0.09); if (F.L < 3) continue; const n = Math.floor(F.L/3.2), s0 = (F.L - n*3.2)/2 + 1.6;
-    for (let k = 0; k < n; k++) for (const y of [1.2, 5.4]) quadP(B.p(wht), F.f(s0 + k*3.2 - 0.95, y - 0.25, 0), F.f(s0 + k*3.2 + 0.95, y - 0.25, 0), F.f(s0 + k*3.2 + 0.95, y - 0.05, 0), F.f(s0 + k*3.2 - 0.95, y - 0.05, 0)); }
-  const T = rectR(0.5, 0, 7, 7, 0); prismP(B.p(wht), T, 9, 13.4, true); corP(B.p(wht), T, 13.0, 0.4, 0.3);
-  winsP(B.p(win), T, 9.6, 12.8, 3, 2.2, 1.1, 2.0, 0.06, null);
+  const brick = {c:'#7c3f30', m:0, lk:0.45}, wht = {c:'#ece8de', m:0, lk:0.55}, win = {c:'#3a4046', m:1, fh:4.2, cw:1.4}, roofF = {c:'#d9d7d0', m:0, lk:0.2}, glz = {c:'#6f8794', glow:'#ffe6c0', gk:0.35};
+  prismP(B.p(wht), offP(P, -0.05), Y0, 1.6, true); prismP(B.p(brick), P, 1.6, 9.6, true); flatP(B.p(roofF), P, 9.62);
+  band1(B.p(wht), P, 7.7, 1.0, 0.1); corP(B.p(wht), P, 9.2, 0.5, 0.25);
+  // first storey: round-arched windows in white surrounds; second storey: rectangular windows (photo)
+  for (let i = 0; i < P.length; i++){ const F = edgeF(P, i, 0.07); if (F.L < 3) continue; const n = Math.max(1, Math.floor(F.L/3.4)), s0 = (F.L - n*3.4)/2 + 1.7;
+    for (let k = 0; k < n; k++){ const u = s0 + k*3.4; archP(B.p(wht), F, u, 2.0, 1.8, 2.0, 0.02); archP(B.p(win), F, u, 2.15, 1.4, 1.9, 0.05);
+      quadP(B.p(wht), F.f(u - 0.85, 4.9, 0.02), F.f(u + 0.85, 4.9, 0.02), F.f(u + 0.85, 7.3, 0.02), F.f(u - 0.85, 7.3, 0.02)); quadP(B.p(win), F.f(u - 0.7, 5.05, 0.05), F.f(u + 0.7, 5.05, 0.05), F.f(u + 0.7, 7.15, 0.05), F.f(u - 0.7, 7.15, 0.05)); } }
+  // the white entrance pavilion with two columns in antis and steps (the -x projection), a raised parapet over it
+  const iE = edgeBy(P, -1, 0, 0.8), FE = edgeF(P, iE, 0), uc = FE.L/2;
+  prismP(B.p(wht), [FE.f(uc - 5, 0, 0.05), FE.f(uc + 5, 0, 0.05), FE.f(uc + 5, 0, -0.5), FE.f(uc - 5, 0, -0.5)].map(p => [p[0], p[2]]), 1.6, 10.6, false);
+  for (const du of [-1.6, 1.6]){ const p = FE.f(uc + du, 0, 0.9); segP(B.p(wht), [p[0], 1.6, p[2]], [p[0], 8.0, p[2]], 0.38, 10, 0.34); }
+  quadP(B.p(glz), FE.f(uc - 3.8, 1.7, 0.08), FE.f(uc + 3.8, 1.7, 0.08), FE.f(uc + 3.8, 4.4, 0.08), FE.f(uc - 3.8, 4.4, 0.08));
+  for (let k = 0; k < 6; k++){ const d = 1.0 + k*0.45; prismP(B.p(wht), [FE.f(uc - 4.5, 0, 0.05), FE.f(uc + 4.5, 0, 0.05), FE.f(uc + 4.5, 0, d), FE.f(uc - 4.5, 0, d)].map(p => [p[0], p[2]]), Y0, 1.6 - k*0.27, false); }
+  // the observation tower over the airfield-side bay: white, four storeys, a glazed top storey
+  const T = rectR(5.5, 0, 7, 7, 0); prismP(B.p(wht), T, 9.6, 13.4, true); corP(B.p(wht), T, 13.0, 0.4, 0.3);
+  winsP(B.p(win), T, 10.2, 12.8, 3, 2.2, 1.1, 2.0, 0.06, null);
   const C = offP(T, 0.6); prismP(B.p(glz), C, 13.4, 15.9, true); prismP(B.p(wht), offP(C, -0.4), 15.9, 16.4, false); flatP(B.p(roofF), offP(C, -0.4), 16.42);
-  segP(B.p({c:'#3a3d40'}), [0.5, 16.4, 0], [0.5, 17.5, 0], 0.06, 4);
+  segP(B.p({c:'#3a3d40'}), [5.5, 16.4, 0], [5.5, 17.5, 0], 0.06, 4);
   B.flush(g); return g; }};
 place('nyfloydbennett');
 
@@ -1085,20 +1141,30 @@ place('nysteinhardt_b');
 // ===== Long Island City Courthouse, 25-10 Court Square (George Hathorne, 1874; remodelled and enlarged by Peter M. Coco, 1904, after a fire): "raised
 // from two stories to four stories"; "Neo-English Renaissance, neoclassical, or Beaux Arts" in stone, ceramic tile, limestone and
 // metal; brick exterior; a third-floor courtroom with a two-storey stained-glass ceiling (enwiki). Footprint = OSM w281342577 (app height
-// 26.1 m). Aerial photo: the main block with a raised glazed roof lantern over the courtroom, lower wings. Estimates: the main block at
-// 22 m with the lantern to the OSM 26.1 m, the west wing and rear parts at 15 m, facade colours (light stone dressings, buff brick).
+// 26.1 m). Photo (Commons): red brick with limestone dressings, the entrance under a tall arched window between paired columns carrying
+// balconies, a dormered attic. Aerial photo: a raised glazed roof over the courtroom, lower wings. Estimates: the main block walls to
+// 22 m and the slate attic to 25 m, the glazed ridge to the OSM 26.1 m, the west wing and rear parts at 15 m, the entrance on the
+// Court Square (-z) front.
 // Night: floodlit stone. Frame: rot +27.7 deg; -x = Court Square West, +x = Court Square East, -z = Jackson Avenue side.
 LANDMARKS.nyqueenscourthouse = {zh:'长岛市法院', en:'Long Island City Courthouse', cat:'old', r:PL.nyqueenscourthouse.r, h:26.1,
   lt:{m:0, c:'#ffe2b8', k:0.55}, build(){
   const g = new THREE.Group(), B = mkB(), D = FD.nyqueenscourthouse, Y0 = -PL.nyqueenscourthouse.dy - 5, R0 = cleanP(D.r, 0.3);
-  const brick = {c:'#c4a77e', m:0, lk:0.5}, stone = {c:'#ddd5c2', m:0, lk:0.55}, win = {c:'#383e45', m:1, fh:4.8, cw:1.5}, roofF = {c:'#7a776f', m:0, lk:0.15}, glz = {c:'#8fb6b4', m:0, lk:0.4};
+  const brick = {c:'#9a4632', m:0, lk:0.5}, stone = {c:'#ddd5c2', m:0, lk:0.55}, win = {c:'#383e45', m:1, fh:4.8, cw:1.5}, roofF = {c:'#7a776f', m:0, lk:0.15}, glz = {c:'#8fb6b4', m:0, lk:0.4}, slate = {c:'#55575a', m:0, lk:0.15};
   prismP(B.p(stone), R0, Y0, 1.2, true); prismP(B.p(brick), R0, 1.2, 15, true); flatP(B.p(roofF), R0, 15.02); corP(B.p(stone), R0, 14.4, 0.8, 0.45);
   winsP(B.p(win), R0, 2.0, 14.0, 4.6, 3.6, 1.5, 2.8, 0.06, i => edgeF(R0, i).L > 4);
   const M = rectP(-14.6, 29.9, -21.8, 17.4); prismP(B.p(brick), M, 15, 22, true); flatP(B.p(roofF), M, 22.02); corP(B.p(stone), M, 21.2, 1.0, 0.6);
   winsP(B.p(win), M, 15.8, 20.8, 4.6, 3.6, 1.5, 2.6, 0.06, null);
   mullP(B.p(stone), M, 1.2, 21.2, 7.2, 0.9, 0, null, 0.3);
   for (let i = 0; i < 4; i++){ const F = edgeF(M, i, 0); for (const u of [0.6, F.L - 0.6]) for (let y = 1.2; y < 21; y += 0.9){ const p = F.f(u, y, 0.15); boxP(B.p(stone), 1.6, 0.75, 0.3, p[0], y, p[2], Math.atan2(-F.uz, F.ux)); } }
-  const L = rectP(-2, 18, -11, 7); prismP(B.p(stone), L, 22, 23.2, true); gableP(B.p(glz), B.p(stone), -2, 18, -11, 7, 23.2, 2.9, true, 0.2);
+  // the entrance on the Court Square front (-z): paired columns either side of a tall arched window, balconies over them (photo)
+  { const FN = edgeF(M, 0, 0), uc = FN.L/2; archP(B.p(win), {f:(u, y, d) => FN.f(u, y, 0.08 + (d || 0))}, uc, 1.4, 4.6, 6.0, 0); ringBandP(B.p(stone), FN, uc, 7.4, 2.3, 2.9, 0.1, 12);
+    for (const du of [-5.6, -4.0, 4.0, 5.6]){ const p = FN.f(uc + du, 0, 1.6); segP(B.p(stone), [p[0], 1.2, p[2]], [p[0], 10.2, p[2]], 0.45, 10, 0.4); boxP(B.p(stone), 1.3, 0.8, 1.3, p[0], 10.2, p[2]); }
+    for (const sg of [-1, 1]) prismP(B.p(stone), [FN.f(uc + sg*3.2, 0, 0), FN.f(uc + sg*6.4, 0, 0), FN.f(uc + sg*6.4, 0, 2.6), FN.f(uc + sg*3.2, 0, 2.6)].map(p => [p[0], p[2]]), 11.0, 12.4, false);
+    const p = FN.f(uc, 0, 0.3); boxP(B.p(stone), 4.4, 3.0, 0.6, p[0], 21.0, p[2], Math.atan2(-FN.uz, FN.ux)); }
+  // attic: a slate mansard with dormers above the main cornice
+  hipP(B.p(slate), offP(M, 0.6), 22.0, 25.0, 2.2);
+  for (let i = 0; i < 4; i++){ const F = edgeF(M, i, 0); const n = Math.floor(F.L/6); for (let k = 0; k < n; k++){ const p = F.f((k + 0.5)*F.L/n, 0, -1.6); boxP(B.p(stone), 1.8, 2.2, 1.2, p[0], 22.2, p[2], Math.atan2(-F.uz, F.ux)); } }
+  const L = rectP(-2, 18, -11, 7); prismP(B.p(stone), L, 24.9, 25.0, true); gableP(B.p(glz), B.p(stone), -2, 18, -11, 7, 25.0, 1.1, true, 0.2);
   B.flush(g); return g; }};
 place('nyqueenscourthouse');
 
@@ -1135,29 +1201,35 @@ place('nylouisarmstrong');
 // Gordon Lorimer, built 1961-63): 120 ft (37 m) tall, about 160 by 210 ft (49 x 64 m); "four stilts, each 120 feet (37 m) tall, placed
 // at the center of each side", holding the stairs and elevators, their tops linked by a ring-shaped girder near the top, so each
 // facade reads as a "T"; an exhibit floor at ground level, the glass-walled restaurant on the upper levels, the roof built as a heliport
-// and now an outdoor terrace (enwiki; infobox 36.6 m, 3 floors). Footprint = OSM w284860789. Estimates: the ground hall inset 10 m to
-// 8 m, the stilt section 7 x 5 m, the glazed upper box 15-33 m, the roof slab and girder 33-36.6 m, a low rooftop structure (aerial photo).
+// and now an outdoor terrace (enwiki; infobox 36.6 m, 3 floors). Footprint = OSM w284860789. Photo (Commons): wide concrete stilts with a
+// dark glazed strip, the cantilevered box with a recessed glass storey under a dark window band and a solid fascia, a rooftop block.
+// Estimates: the stilt section 12 x 5.2 m, the box levels (soffit 21.6 m, recessed storey 23-27.6 m, window band 28.4-33 m), the low
+// ground hall (inset 14 m), the rooftop block.
 // Night: lit glazed restaurant storeys. Frame: rot +21.5 deg.
 LANDMARKS.nyterracepark = {zh:'公园露台', en:'Terrace on the Park', cat:'old', r:PL.nyterracepark.r, h:36.6,
   lt:{m:1, c:'#ffe6c0', k:0.4}, build(){
   const g = new THREE.Group(), B = mkB(), D = FD.nyterracepark, Y0 = -PL.nyterracepark.dy - 5, R0 = cleanP(D.r, 0.3), b = bbO(R0);
-  const conc = {c:'#dcd7cb', m:0, lk:0.5}, conc2 = {c:'#c2bcae', m:0, lk:0.45}, gl = {c:'#3f4c56', m:1, fh:6.0, cw:2.0}, roofF = {c:'#7f7c75', m:0, lk:0.15}, lob = {c:'#3a3f44', glow:'#ffe6c0', gk:0.3};
-  const core = offP(R0, 10); prismP(B.p(conc2), core, Y0, 8, true); winsP(B.p(lob), core, 0.5, 7.5, 9, 3.6, 3.0, 6.4, 0.06, null); flatP(B.p(roofF), core, 8.02);
-  // the four stilts at the middle of each side, ground to the roof girder
-  for (const [x, z, w, d] of [[b.cx, b.z0 + 2.5, 7, 5], [b.cx, b.z1 - 2.5, 7, 5], [b.x0 + 2.5, b.cz, 5, 7], [b.x1 - 2.5, b.cz, 5, 7]]){
-    prismP(B.p(conc), rectR(x, z, w, d, 0), Y0, 36.6, false); flatP(B.p(roofF), rectR(x, z, w, d, 0), 36.62); }
-  // the glass-walled restaurant box (two tall storeys), slab edges, the roof girder ring and the terrace parapet
-  prismP(B.p(conc), offP(R0, 0.2), 14.2, 15.4, false); prismP(B.p(gl), offP(R0, 1.0), 15.4, 33.0, true);
-  bandsP(B.p(conc), offP(R0, 1.0), 15.4, 33.0, 8.8, 0.7, 0.05, null); mullP(B.p(conc2), offP(R0, 1.0), 15.4, 33.0, 3.0, 0.15, 0.02, null, 0.15);
-  flatP(B.p(conc2), offP(R0, 0.2), 14.18);
-  prismP(B.p(conc), offP(R0, -0.6), 33.0, 35.4, false); flatP(B.p(roofF), offP(R0, -0.6), 35.42); prismP(B.p(conc2), offP(R0, -0.4), 35.4, 36.6, true);
-  prismP(B.p(conc2), rectR(b.cx - 4, b.cz + 2, 16, 12, 0), 35.4, 38.2); winsP(B.p(gl), rectR(b.cx - 4, b.cz + 2, 16, 12, 0), 35.8, 37.8, 3, 2.6, 2.0, 1.8, 0.06, null);
+  const conc = {c:'#cdbfa2', m:0, lk:0.5}, conc2 = {c:'#b9ab8f', m:0, lk:0.45}, gl = {c:'#2f3a42', m:1, fh:5.5, cw:1.6}, roofF = {c:'#7f7c75', m:0, lk:0.15}, lob = {c:'#3a3f44', glow:'#ffe6c0', gk:0.3};
+  // low ground hall under the open space between the stilts
+  const core = offP(R0, 14); prismP(B.p(conc2), core, Y0, 6, true); winsP(B.p(lob), core, 0.5, 5.5, 9, 3.6, 3.0, 4.6, 0.06, null); flatP(B.p(roofF), core, 6.02);
+  // the four wide stilts at the middle of each side (stairs and elevators), a dark glazed strip down the middle of each
+  for (const [x, z, w, d, ax] of [[b.cx, b.z0 + 2.6, 12, 5.2, 0], [b.cx, b.z1 - 2.6, 12, 5.2, 0], [b.x0 + 2.6, b.cz, 5.2, 12, 1], [b.x1 - 2.6, b.cz, 5.2, 12, 1]]){
+    const P = rectR(x, z, w, d, 0); prismP(B.p(conc), P, Y0, 36.6, false); flatP(B.p(roofF), P, 36.62);
+    const o = ax ? [x + (x < b.cx ? -2.65 : 2.65), z] : [x, z + (z < b.cz ? -2.65 : 2.65)];
+    prismP(B.p(gl), ax ? rectR(o[0], o[1], 0.2, 2.2, 0) : rectR(o[0], o[1], 2.2, 0.2, 0), 0.5, 22.0, false); }
+  // the cantilevered box: soffit slab, the recessed curved glass storey, the window band and the solid fascia
+  prismP(B.p(conc), R0, 21.6, 23.2, false); flatP(B.p(conc2), R0, 21.58);
+  const Rin = offP(cleanP(R0, 1.0), 5.5); prismP(B.p(gl), Rin, 23.2, 27.6, false); mullP(B.p(conc2), Rin, 23.2, 27.6, 2.4, 0.12, 0.02, null, 0.1);
+  flatP(B.p(conc2), R0, 27.58); prismP(B.p(conc), R0, 27.6, 28.4, false); prismP(B.p(gl), offP(R0, 0.3), 28.4, 33.2, true);
+  mullP(B.p(conc2), offP(R0, 0.3), 28.4, 33.2, 1.6, 0.1, 0.02, null, 0.08);
+  prismP(B.p(conc), offP(R0, -0.1), 33.2, 36.6, false); flatP(B.p(roofF), R0, 35.6); prismP(B.p(conc2), offP(R0, 0.2), 36.6, 37.4, true);
+  prismP(B.p(conc), rectR(b.cx - 6, b.cz - 8, 18, 14, 0), 35.6, 39.6); winsP(B.p(gl), rectR(b.cx - 6, b.cz - 8, 18, 14, 0), 36.2, 39.0, 3, 2.6, 2.0, 1.8, 0.06, null);
   nbP(B, D.nb); B.flush(g); return g; }};
 place('nyterracepark');
 
 // ===== Forest Hills Stadium, West Side Tennis Club (1923): "a 14,000 seat outdoor tennis stadium and concert venue" (enwiki), a
 // horseshoe-shaped concrete stadium (target note; the OSM outline w250538373 is the horseshoe, open to the east). App height 16 m.
-// Estimates: the rake from the field (1 m) to 14 m, the outer wall to 16 m with a band of arched openings, seat colour (bare
+// Photo (enwiki lead image): a low podium wall round the field, the bowl rising behind it. Estimates: the rake from the 3 m podium wall to 14 m, the outer wall to 16 m with a band of arched openings, seat colour (bare
 // concrete / green bench rows from the aerial photo). Night: floodlit concrete. Frame: rot -10.4 deg; the open end at +x.
 LANDMARKS.nyforesthills = {zh:'森林山球场', en:'Forest Hills Stadium', cat:'old', r:PL.nyforesthills.r, h:16,
   lt:{m:0, c:'#fff0d8', k:0.55}, build(){
@@ -1166,7 +1238,8 @@ LANDMARKS.nyforesthills = {zh:'森林山球场', en:'Forest Hills Stadium', cat:
   // inner chain: ring start (inner south end) to the inner north end; outer chain: from the outer north end round to the outer south end
   const iN = R.findIndex(p => Math.abs(p[0] - 54.7) < 0.6 && Math.abs(p[1] - 17.0) < 0.6);
   const inner = R.slice(0, iN + 1), outer = R.slice(iN + 1).reverse(), N = 30, Pi = resampL(inner, N), Po = resampL(outer, N);
-  rakeP(B.p(conc2), B.p(seat), Pi, 1.0, Po.map((p, i) => [lerp(Pi[i][0], p[0], 0.94), lerp(Pi[i][1], p[1], 0.94)]), 14.0, 16);
+  rakeP(B.p(conc2), B.p(seat), Pi, 3.0, Po.map((p, i) => [lerp(Pi[i][0], p[0], 0.94), lerp(Pi[i][1], p[1], 0.94)]), 14.0, 16);
+  for (let i = 0; i < N - 1; i++){ const a = Pi[i], c = Pi[i + 1]; quadP(B.p(conc), [a[0], Y0, a[1]], [c[0], Y0, c[1]], [c[0], 3.0, c[1]], [a[0], 3.0, a[1]]); }
   // outer wall with arched openings, the solid ends of the horseshoe
   for (let i = 0; i < N - 1; i++){ const a = Po[i], c = Po[i + 1]; quadP(B.p(conc), [a[0], Y0, a[1]], [c[0], Y0, c[1]], [c[0], 16, c[1]], [a[0], 16, a[1]]);
     const L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L > 3){ const F = {f:(u, y, d) => { const t = u/L, x = lerp(a[0], c[0], t), z = lerp(a[1], c[1], t), nx = (c[1] - a[1])/L, nz = -(c[0] - a[0])/L; return [x + nx*(d + 0.06), y, z + nz*(d + 0.06)]; }};
@@ -1178,19 +1251,24 @@ LANDMARKS.nyforesthills = {zh:'森林山球场', en:'Forest Hills Stadium', cat:
   nbP(B, D.nb); B.flush(g); return g; }};
 place('nyforesthills');
 
-// ===== Museum of the Moving Image, 36-01 35th Avenue, Astoria (opened 1988 in a building of the former Astoria / Paramount studios;
-// enwiki; expanded 2008-11 by Leeser Architecture - the expansion's white faceted panels from photos). Footprint = OSM w280571506 (app
-// height 19.5 m). Estimates: three storeys of the old studio building (buff masonry, regular windows) to 16 m, the expansion at the
-// east end (x > 12) as a white faceted volume to the OSM 19.5 m, the glazed entrance on 35th Avenue (+z). Night: soft lit entrance.
+// ===== Museum of the Moving Image, 36-01 35th Avenue, Astoria (opened 1988 in the former East Coast home of Paramount Pictures, enwiki;
+// expansion by Leeser Architecture, 2011): "This rear façade was clad with 1,067 light-blue aluminum plate triangle wall panels"
+// (BD+C). Footprint = OSM w280571506 (app height 19.5 m). Photo (Commons): the old studio building painted white, three storeys of large multi-pane windows between piers, a
+// grey / dark-green rooftop volume set back. Estimates: the old building to 16 m on
+// the 35th Avenue side, the rear strip (z < -6) as the light-blue triangle-clad expansion to the OSM 19.5 m, the glazed entrance on
+// 35th Avenue (+z). Night: soft lit entrance.
 // Frame: rot -31.6 deg; +z = 35th Avenue, -x = 36th Street, +x = 37th Street.
 LANDMARKS.nykaufman = {zh:'动态影像博物馆', en:'Museum of the Moving Image', cat:'old', r:PL.nykaufman.r, h:19.5,
   lt:{m:0, c:'#e8f0ff', k:0.5}, build(){
   const g = new THREE.Group(), B = mkB(), D = FD.nykaufman, Y0 = -PL.nykaufman.dy - 5, R0 = cleanP(D.r, 0.3);
-  const buff = {c:'#d2c3a2', m:0, lk:0.45}, wht = {c:'#eef0f2', m:0, lk:0.6, lc:'#dce8ff'}, wht2 = {c:'#d9dee3', m:0, lk:0.55, lc:'#dce8ff'}, win = {c:'#3a4047', m:1, fh:4.8, cw:1.6};
+  const buff = {c:'#ebe9e3', m:0, lk:0.45}, wht = {c:'#c3d9ea', m:0, lk:0.6, lc:'#dce8ff'}, wht2 = {c:'#a9c6dc', m:0, lk:0.55, lc:'#dce8ff'}, win = {c:'#3a4047', m:1, fh:4.8, cw:1.6};
   const lob = {c:'#5d6e78', glow:'#e6f0ff', gk:0.35}, roofF = {c:'#85827a', m:0, lk:0.15};
-  const W = cleanP(clipX(R0, -40, 12), 0.3), E = cleanP(clipX(R0, 12, 40), 0.3);
+  const W = cleanP(clipZ(R0, -6, 40), 0.3), E = cleanP(clipZ(R0, -40, -6), 0.3);
   prismP(B.p(buff), W, Y0, 16, true); flatP(B.p(roofF), W, 16.02); corP(B.p(buff), W, 15.4, 0.6, 0.25);
-  winsP(B.p(win), W, 1.4, 15, 4.8, 3.6, 1.8, 2.8, 0.06, i => edgeF(W, i).L > 5);
+  winsP(B.p(win), W, 1.2, 15, 4.9, 3.4, 2.6, 3.6, 0.06, i => edgeF(W, i).L > 5);
+  mullP(B.p(buff), W, 0, 15.4, 3.4, 0.5, 0, i => edgeF(W, i).L > 5, 0.18);
+  { const wb = bbO(W); const M = rectP(wb.x0 + 6, wb.x1 - 6, wb.z0 + 1, wb.z1 - 6); prismP(B.p({c:'#9ea3a6', m:0, lk:0.3}), M, 16, 19.5, true); flatP(B.p(roofF), M, 19.52);
+    prismP(B.p({c:'#2f5a46', m:0, lk:0.3}), rectP(wb.x0 + 6, wb.x0 + 22, wb.z0 + 1, wb.z1 - 6), 16, 19.6, true); }
   prismP(B.p(wht), E, Y0, 19.5, true); flatP(B.p(roofF), E, 19.52);
   for (let i = 0; i < E.length; i++){ const F = edgeF(E, i, 0.05); if (F.L < 5) continue; const n = Math.floor(F.L/3.2);
     for (let y = 0.5; y < 18.5; y += 3.2) for (let k = 0; k < n; k++){ const u = (k + 0.5)*F.L/n, up = ((k + Math.round(y/3.2)) % 2) === 0;

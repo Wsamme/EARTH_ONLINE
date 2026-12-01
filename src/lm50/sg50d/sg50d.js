@@ -376,10 +376,10 @@ D.mdk = {"A":[1.30421,103.86837],"L":[[2,"Nicoll Highway",[[-220.4,135.9,7.2],[-
 // and scoreboard show plain dark panels (no text).
 {
 const C0 = [0, 0], L = PD('jbs', C0), [GS, GA, NB] = L;
-K50('sgjbstadium', '惹兰勿刹体育场', 'Jalan Besar Stadium', D.jbs.A, C0, {r:rOf(L.map(b => b.r)), h:36, lt:{m:0, c:'#f2f6ff', k:0.8}, build(){
+K50('sgjbstadium', '惹兰勿刹体育场', 'Jalan Besar Stadium', D.jbs.A, C0, {r:rOf(L.map(b => b.r)), h:36, lt:{m:0, c:'#f2f6ff', k:1.1}, build(){
   const g = new THREE.Group(), B = mkB();
-  const CON = {c:'#d7d4cc', m:0, lk:0.45}, CON2 = {c:'#bdb9b0', m:0, lk:0.4}, SEAT = {c:'#3f5f86', m:0, lk:0.2}, SEAT2 = {c:'#5d7da3', m:0, lk:0.2},
-    STEEL = {c:'#eef0f1', m:0, lc:'#f4f8ff', lk:0.9}, ROOFS = {c:'#e4e7e8', m:0, lk:0.5}, CAB = '#9aa0a4', GLA = GLs('#47555e', 3.6, 2.4),
+  const CON = {c:'#d7d4cc', m:0, lk:0.7}, CON2 = {c:'#bdb9b0', m:0, lk:0.6}, SEAT = {c:'#3f5f86', m:0, lk:0.2}, SEAT2 = {c:'#5d7da3', m:0, lk:0.2},
+    STEEL = {c:'#eef0f1', m:0, lc:'#f4f8ff', lk:0.9}, ROOFS = {c:'#e4e7e8', m:0, lc:'#f4f8ff', lk:0.8}, CAB = '#9aa0a4', GLA = GLs('#47555e', 3.6, 2.4),
     SCR = {c:'#16191c', m:0, glow:'#3a4a66', gk:0.6}, FL = {c:'#fffbe8', glow:'#fff6d8', gk:1.6}, DOOR = '#5c6166';
   // ---- grandstand: sections lofted between the pitch-side front edge and the curved back edge of OSM w407288204 ----
   const FR = [[31.9, 82.9], [-11.6, 28.9], [-62.3, -16.9], [-78.6, -32.9]], BK = [[16.9, 98.4], [-20.1, 71.6], [-39.8, 55.6], [-54.1, 40.1], [-72.6, 18.1], [-88.6, -7.9], [-96.3, -15.6]];
@@ -659,9 +659,9 @@ K50('sgmerdekabr', '独立桥', 'Merdeka Bridge', D.mdk.A, C0, {r:312, h:12, lt:
 const C0 = pcen(D.simlim.B[0].r), L = PD('simlim', C0), [M, S1, S2] = L;
 K50('sgsimlim', '森林广场', 'Sim Lim Square', D.simlim.A, C0, {r:rOf(L.map(b => b.r)), h:24, lt:{m:1, c:'#fff0d8', k:0.45}, build(){
   const g = new THREE.Group(), B = mkB();
-  const W = STs('#d9d4ca', 0.3), W2 = STs('#b9b4aa', 0.25), GL = GLs('#4a5862', 3.5, 2.6), CAN = '#cfcac0';
+  const W = STs('#e2ded5', 0.3), W2 = STs('#b9b4aa', 0.25), GL = GLs('#5a6870', 3.5, 2.6), CAN = '#cfcac0';
   for (const P of [M.r, S1.r]){ foundP(B.p(FOUND50), P); shopP(B, P, 4.2, 1.0, 4.2, 1.6, CAN); wallP(B.p(W), P, 4.2, 21); capP(B.p(ROOF50), P, 21);
-    ribP(B.p(GL), P, 6.0, 20.2, 3.4, 1.3, 0.05); bandAtP(B.p(W2), P, 20.2, 0.8, 0.12); wallP(B.p(W), offP(P, -0.15), 21, 22.1); }
+    ribP(B.p(GL), P, 6.3, 20.2, 3.4, 0.9, 0.05); bandAtP(B.p(W2), P, 20.2, 0.8, 0.12); wallP(B.p(W), offP(P, -0.15), 21, 22.1); }
   raisedP(B, S2.r, 4.2, 21, W, ROOF50, 7);
   plantP(B, M.r, 21, 0.3, 3.2);
   B.flush(g); return g; }});

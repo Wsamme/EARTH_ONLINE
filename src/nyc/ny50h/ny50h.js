@@ -385,7 +385,7 @@ function mansP(o, oTop, P, y0, y1, ins){ const Q = offP(P, ins); loftP(o, [ring3
 const octR = (cx, cz, r, rot) => { const a = []; for (let i = 0; i < 8; i++){ const t = (rot === undefined ? PI/8 : rot) + TAU*i/8; a.push([cx + Math.cos(t)*r, cz + Math.sin(t)*r]); } return a; };
 // a classical pediment (triangle prism) on an edge frame: from u0 to u1 at height y, rise h, depth d0..d1 proud of the wall
 function pedP(o, F, u0, u1, y, h, d0, d1){ const um = (u0 + u1)/2;
-  triP(o, F.f(u0, y, d1), F.f(u1, y, d1), F.f(um, y + h, d1)); quadP(o, F.f(u0, y, d0), F.f(u0, y, d1), F.f(um, y + h, d1), F.f(um, y + h, d0));
+  triP(o, F.f(u0, y, d1), F.f(u1, y, d1), F.f(um, y + h, d1)); triP(o, F.f(u0, y, d0), F.f(um, y + h, d0), F.f(u1, y, d0)); quadP(o, F.f(u0, y, d0), F.f(u0, y, d1), F.f(um, y + h, d1), F.f(um, y + h, d0));
   quadP(o, F.f(um, y + h, d0), F.f(um, y + h, d1), F.f(u1, y, d1), F.f(u1, y, d0)); }
 // a slab in an edge frame: from u0 to u1, heights y0..y1, depth d0..d1 proud of the wall (a box aligned with the edge)
 function slabF(o, F, u0, u1, y0, y1, d0, d1){ const P = [F.f(u0, 0, d0), F.f(u1, 0, d0), F.f(u1, 0, d1), F.f(u0, 0, d1)].map(p => [p[0], p[2]]); prismP(o, area2(P) < 0 ? P.reverse() : P, y0, y1); }
@@ -478,7 +478,7 @@ LANDMARKS.nyhudsoncourthouse = {zh:'哈德逊县法院', en:'Hudson County Court
   lt:{m:0, c:'#ffe1b6', k:0.6}, build(){
   const g = new THREE.Group(), B = mkB(), D = FD.nyhudsoncourthouse, Y0 = -PL.nyhudsoncourthouse.dy - 5;
   const gr = {c:'#d9d3c6', m:0, lk:0.6}, gr2 = {c:'#c8c1b2', m:0, lk:0.5}, win = {c:'#323a42', m:1, fh:5.0, cw:1.6}, spand = {c:'#6f9a8b', m:0, lk:0.2};
-  const cop = {c:'#6e9688', m:0, lk:0.25}, roofF = {c:'#9a968e', m:0, lk:0.1}, door = {c:'#3b3326', glow:'#ffd49a', gk:0.4}, lamp = {c:'#2a2a2a'}, lampG = {c:'#fff0c8', glow:'#ffe2a6', gk:0.9};
+  const cop = {c:'#7a998d', m:0, lk:0.25}, roofF = {c:'#9a968e', m:0, lk:0.1}, door = {c:'#3b3326', glow:'#ffd49a', gk:0.4}, lamp = {c:'#2a2a2a'}, lampG = {c:'#fff0c8', glow:'#ffe2a6', gk:0.9};
   const R0 = cleanP(D.r, 0.3), YB = 6.0, YC = 17.6, YW = 20.5, YE = 17.2, YA = 22.6;
   const wing = i => edgeF(R0, i).L > 9;
   // granite plinth, rusticated ground storey (bands), the belt course, the main storeys, cornice with modillions, the wing attic
@@ -527,4 +527,57 @@ LANDMARKS.nyhudsoncourthouse = {zh:'哈德逊县法院', en:'Hudson County Court
   B.flush(g);
   return g; }};
 place('nyhudsoncourthouse');
+
+// ===== Newark City Hall, 920 Broad Street (John H. & Wilson C. Ely, 1902-06; NRHP 1978): "a five-story Beaux Arts style building with a
+// golden dome"; the dome was covered in 24-carat gold in 1986 (enwiki). Photos (Commons): white granite; a rusticated base of two storeys
+// (raised basement and ground floor); a giant Corinthian order over the next two storeys - columns in antis in the projecting corner
+// pavilions, engaged columns along the fronts, the grand stair up to the main floor in the middle of the Broad Street front; an
+// entablature, an attic storey with small windows, a cornice and a parapet; low copper roofs; the ribbed gilded dome on a drum over the
+// centre with a lantern. Plan = OSM w387208849 (the Broad Street front with its central and corner pavilions on -x; the rear wing on +x).
+// Estimates (no published height): base 7 m, giant order 7.6-19.5 m, attic to 24.5 m, parapet 26 m; the drum 26-30 m (r 6 m from the
+// aerial photo), the dome to 36 m, the lantern to 38.5 m; the rear wing 20 m.
+// Night: floodlit granite (warm white), the gilded dome glowing, lit windows.
+// Frame: rot -24.1 deg; -x = Broad Street (WNW, the front), +x = the rear wing (ESE), -z = NNE (Green Street side), +z = Franklin Street.
+LANDMARKS.nynewarkcityhall = {zh:'纽瓦克市政厅', en:'Newark City Hall', cat:'old', r:PL.nynewarkcityhall.r, h:38.5,
+  lt:{m:0, c:'#ffe6c0', k:0.6}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.nynewarkcityhall, Y0 = -PL.nynewarkcityhall.dy - 5;
+  const gr = {c:'#e1ddd3', m:0, lk:0.6}, gr2 = {c:'#cdc7ba', m:0, lk:0.5}, win = {c:'#343c44', m:1, fh:4.0, cw:1.6};
+  const cop = {c:'#6f9488', m:0, lk:0.2}, gold = {c:'#d8a536', m:0, lk:0.8, glow:'#e0a840', gk:0.22}, roofF = {c:'#9d9a93', m:0, lk:0.1}, door = {c:'#3b3326', glow:'#ffd49a', gk:0.4};
+  const R0 = cleanP(D.r, 0.3), YB = 7.0, YO = 19.5, YE = 21.5, YA = 24.5, YP = 26.0;
+  const main = clipX(R0, -40, 21.9), wing = cleanP(clipX(R0, 19.0, 40), 0.2);
+  const big = i => edgeF(main, i).L > 5;
+  // rear wing (plain granite, four storeys)
+  prismP(B.p(gr2), wing, Y0, 20.0); winsP(B.p(win), wing, 2.0, 18.5, 4.2, 3.4, 1.3, 2.4, 0.06, i => edgeF(wing, i).L > 4); corP(B.p(gr2), wing, 19.4, 0.6, 0.3);
+  // main block: plinth, rusticated base, belt, giant-order storeys, entablature, attic, cornice, parapet
+  prismP(B.p(gr2), offP(main, -0.2), Y0, 0.8, true); prismP(B.p(gr), main, 0.8, YP, true);
+  bandsP(B.p(gr2), main, 0.8, YB - 0.3, 0.7, 0.1, 0.05, null);
+  winsP(B.p(win), main, 1.2, 2.6, 10, 4.4, 1.3, 1.3, 0.07, big); winsP(B.p(win), main, 3.6, 6.2, 10, 4.4, 1.4, 2.5, 0.07, big);
+  corP(B.p(gr2), main, YB, 0.6, 0.3);
+  winsP(B.p(win), main, 8.6, 12.6, 10, 4.4, 1.5, 3.8, 0.07, big); winsP(B.p(win), main, 14.0, 17.8, 10, 4.4, 1.5, 3.6, 0.07, big);
+  winsP(B.p(gr2), main, 12.8, 13.6, 10, 4.4, 1.9, 0.6, 0.1, big);
+  for (let i = 0; i < main.length; i++){ const F = edgeF(main, i, 0); if (F.L < 8) continue; const n = Math.max(2, Math.round(F.L/4.4) + 1);
+    colsP(B.p(gr), B.p(gr2), F, 0.9, F.L - 0.9, n, 0.55, YB + 0.6, YO, 0.6, 10); }
+  corP(B.p(gr2), main, YO, 0.5, 0.45); corP(B.p(gr), main, YO + 0.5, YE - YO - 0.5, 0.25); corP(B.p(gr2), main, YE - 0.3, 0.4, 0.55);
+  winsP(B.p(win), main, YE + 0.6, YA - 0.8, 10, 4.4, 1.2, 1.5, 0.07, big);
+  corP(B.p(gr2), main, YA - 0.2, 0.9, 0.9); modP(B.p(gr2), main, YA - 0.1, 1.1, 0.7);
+  corP(B.p(gr), offP(main, 0.4), YA + 0.7, YP - YA - 0.7, 0);
+  // low copper roofs and the flat centre
+  loftP(B.p(cop), [ring3(offP(main, 0.8), YP), ring3(offP(main, 7.5), YP + 2.6)], false); flatP(B.p(roofF), offP(main, 7.5), YP + 2.6);
+  // the drum (columns between round-headed windows), the ribbed gilded dome, the lantern
+  const cx = -1.2, cz = 0;
+  const C24 = []; for (let i = 0; i < 24; i++){ const a = TAU*i/24; C24.push([cx + Math.cos(a)*6.25, cz + Math.sin(a)*6.25]); }
+  cylP(B.p(gr), cx, cz, YP + 1.0, 30.0, 6.2, 6.2, 24); corP(B.p(gr2), C24, 29.5, 0.6, 0.35);
+  colRingP(B.p(gr), B.p(gr2), cx, cz, 6.5, 12, YP + 1.2, 29.4, 0.32);
+  for (let i = 0; i < 12; i++){ const a = TAU*(i + 0.5)/12, p = [cx + Math.cos(a)*6.25, cz + Math.sin(a)*6.25], F = {L:2, ux:-Math.sin(a), uz:Math.cos(a), nx:Math.cos(a), nz:Math.sin(a), f:(u, y, d) => [p[0] + -Math.sin(a)*(u - 1) + Math.cos(a)*(d || 0), y, p[1] + Math.cos(a)*(u - 1) + Math.sin(a)*(d || 0)]};
+    archP(B.p(win), F, 1, 27.6, 1.2, 1.2, 0.03); }
+  domeP(B.p(gold), cx, cz, 30.1, 36.0, 5.9, 24, 7, B.p(gold), 12);
+  cylP(B.p(gr), cx, cz, 35.8, 37.4, 1.3, 1.3, 12); domeP(B.p(gold), cx, cz, 37.4, 38.2, 1.45, 12, 3); segP(B.p(gold), [cx, 38.1, cz], [cx, 38.5, cz], 0.1, 4, 0.02);
+  // the grand stair in the middle of the Broad Street front, with its landing and cheek walls; three doors behind
+  const FS = {L:22.4, ux:0, uz:-1, nx:-1, nz:0, f:(u, y, d) => [-24.9 - (d || 0), y, 11.2 - u]};
+  for (let k = 0; k < 10; k++) slabF(B.p(gr2), FS, 4.0, 18.4, -1.0, 0.5*(k + 1), 0.02, 7.0 - k*0.62);
+  for (const u of [3.2, 19.2]) slabF(B.p(gr), FS, u - 0.8, u + 0.8, -1.0, 5.4, 0.02, 7.2);
+  for (const du of [-3.2, 0, 3.2]) archP(B.p(door), FS, 11.2 + du, 5.0, 2.2, 3.0, 0.08);
+  B.flush(g);
+  return g; }};
+place('nynewarkcityhall');
 }

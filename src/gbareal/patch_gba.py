@@ -36,11 +36,11 @@ def apply(src):
     src = re.sub(r'<title>[^<]*</title>', '<title>City Brush · Greater Bay</title>', src, count=1)
     # ---------- the overview camera: the whole 126 km square ----------
     R("else if (SGR.on){ const c = sgXY(22.340, 114.120); tt.set(c[0], 0, -c[1]); to = new THREE.Vector3(c[0] + 3500, 31000, -c[1] + 34000); }",
-      "else if (SGR.on){ const c = sgXY(22.640, 114.050); tt.set(c[0], 0, -c[1]); to = new THREE.Vector3(c[0] + 6000, 72000, -c[1] + 76000); }")
+      "else if (SGR.on){ if (HALF > 100000){ const c = sgXY(23.000, 113.640); tt.set(c[0], 0, -c[1]); to = new THREE.Vector3(c[0] + 12000, 165000, -c[1] + 175000); } else { const c = sgXY(22.640, 114.050); tt.set(c[0], 0, -c[1]); to = new THREE.Vector3(c[0] + 6000, 72000, -c[1] + 76000); } }")     # v48: the 294 km square (HALF 147 km) with Guangzhou
     # ---------- camera far plane and the sea plane for the 126 km square ----------
     R("const camera = new THREE.PerspectiveCamera(38, (stage.clientWidth || innerWidth)/(stage.clientHeight || innerHeight), 5, 130000);",
       "const camera = new THREE.PerspectiveCamera(38, (stage.clientWidth || innerWidth)/(stage.clientHeight || innerHeight), 5, 260000);")
-    R("const sea = new THREE.Mesh(new THREE.PlaneGeometry(200000, 200000),", "const sea = new THREE.Mesh(new THREE.PlaneGeometry(420000, 420000),")
+    R("const sea = new THREE.Mesh(new THREE.PlaneGeometry(200000, 200000),", "const sea = new THREE.Mesh(new THREE.PlaneGeometry(900000, 900000),")     # v48: 900 km (the 294 km square)
     # ---------- terrain sculpting: the chunks ----------
     R("""  const pos = terrain.geometry.attributes.position;
   for (let tj = Math.max(0, Math.floor((bb[1]+HALF)/TS)); tj <= Math.min(TN-1, Math.ceil((bb[3]+HALF)/TS)); tj++)

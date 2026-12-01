@@ -1,132 +1,161 @@
-[0.5s] gba lines 268387
-[5.9s] prep: junction nodes 223636
-[6.6s] traffic network: links 240706 pieces 173559 nodes 128245 movements 399519
-[9.2s] weak components 2071 main 92.5% others >=1 km 282 | SCC main 85.7%
-[10.9s] dead ends {"total":21511,"tunnel":0,"edge":0,"chunk":7,"gap3":1220,"gap6":89,"gap12":313,"levelgap":5545,"service":2187,"deckend":280,"water":160,"culdesac":11710,"oneway":6283} sinks 181 sources 577
-[12.6s] crossings {"falsejunc":88,"lowclear":1616,"missedjunc":1548,"overpass":11322,"atgrade":35297}
-[12.8s] levels / water {"step1_3":800,"step3_15":2511,"step15":297,"steep":143,"inwater":1162,"inwaterM":139746,"shortdeck":16}
-[17.7s] routes {"pairs":2000,"ok":1582,"fail":418,"failIsland":305,"failOneway":113,"detourMed":1.31,"detour3":13,"far":1582,"okPct":79.1}
-[17.8s] movements {"moves":399519,"zjump1_5":472,"zjump5":413,"xyFar":0}
-[17.8s] tunnels {"portals":0,"pairs":0,"unmatched":0}
+[1.2s] gba lines 411598
+[18.1s] prep: junction nodes 440342
+[20.1s] traffic network: links 441238 pieces 309631 nodes 244330 movements 706076
+[29.3s] weak components 5348 main 92.2% others >=1 km 725 | SCC main 81.7%
+[34.6s] dead ends {"total":53024,"tunnelopen":0,"tunnel":0,"edge":0,"chunk":18,"gap3":14932,"gap6":172,"gap12":589,"levelgap":10612,"service":3264,"deckend":523,"water":697,"culdesac":22217,"oneway":17753} sinks 375 sources 1014
+[40.1s] crossings {"falsejunc":154,"lowclear":3150,"missedjunc":2765,"overpass":22851,"atgrade":56412}
+[40.5s] levels / water {"step1_3":1360,"step3_15":4854,"step15":620,"steep":247,"inwater":7560,"inwaterM":1260186,"shortdeck":32}
+[54.7s] routes {"pairs":2000,"ok":1546,"fail":454,"failIsland":190,"failOneway":264,"detourMed":1.36,"detour3":37,"far":1546,"okPct":77.3}
+[55.3s] movements {"moves":706076,"zjump1_5":948,"zjump5":851,"xyFar":0}
+[55.3s] tunnels {"portals":0,"pairs":0,"unmatched":0}
+[55.3s] tunnel lines {"lines":0,"km":0,"links":0}
 {
  "city": "gba",
  "tag": "before",
- "dir": "/home/claude/earth_online/site/gbadata",
- "lines": 268387,
- "drivableKm": 30061.3,
- "links": 240706,
- "nodes": 128245,
- "junctionNodes": 223636,
- "weakComponents": 2071,
- "mainWeakPct": 92.49,
- "otherComponentsOver1km": 282,
- "otherKm": 2256.9,
- "mainSccPctApp": 71.23,
- "mainSccPct": 85.66,
- "closedOnewaySets": 28,
- "closedOnewayKm": 19,
- "sinkLinksInMain": 2181,
- "sourceLinksInMain": 2380,
+ "dir": "/tmp/claude-0/-home-claude/bad1757d-5741-5c42-90f7-67ab565b955b/scratchpad/rel/wt/site/gbadata",
+ "lines": 411598,
+ "drivableKm": 57218.1,
+ "links": 441238,
+ "nodes": 244330,
+ "junctionNodes": 440342,
+ "weakComponents": 5348,
+ "mainWeakPct": 92.18,
+ "otherComponentsOver1km": 725,
+ "otherKm": 4477.2,
+ "mainSccPctApp": 63.74,
+ "mainSccPct": 81.73,
+ "closedOnewaySets": 58,
+ "closedOnewayKm": 61.56,
+ "sinkLinksInMain": 7962,
+ "sourceLinksInMain": 6027,
  "deadEnds": {
-  "total": 21511,
+  "total": 53024,
+  "tunnelopen": 0,
   "tunnel": 0,
   "edge": 0,
-  "chunk": 7,
-  "gap3": 1220,
-  "gap6": 89,
-  "gap12": 313,
-  "levelgap": 5545,
-  "service": 2187,
-  "deckend": 280,
-  "water": 160,
-  "culdesac": 11710,
-  "oneway": 6283
+  "chunk": 18,
+  "gap3": 14932,
+  "gap6": 172,
+  "gap12": 589,
+  "levelgap": 10612,
+  "service": 3264,
+  "deckend": 523,
+  "water": 697,
+  "culdesac": 22217,
+  "oneway": 17753
  },
- "onewaySinks": 181,
- "onewaySources": 577,
+ "onewaySinks": 375,
+ "onewaySources": 1014,
  "crossings": {
-  "falsejunc": 88,
-  "lowclear": 1616,
-  "missedjunc": 1548,
-  "overpass": 11322,
-  "atgrade": 35297
+  "falsejunc": 154,
+  "lowclear": 3150,
+  "missedjunc": 2765,
+  "overpass": 22851,
+  "atgrade": 56412
  },
  "levels": {
-  "step1_3": 800,
-  "step3_15": 2511,
-  "step15": 297,
-  "steep": 143,
-  "inwater": 1162,
-  "inwaterM": 139746,
-  "shortdeck": 16
+  "step1_3": 1360,
+  "step3_15": 4854,
+  "step15": 620,
+  "steep": 247,
+  "inwater": 7560,
+  "inwaterM": 1260186,
+  "shortdeck": 32
  },
  "movements": {
-  "moves": 399519,
-  "zjump1_5": 472,
-  "zjump5": 413,
+  "moves": 706076,
+  "zjump1_5": 948,
+  "zjump5": 851,
   "xyFar": 0
  },
  "routes": {
   "pairs": 2000,
-  "ok": 1582,
-  "fail": 418,
-  "failIsland": 305,
-  "failOneway": 113,
-  "detourMed": 1.31,
-  "detour3": 13,
-  "far": 1582,
-  "okPct": 79.1
+  "ok": 1546,
+  "fail": 454,
+  "failIsland": 190,
+  "failOneway": 264,
+  "detourMed": 1.36,
+  "detour3": 37,
+  "far": 1546,
+  "okPct": 77.3
  },
  "tunnels": {
   "portals": 0,
   "pairs": 0,
   "unmatched": 0
  },
+ "tunnelLines": {
+  "lines": 0,
+  "km": 0,
+  "links": 0
+ },
+ "regions": {},
  "problemCounts": {
   "island": 200,
-  "oneway_trap": 28,
-  "oneway_noentry": 8,
-  "dead_deckend": 264,
-  "dead_levelgap": 5545,
-  "dead_gap6": 89,
-  "dead_gap3": 1220,
-  "source": 577,
-  "dead_shortdeck": 16,
-  "dead_gap12": 313,
-  "dead_water": 160,
-  "sink": 181,
-  "dead_chunk": 7,
-  "lowclear": 1616,
-  "missedjunc": 1548,
-  "falsejunc": 88,
-  "step": 3608,
-  "inwater": 1162,
-  "steep": 143,
-  "zjump": 472
+  "oneway_noentry": 23,
+  "oneway_trap": 58,
+  "dead_water": 697,
+  "dead_gap6": 172,
+  "dead_gap12": 589,
+  "dead_levelgap": 10612,
+  "dead_deckend": 491,
+  "dead_gap3": 14932,
+  "dead_shortdeck": 32,
+  "source": 1014,
+  "sink": 375,
+  "dead_chunk": 18,
+  "lowclear": 3150,
+  "missedjunc": 2765,
+  "falsejunc": 154,
+  "step": 6834,
+  "inwater": 7560,
+  "steep": 247,
+  "zjump": 948
  },
  "topIslands": [
   {
-   "len": 462059,
-   "x": 13176,
-   "y": -42278,
+   "len": 456576,
+   "x": 13162,
+   "y": -42274,
    "cls": 0,
    "names": [
-    "Stanley New Street",
-    "Stanley Village Road",
-    "Stanley Market Road",
-    "Repulse Bay Road"
+    "Pok Fu Lam Road",
+    "Chi Fu Road",
+    "Sha Wan Drive",
+    "Wah Fu Road"
    ]
   },
   {
+   "len": 136861,
+   "x": -68552,
+   "y": 43904,
+   "cls": 1,
+   "names": [
+    "Higher Education Mega Center Middle Ring West Road",
+    "Higher Education Mega Center Huashi 1st Road",
+    "Dang'anguan Road",
+    "Keyun Road South Extension Section"
+   ],
+   "gap": {
+    "d": 0.2,
+    "x": -70638,
+    "y": 43582,
+    "e": 0.4,
+    "e2": 7.2,
+    "li": 292363,
+    "to": 293062
+   }
+  },
+  {
    "len": 115468,
-   "x": -11079,
-   "y": -38735,
+   "x": -11070,
+   "y": -38733,
    "cls": 0,
    "names": [
     "South Perimeter Road",
-    "Tung Chung Eastern Interchange",
-    "Ying Hei Road",
-    "Yi Tung Road"
+    "Wai Tung Road",
+    "Chek Lap Kok South Road",
+    "North Lantau Highway"
    ],
    "gap": {
     "d": 0,
@@ -134,8 +163,8 @@
     "y": -34881,
     "e": 27,
     "e2": 0,
-    "li": 39671,
-    "to": 39673
+    "li": 72621,
+    "to": 72623
    }
   },
   {
@@ -145,9 +174,9 @@
    "cls": 0,
    "names": [
     "Huizhou-Shenzhen Coastal Expressway",
-    "Heba Road",
     "Kuiwan Road",
-    "Baishawan Road"
+    "Haichao Road",
+    "Huanba Raod"
    ],
    "gap": {
     "d": 0,
@@ -155,20 +184,20 @@
     "y": 160,
     "e": 0,
     "e2": 0,
-    "li": 180803,
-    "to": 180804
+    "li": 208326,
+    "to": 208327
    }
   },
   {
-   "len": 76031,
-   "x": -10551,
-   "y": -43985,
+   "len": 75788,
+   "x": -10492,
+   "y": -44008,
    "cls": 4,
    "names": [
+    "Tai O Road",
     "South Lantau Road",
     "Shek Pik Reservoir Road",
-    "Wang Pui Road",
-    "Ma Po Ping Road"
+    "Wang Pui Road"
    ]
   },
   {
@@ -186,20 +215,38 @@
     "y": 29521,
     "e": 7.2,
     "e2": 0,
-    "li": 227528,
-    "to": 227345
+    "li": 274631,
+    "to": 275415
+   }
+  },
+  {
+   "len": 36119,
+   "x": -98684,
+   "y": 88823,
+   "cls": 0,
+   "names": [
+    "Pearl River Delta Ring Expressway"
+   ],
+   "gap": {
+    "d": 0,
+    "x": -102591,
+    "y": 87181,
+    "e": 0,
+    "e2": 4.8,
+    "li": 392120,
+    "to": 392412
    }
   },
   {
    "len": 31372,
-   "x": 15273,
-   "y": -25918,
+   "x": 15254,
+   "y": -25902,
    "cls": 6,
    "names": [
-    "Chung Chi Road",
-    "Pond Crescent",
-    "Station Road",
-    "Residence Lane 1"
+    "Tai Po Road – Ma Liu Shui",
+    "Tai Po Road – Sha Tin",
+    "Kau To Shan Road",
+    "Lai Ping Road"
    ],
    "gap": {
     "d": 0,
@@ -207,8 +254,8 @@
     "y": -27752,
     "e": 0,
     "e2": 5.2,
-    "li": 99191,
-    "to": 98503
+    "li": 92206,
+    "to": 91863
    }
   },
   {
@@ -225,8 +272,47 @@
     "y": 38096,
     "e": 7.4,
     "e2": 0.4,
-    "li": 240542,
-    "to": 241126
+    "li": 303945,
+    "to": 304020
+   }
+  },
+  {
+   "len": 30762,
+   "x": -79059,
+   "y": 33302,
+   "cls": 0,
+   "names": [
+    "Dongsha-Xinlian Expressway"
+   ],
+   "gap": {
+    "d": 0,
+    "x": -82460,
+    "y": 43663,
+    "e": 13.2,
+    "e2": 7.2,
+    "li": 288245,
+    "to": 288709
+   }
+  },
+  {
+   "len": 28798,
+   "x": -66204,
+   "y": 46459,
+   "cls": 1,
+   "names": [
+    "Jinzhou South Road",
+    "Shiliuwan Street",
+    "Shenjing Tianye Street",
+    "Jianglihai Street"
+   ],
+   "gap": {
+    "d": 0,
+    "x": -67243,
+    "y": 46074,
+    "e": 0.4,
+    "e2": 7.2,
+    "li": 327308,
+    "to": 328345
    }
   },
   {
@@ -243,8 +329,48 @@
     "y": 22378,
     "e": 4.8,
     "e2": 0,
-    "li": 223097,
-    "to": 223547
+    "li": 259441,
+    "to": 259547
+   }
+  },
+  {
+   "len": 22808,
+   "x": -70257,
+   "y": 45644,
+   "cls": 6,
+   "names": [
+    "Xinghan Avenue",
+    "Luoxuan 4th Road",
+    "Xinghan 1st Road",
+    "Xinghan 2nd Road"
+   ]
+  },
+  {
+   "len": 21244,
+   "x": -77634,
+   "y": 81510,
+   "cls": 2,
+   "names": [
+    "Airport Avenue",
+    "Konggang Jiudian Road",
+    "Konggang 5th Road",
+    "Airport Avenue West"
+   ]
+  },
+  {
+   "len": 21018,
+   "x": -88030,
+   "y": 92454,
+   "cls": 10,
+   "names": [],
+   "gap": {
+    "d": 0.4,
+    "x": -88584,
+    "y": 91551,
+    "e": 0,
+    "e2": 1.6,
+    "li": 394066,
+    "to": 393992
    }
   },
   {
@@ -263,14 +389,21 @@
     "y": -5674,
     "e": 2.6,
     "e2": 0,
-    "li": 179176,
-    "to": 179604
+    "li": 185108,
+    "to": 185402
    }
   },
   {
+   "len": 20782,
+   "x": -17207,
+   "y": 94561,
+   "cls": 10,
+   "names": []
+  },
+  {
    "len": 17573,
-   "x": -1482,
-   "y": -37008,
+   "x": -1471,
+   "y": -37025,
    "cls": 0,
    "names": [
     "Sea Point Road",
@@ -280,9 +413,41 @@
    ]
   },
   {
-   "len": 16121,
-   "x": -3786,
-   "y": -39279,
+   "len": 16962,
+   "x": -74551,
+   "y": 69744,
+   "cls": 0,
+   "names": [],
+   "gap": {
+    "d": 0,
+    "x": -77999,
+    "y": 72253,
+    "e": 0.4,
+    "e2": 19.8,
+    "li": 377686,
+    "to": 377685
+   }
+  },
+  {
+   "len": 16163,
+   "x": -73527,
+   "y": 69467,
+   "cls": 0,
+   "names": [],
+   "gap": {
+    "d": 7,
+    "x": -72400,
+    "y": 67749,
+    "e": 7.2,
+    "e2": 0,
+    "li": 368218,
+    "to": 369298
+   }
+  },
+  {
+   "len": 15939,
+   "x": -3803,
+   "y": -39278,
    "cls": 6,
    "names": [
     "Seabee Lane",
@@ -292,39 +457,41 @@
    ]
   },
   {
-   "len": 15425,
-   "x": -949,
-   "y": 11043,
-   "cls": 0,
-   "names": [
-    "Shenzhen Outer Ring Expressway"
-   ],
+   "len": 15781,
+   "x": -6025,
+   "y": 22486,
+   "cls": 8,
+   "names": [],
    "gap": {
     "d": 0,
-    "x": 7515,
-    "y": 13074,
-    "e": 20.4,
-    "e2": 7.2,
-    "li": 210114,
-    "to": 210069
+    "x": -5745,
+    "y": 24329,
+    "e": 0,
+    "e2": 0,
+    "li": 257293,
+    "to": 257816
    }
   },
   {
-   "len": 15340,
-   "x": -2463,
-   "y": -49673,
-   "cls": 10,
-   "names": [
-    "San Hing Street",
-    "Tung Wan Road",
-    "Hing Lung Main Street",
-    "Hing Lung Back Street"
-   ]
+   "len": 15152,
+   "x": -71604,
+   "y": 87285,
+   "cls": 0,
+   "names": [],
+   "gap": {
+    "d": 0,
+    "x": -70028,
+    "y": 91049,
+    "e": 0,
+    "e2": 1.8,
+    "li": 395260,
+    "to": 395258
+   }
   },
   {
    "len": 15021,
-   "x": 12049,
-   "y": -7020,
+   "x": 12053,
+   "y": -6997,
    "cls": 8,
    "names": [
     "Xinping Rd",
@@ -338,182 +505,27 @@
     "y": -5661,
     "e": 1,
     "e2": 5,
-    "li": 177221,
-    "to": 177413
+    "li": 182661,
+    "to": 182705
    }
   },
   {
-   "len": 14757,
-   "x": 10965,
-   "y": -12143,
-   "cls": 1,
+   "len": 15008,
+   "x": -22058,
+   "y": 4227,
+   "cls": 0,
    "names": [
-    "Heung Yuen Wai Highway"
+    "Beijing-Hong Kong-Macao Expressway / Shenyang-Haikou Expressway"
    ],
    "gap": {
     "d": 0,
-    "x": 11277,
-    "y": -12953,
-    "e": 3.8,
-    "e2": 0,
-    "li": 157863,
-    "to": 158460
-   }
-  },
-  {
-   "len": 14650,
-   "x": -43979,
-   "y": 24590,
-   "cls": 0,
-   "names": [
-    "Guangzhou-Longchuan Expressway"
-   ],
-   "gap": {
-    "d": 0,
-    "x": -46183,
-    "y": 23642,
-    "e": 0.4,
-    "e2": 7.2,
-    "li": 216996,
-    "to": 217299
-   }
-  },
-  {
-   "len": 14471,
-   "x": -571,
-   "y": 11036,
-   "cls": 0,
-   "names": [
-    "Shenzhen Outer Ring Expressway"
-   ],
-   "gap": {
-    "d": 0,
-    "x": 7372,
-    "y": 12883,
-    "e": 20.4,
-    "e2": 7.2,
-    "li": 210115,
-    "to": 210068
-   }
-  },
-  {
-   "len": 13356,
-   "x": -2612,
-   "y": 37789,
-   "cls": 0,
-   "names": [
-    "Conghua-Dongguan-Shenzhen Expressway"
-   ],
-   "gap": {
-    "d": 15.7,
-    "x": -835,
-    "y": 34937,
-    "e": 20.4,
-    "e2": 22.2,
-    "li": 241077,
-    "to": 241132
-   }
-  },
-  {
-   "len": 13334,
-   "x": -20823,
-   "y": 9172,
-   "cls": 0,
-   "names": [
-    "Shenzhen Outer Ring Expressway"
-   ],
-   "gap": {
-    "d": 11.4,
-    "x": -19903,
-    "y": 8989,
-    "e": 13.8,
-    "e2": 19.7,
-    "li": 185680,
-    "to": 185198
-   }
-  },
-  {
-   "len": 13145,
-   "x": 24739,
-   "y": -39565,
-   "cls": 6,
-   "names": [
-    "Tai Wan Tau Road",
-    "Po Toi O Chuen Road",
-    "Tai Au Mun Road",
-    "Mau Po Road"
-   ],
-   "gap": {
-    "d": 49.6,
-    "x": 24027,
-    "y": -38974,
+    "x": -20869,
+    "y": 6089,
     "e": 0,
-    "e2": 4.4,
-    "li": 75561,
-    "to": 75047
+    "e2": 0,
+    "li": 214757,
+    "to": 214991
    }
-  },
-  {
-   "len": 12926,
-   "x": -20763,
-   "y": 9189,
-   "cls": 0,
-   "names": [
-    "Shenzhen Outer Ring Expressway"
-   ],
-   "gap": {
-    "d": 29.5,
-    "x": -19888,
-    "y": 9001,
-    "e": 13.8,
-    "e2": 19.5,
-    "li": 185685,
-    "to": 185198
-   }
-  },
-  {
-   "len": 12842,
-   "x": -7397,
-   "y": -38915,
-   "cls": 6,
-   "names": [
-    "Cheung Tung Road Access Road",
-    "Cheung Tung Road",
-    "Hong Kong Olympic Trail",
-    "Sham Shui Kok Drive"
-   ]
-  },
-  {
-   "len": 11664,
-   "x": 10607,
-   "y": -45683,
-   "cls": 3,
-   "names": [
-    "Ap Lei Chau Drive",
-    "Ap Lei Chau Praya Road",
-    "Ap Lei Chau Bridge Road",
-    "Lee Nam Road"
-   ]
-  },
-  {
-   "len": 11377,
-   "x": -26199,
-   "y": -26672,
-   "cls": 10,
-   "names": []
-  },
-  {
-   "len": 9766,
-   "x": -18831,
-   "y": -41220,
-   "cls": 0,
-   "names": [
-    "Hong Kong-Zhuhai-Macao Bridge Hong Kong Link Road",
-    "Hong Kong-Zhuhai-Macao Bridge"
-   ]
   }
  ]
 }
-[18.0s] map /home/claude/earth_online/src/road50/out/gba_before_futian.png
-[18.2s] map /home/claude/earth_online/src/road50/out/gba_before_luohu.png
-[18.4s] map /home/claude/earth_online/src/road50/out/gba_before_dongguan.png

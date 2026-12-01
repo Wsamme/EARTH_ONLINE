@@ -1,84 +1,84 @@
-[0.6s] gba lines 269479
-[9.3s] prep: junction nodes 229422
-[10.2s] traffic network: links 247505 pieces 179113 nodes 128002 movements 417031
-[13.6s] weak components 619 main 98.8% others >=1 km 73 | SCC main 95.2%
-[16.0s] dead ends {"total":15280,"tunnelopen":15,"tunnel":5,"edge":0,"chunk":5,"gap3":435,"gap6":1,"gap12":191,"levelgap":1755,"service":2169,"deckend":173,"water":153,"culdesac":10378,"oneway":2215} sinks 152 sources 576
-[18.1s] crossings {"falsejunc":96,"lowclear":1214,"missedjunc":1181,"overpass":11327,"atgrade":35044}
-[18.4s] levels / water {"step1_3":56,"step3_15":656,"step15":205,"steep":132,"inwater":1162,"inwaterM":139814,"shortdeck":13}
-[26.6s] routes {"pairs":2000,"ok":1831,"fail":169,"failIsland":84,"failOneway":85,"detourMed":1.25,"detour3":5,"far":1831,"okPct":91.5}
-[26.8s] movements {"moves":417031,"zjump1_5":101,"zjump5":94,"xyFar":0}
-[26.8s] tunnels {"portals":5,"pairs":0,"unmatched":5}
-[51.1s] regions {"island>kowloon":{"pairs":100,"ok":94,"okPct":94,"meanKm":10.39},"island>lantau":{"pairs":100,"ok":88,"okPct":88,"meanKm":41.9},"island>newterr":{"pairs":100,"ok":98,"okPct":98,"meanKm":25.88},"kowloon>island":{"pairs":100,"ok":88,"okPct":88,"meanKm":11.5},"kowloon>lantau":{"pairs":100,"ok":85,"okPct":85,"meanKm":33.98},"kowloon>newterr":{"pairs":100,"ok":93,"okPct":93,"meanKm":20.36},"lantau>island":{"pairs":100,"ok":96,"okPct":96,"meanKm":40.93},"lantau>kowloon":{"pairs":100,"ok":79,"okPct":79,"meanKm":35.11},"lantau>newterr":{"pairs":100,"ok":98,"okPct":98,"meanKm":33.08},"newterr>island":{"pairs":100,"ok":88,"okPct":88,"meanKm":27.75},"newterr>kowloon":{"pairs":100,"ok":98,"okPct":98,"meanKm":22.03},"newterr>lantau":{"pairs":100,"ok":77,"okPct":77,"meanKm":34.75}}
-[51.1s] tunnel lines {"lines":1092,"km":431.8,"links":1466}
+[1.0s] gba lines 413568
+[16.1s] prep: junction nodes 442790
+[17.7s] traffic network: links 452365 pieces 318662 nodes 235374 movements 752702
+[24.2s] weak components 1403 main 98.7% others >=1 km 159 | SCC main 94.6%
+[29.1s] dead ends {"total":32631,"tunnelopen":42,"tunnel":5,"edge":0,"chunk":14,"gap3":4928,"gap6":1,"gap12":305,"levelgap":3361,"service":3237,"deckend":372,"water":669,"culdesac":19697,"oneway":7087} sinks 293 sources 1006
+[34.5s] crossings {"falsejunc":150,"lowclear":2379,"missedjunc":2040,"overpass":22876,"atgrade":47355}
+[34.9s] levels / water {"step1_3":89,"step3_15":1252,"step15":446,"steep":177,"inwater":7571,"inwaterM":1261069,"shortdeck":29}
+[52.1s] routes {"pairs":2000,"ok":1833,"fail":167,"failIsland":33,"failOneway":134,"detourMed":1.27,"detour3":8,"far":1833,"okPct":91.6}
+[52.4s] movements {"moves":752702,"zjump1_5":255,"zjump5":240,"xyFar":0}
+[52.5s] tunnels {"portals":5,"pairs":0,"unmatched":5}
+[101.2s] regions {"island>kowloon":{"pairs":100,"ok":91,"okPct":91,"meanKm":10.63},"island>lantau":{"pairs":100,"ok":77,"okPct":77,"meanKm":41.62},"island>newterr":{"pairs":100,"ok":95,"okPct":95,"meanKm":27.46},"kowloon>island":{"pairs":100,"ok":88,"okPct":88,"meanKm":10.71},"kowloon>lantau":{"pairs":100,"ok":81,"okPct":81,"meanKm":35.62},"kowloon>newterr":{"pairs":100,"ok":82,"okPct":82,"meanKm":21.91},"lantau>island":{"pairs":100,"ok":83,"okPct":83,"meanKm":40.33},"lantau>kowloon":{"pairs":100,"ok":77,"okPct":77,"meanKm":34.51},"lantau>newterr":{"pairs":100,"ok":65,"okPct":65,"meanKm":33.21},"newterr>island":{"pairs":100,"ok":98,"okPct":98,"meanKm":23.46},"newterr>kowloon":{"pairs":100,"ok":79,"okPct":79,"meanKm":21.28},"newterr>lantau":{"pairs":100,"ok":75,"okPct":75,"meanKm":31.87}}
+[101.2s] tunnel lines {"lines":1970,"km":677.9,"links":2778}
 {
  "city": "gba",
  "tag": "tun",
- "dir": "/tmp/claude-0/-home-claude/bad1757d-5741-5c42-90f7-67ab565b955b/scratchpad/road50/stage_tun/gbadata",
- "lines": 269479,
- "drivableKm": 30493.3,
- "links": 247505,
- "nodes": 128002,
- "junctionNodes": 229422,
- "weakComponents": 619,
- "mainWeakPct": 98.76,
- "otherComponentsOver1km": 73,
- "otherKm": 378.3,
- "mainSccPctApp": 81.67,
- "mainSccPct": 95.16,
- "closedOnewaySets": 21,
- "closedOnewayKm": 18.71,
- "sinkLinksInMain": 1063,
- "sourceLinksInMain": 1434,
+ "dir": "/tmp/claude-0/-home-claude/bad1757d-5741-5c42-90f7-67ab565b955b/scratchpad/rel/stage_gz/gbadata",
+ "lines": 413568,
+ "drivableKm": 57895.6,
+ "links": 452365,
+ "nodes": 235374,
+ "junctionNodes": 442790,
+ "weakComponents": 1403,
+ "mainWeakPct": 98.67,
+ "otherComponentsOver1km": 159,
+ "otherKm": 768.1,
+ "mainSccPctApp": 79.59,
+ "mainSccPct": 94.57,
+ "closedOnewaySets": 37,
+ "closedOnewayKm": 28.72,
+ "sinkLinksInMain": 3367,
+ "sourceLinksInMain": 3983,
  "deadEnds": {
-  "total": 15280,
-  "tunnelopen": 15,
+  "total": 32631,
+  "tunnelopen": 42,
   "tunnel": 5,
   "edge": 0,
-  "chunk": 5,
-  "gap3": 435,
+  "chunk": 14,
+  "gap3": 4928,
   "gap6": 1,
-  "gap12": 191,
-  "levelgap": 1755,
-  "service": 2169,
-  "deckend": 173,
-  "water": 153,
-  "culdesac": 10378,
-  "oneway": 2215
+  "gap12": 305,
+  "levelgap": 3361,
+  "service": 3237,
+  "deckend": 372,
+  "water": 669,
+  "culdesac": 19697,
+  "oneway": 7087
  },
- "onewaySinks": 152,
- "onewaySources": 576,
+ "onewaySinks": 293,
+ "onewaySources": 1006,
  "crossings": {
-  "falsejunc": 96,
-  "lowclear": 1214,
-  "missedjunc": 1181,
-  "overpass": 11327,
-  "atgrade": 35044
+  "falsejunc": 150,
+  "lowclear": 2379,
+  "missedjunc": 2040,
+  "overpass": 22876,
+  "atgrade": 47355
  },
  "levels": {
-  "step1_3": 56,
-  "step3_15": 656,
-  "step15": 205,
-  "steep": 132,
-  "inwater": 1162,
-  "inwaterM": 139814,
-  "shortdeck": 13
+  "step1_3": 89,
+  "step3_15": 1252,
+  "step15": 446,
+  "steep": 177,
+  "inwater": 7571,
+  "inwaterM": 1261069,
+  "shortdeck": 29
  },
  "movements": {
-  "moves": 417031,
-  "zjump1_5": 101,
-  "zjump5": 94,
+  "moves": 752702,
+  "zjump1_5": 255,
+  "zjump5": 240,
   "xyFar": 0
  },
  "routes": {
   "pairs": 2000,
-  "ok": 1831,
-  "fail": 169,
-  "failIsland": 84,
-  "failOneway": 85,
-  "detourMed": 1.25,
-  "detour3": 5,
-  "far": 1831,
-  "okPct": 91.5
+  "ok": 1833,
+  "fail": 167,
+  "failIsland": 33,
+  "failOneway": 134,
+  "detourMed": 1.27,
+  "detour3": 8,
+  "far": 1833,
+  "okPct": 91.6
  },
  "tunnels": {
   "portals": 5,
@@ -86,114 +86,130 @@
   "unmatched": 5
  },
  "tunnelLines": {
-  "lines": 1092,
-  "km": 431.8,
-  "links": 1466
+  "lines": 1970,
+  "km": 677.9,
+  "links": 2778
  },
  "regions": {
   "island>kowloon": {
    "pairs": 100,
-   "ok": 94,
-   "okPct": 94,
-   "meanKm": 10.39
+   "ok": 91,
+   "okPct": 91,
+   "meanKm": 10.63
   },
   "island>lantau": {
    "pairs": 100,
-   "ok": 88,
-   "okPct": 88,
-   "meanKm": 41.9
+   "ok": 77,
+   "okPct": 77,
+   "meanKm": 41.62
   },
   "island>newterr": {
    "pairs": 100,
-   "ok": 98,
-   "okPct": 98,
-   "meanKm": 25.88
+   "ok": 95,
+   "okPct": 95,
+   "meanKm": 27.46
   },
   "kowloon>island": {
    "pairs": 100,
    "ok": 88,
    "okPct": 88,
-   "meanKm": 11.5
+   "meanKm": 10.71
   },
   "kowloon>lantau": {
    "pairs": 100,
-   "ok": 85,
-   "okPct": 85,
-   "meanKm": 33.98
+   "ok": 81,
+   "okPct": 81,
+   "meanKm": 35.62
   },
   "kowloon>newterr": {
    "pairs": 100,
-   "ok": 93,
-   "okPct": 93,
-   "meanKm": 20.36
+   "ok": 82,
+   "okPct": 82,
+   "meanKm": 21.91
   },
   "lantau>island": {
    "pairs": 100,
-   "ok": 96,
-   "okPct": 96,
-   "meanKm": 40.93
+   "ok": 83,
+   "okPct": 83,
+   "meanKm": 40.33
   },
   "lantau>kowloon": {
    "pairs": 100,
-   "ok": 79,
-   "okPct": 79,
-   "meanKm": 35.11
+   "ok": 77,
+   "okPct": 77,
+   "meanKm": 34.51
   },
   "lantau>newterr": {
    "pairs": 100,
-   "ok": 98,
-   "okPct": 98,
-   "meanKm": 33.08
+   "ok": 65,
+   "okPct": 65,
+   "meanKm": 33.21
   },
   "newterr>island": {
    "pairs": 100,
-   "ok": 88,
-   "okPct": 88,
-   "meanKm": 27.75
+   "ok": 98,
+   "okPct": 98,
+   "meanKm": 23.46
   },
   "newterr>kowloon": {
    "pairs": 100,
-   "ok": 98,
-   "okPct": 98,
-   "meanKm": 22.03
+   "ok": 79,
+   "okPct": 79,
+   "meanKm": 21.28
   },
   "newterr>lantau": {
    "pairs": 100,
-   "ok": 77,
-   "okPct": 77,
-   "meanKm": 34.75
+   "ok": 75,
+   "okPct": 75,
+   "meanKm": 31.87
   }
  },
  "problemCounts": {
-  "island": 73,
-  "oneway_trap": 21,
-  "oneway_noentry": 7,
-  "dead_deckend": 160,
-  "dead_gap3": 435,
-  "source": 576,
-  "dead_shortdeck": 13,
-  "dead_gap12": 191,
-  "dead_water": 153,
-  "dead_levelgap": 1755,
-  "sink": 152,
-  "dead_chunk": 5,
-  "dead_tunnelopen": 15,
+  "island": 159,
+  "oneway_trap": 37,
+  "oneway_noentry": 12,
+  "dead_water": 669,
+  "dead_gap12": 305,
+  "dead_deckend": 343,
+  "dead_levelgap": 3361,
+  "dead_gap3": 4928,
+  "source": 1006,
+  "sink": 293,
+  "dead_shortdeck": 29,
   "dead_tunnel": 5,
+  "dead_tunnelopen": 42,
+  "dead_chunk": 14,
   "dead_gap6": 1,
-  "lowclear": 1214,
-  "missedjunc": 1181,
-  "falsejunc": 96,
-  "step": 917,
-  "inwater": 1162,
-  "steep": 132,
-  "zjump": 101,
+  "lowclear": 2379,
+  "missedjunc": 2040,
+  "falsejunc": 150,
+  "step": 1787,
+  "inwater": 7571,
+  "steep": 177,
+  "zjump": 255,
   "tunnel_unpaired": 5
  },
  "topIslands": [
   {
+   "len": 21978,
+   "x": -15846,
+   "y": 93799,
+   "cls": 8,
+   "names": [],
+   "gap": {
+    "d": 69,
+    "x": -14364,
+    "y": 92842,
+    "e": 0,
+    "e2": 7.2,
+    "li": 402789,
+    "to": 399371
+   }
+  },
+  {
    "len": 17990,
-   "x": -3815,
-   "y": -39388,
+   "x": -3819,
+   "y": -39394,
    "cls": 6,
    "names": [
     "Seabee Lane",
@@ -208,8 +224,8 @@
    "y": -38390,
    "cls": 0,
    "names": [
-    "Hong Kong-Zhuhai-Macao Bridge Hong Kong Link Road",
-    "Hong Kong-Zhuhai-Macao Bridge"
+    "Hong Kong-Zhuhai-Macao Bridge",
+    "Hong Kong-Zhuhai-Macao Bridge Hong Kong Link Road"
    ],
    "gap": {
     "d": 0,
@@ -217,8 +233,8 @@
     "y": -37904,
     "e": 0,
     "e2": 6.6,
-    "li": 37076,
-    "to": 36552
+    "li": 24021,
+    "to": 23972
    }
   },
   {
@@ -227,10 +243,10 @@
    "y": -49682,
    "cls": 10,
    "names": [
-    "San Hing Street",
-    "Tung Wan Road",
-    "Hing Lung Main Street",
-    "Hing Lung Back Street"
+    "Cheung Chau Sai Tai Road",
+    "Tsan Tuen Road",
+    "Pak Kok Tsui Road",
+    "San Hing Street"
    ]
   },
   {
@@ -239,6 +255,24 @@
    "y": -26672,
    "cls": 10,
    "names": []
+  },
+  {
+   "len": 8345,
+   "x": -61956,
+   "y": 26352,
+   "cls": 10,
+   "names": [
+    "Kat Cheong Wai South Street"
+   ],
+   "gap": {
+    "d": 0,
+    "x": -61853,
+    "y": 25951,
+    "e": 0,
+    "e2": 0,
+    "li": 252232,
+    "to": 252138
+   }
   },
   {
    "len": 7484,
@@ -261,18 +295,94 @@
     "y": 4951,
     "e": 0,
     "e2": 0,
-    "li": 199877,
-    "to": 200421
+    "li": 208974,
+    "to": 209042
+   }
+  },
+  {
+   "len": 7039,
+   "x": -82056,
+   "y": 41579,
+   "cls": 10,
+   "names": []
+  },
+  {
+   "len": 6328,
+   "x": -19974,
+   "y": 69691,
+   "cls": 10,
+   "names": [],
+   "gap": {
+    "d": 14,
+    "x": -20616,
+    "y": 69134,
+    "e": 0,
+    "e2": 0,
+    "li": 384186,
+    "to": 384368
+   }
+  },
+  {
+   "len": 6319,
+   "x": -102018,
+   "y": 89063,
+   "cls": 8,
+   "names": [],
+   "gap": {
+    "d": 73.9,
+    "x": -101307,
+    "y": 87735,
+    "e": 0,
+    "e2": 0,
+    "li": 394267,
+    "to": 394270
+   }
+  },
+  {
+   "len": 5971,
+   "x": -77102,
+   "y": 63351,
+   "cls": 10,
+   "names": [],
+   "gap": {
+    "d": 0,
+    "x": -77275,
+    "y": 63308,
+    "e": 6.6,
+    "e2": 0,
+    "li": 367886,
+    "to": 369215
    }
   },
   {
    "len": 5898,
-   "x": -2059,
-   "y": -44399,
+   "x": -2119,
+   "y": -44375,
    "cls": 10,
    "names": [
     "Hei Ling Chau Road"
    ]
+  },
+  {
+   "len": 5877,
+   "x": -77410,
+   "y": 22891,
+   "cls": 10,
+   "names": []
+  },
+  {
+   "len": 5868,
+   "x": -82430,
+   "y": 97553,
+   "cls": 10,
+   "names": []
+  },
+  {
+   "len": 5357,
+   "x": -61982,
+   "y": 47543,
+   "cls": 10,
+   "names": []
   },
   {
    "len": 5029,
@@ -288,8 +398,8 @@
     "y": 35185,
     "e": 7.2,
     "e2": 0,
-    "li": 243522,
-    "to": 243138
+    "li": 280884,
+    "to": 280745
    }
   },
   {
@@ -306,8 +416,8 @@
     "y": 35185,
     "e": 7.2,
     "e2": 0,
-    "li": 243521,
-    "to": 243138
+    "li": 280883,
+    "to": 280745
    }
   },
   {
@@ -331,8 +441,8 @@
     "y": 34304,
     "e": 0,
     "e2": 6.6,
-    "li": 242704,
-    "to": 242861
+    "li": 280450,
+    "to": 280109
    }
   },
   {
@@ -350,17 +460,33 @@
    "y": -34638,
    "cls": 0,
    "names": [
-    "Tsing Kwai Highway",
-    "Lin Cheung Road"
+    "Lin Cheung Road",
+    "Tsing Kwai Highway"
    ],
    "gap": {
     "d": 0,
-    "x": 9003,
-    "y": -35789,
-    "e": 20.4,
-    "e2": 40.2,
-    "li": 47484,
-    "to": 64280
+    "x": 9230,
+    "y": -35897,
+    "e": 13.2,
+    "e2": 31.2,
+    "li": 39090,
+    "to": 39245
+   }
+  },
+  {
+   "len": 4708,
+   "x": -65028,
+   "y": 43325,
+   "cls": 10,
+   "names": [],
+   "gap": {
+    "d": 16.7,
+    "x": -64737,
+    "y": 43267,
+    "e": 0,
+    "e2": 0,
+    "li": 295871,
+    "to": 296701
    }
   },
   {
@@ -378,124 +504,9 @@
    "names": [
     "Hong Kong-Zhuhai-Macao Bridge"
    ]
-  },
-  {
-   "len": 4456,
-   "x": -30188,
-   "y": -41303,
-   "cls": 0,
-   "names": [
-    "Hong Kong-Zhuhai-Macao Bridge"
-   ]
-  },
-  {
-   "len": 4238,
-   "x": -1468,
-   "y": -41008,
-   "cls": 10,
-   "names": [
-    "Lo Peng Street",
-    "Chi Yan Street",
-    "Wing On Side Street",
-    "Fu Peng Street"
-   ]
-  },
-  {
-   "len": 4099,
-   "x": -3855,
-   "y": -19690,
-   "cls": 10,
-   "names": [
-    "Border Fence Road"
-   ]
-  },
-  {
-   "len": 4074,
-   "x": -6495,
-   "y": -50924,
-   "cls": 10,
-   "names": []
-  },
-  {
-   "len": 3651,
-   "x": 12441,
-   "y": 13122,
-   "cls": 10,
-   "names": []
-  },
-  {
-   "len": 3636,
-   "x": -13822,
-   "y": 18813,
-   "cls": 10,
-   "names": []
-  },
-  {
-   "len": 3555,
-   "x": -4302,
-   "y": 25939,
-   "cls": 10,
-   "names": [],
-   "gap": {
-    "d": 0.1,
-    "x": -4450,
-    "y": 26589,
-    "e": 5.6,
-    "e2": 0,
-    "li": 230876,
-    "to": 231661
-   }
-  },
-  {
-   "len": 3214,
-   "x": -22147,
-   "y": 51651,
-   "cls": 8,
-   "names": [],
-   "gap": {
-    "d": 22.1,
-    "x": -22474,
-    "y": 51040,
-    "e": 6.6,
-    "e2": 0,
-    "li": 262313,
-    "to": 262318
-   }
-  },
-  {
-   "len": 3199,
-   "x": -19316,
-   "y": -12950,
-   "cls": 10,
-   "names": [],
-   "gap": {
-    "d": 18.5,
-    "x": -19468,
-    "y": -14211,
-    "e": 0,
-    "e2": 0,
-    "li": 133995,
-    "to": 137275
-   }
-  },
-  {
-   "len": 3195,
-   "x": 3900,
-   "y": 5994,
-   "cls": 10,
-   "names": [],
-   "gap": {
-    "d": 78.2,
-    "x": 3642,
-    "y": 5954,
-    "e": 0,
-    "e2": 0,
-    "li": 191794,
-    "to": 193367
-   }
   }
  ]
 }
-[51.4s] map /home/claude/earth_online/src/road50/out/gba_tun_futian.png
-[51.8s] map /home/claude/earth_online/src/road50/out/gba_tun_luohu.png
-[52.4s] map /home/claude/earth_online/src/road50/out/gba_tun_dongguan.png
+[101.6s] map /tmp/claude-0/-home-claude/bad1757d-5741-5c42-90f7-67ab565b955b/scratchpad/rel/wt/src/road50/out/gba_tun_futian.png
+[102.0s] map /tmp/claude-0/-home-claude/bad1757d-5741-5c42-90f7-67ab565b955b/scratchpad/rel/wt/src/road50/out/gba_tun_luohu.png
+[102.3s] map /tmp/claude-0/-home-claude/bad1757d-5741-5c42-90f7-67ab565b955b/scratchpad/rel/wt/src/road50/out/gba_tun_dongguan.png

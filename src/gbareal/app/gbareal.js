@@ -45,7 +45,8 @@ function sgrLoad(){
     const hb = atob(base.H), h16 = new Int16Array(hb.length >> 1);
     for (let i = 0; i < h16.length; i++) h16[i] = (hb.charCodeAt(2*i) | (hb.charCodeAt(2*i + 1) << 8)) << 16 >> 16;
     SGR.H = new Float32Array(h16.length); for (let i = 0; i < h16.length; i++) SGR.H[i] = h16[i]/10;
-    base.H = null; base.places = base.places.slice(0, 3000); base.pois = base.pois.slice(0, 3500); SGR.base = base; SGR.img = img;
+    base.H = null; base.places = base.places.slice(0, base.capP || 3000); base.pois = base.pois.slice(0, base.capI || 3500); SGR.base = base; SGR.img = img;
+    if (base.HALF > 100000){ const s = document.querySelector('.sub'); if (s) s.textContent = s.textContent.replace('东莞 深圳 香港', '广州 东莞 深圳 香港'); }     // v48: the 294 km square with Guangzhou
     SG.lon0 = base.lon0; SG.lat0 = base.lat0; SG.MX = base.MX; SG.MY = base.MY;
     SGD = {pas:base.PAS, regs:base.REGS, mrt:base.mrt, stations:base.stations, f1:base.f1};
     SGR.rc = new Map(); SGR.rcMeta = null; { const p = window.__near ? sgXY(window.__near[0], window.__near[1]) : sgXY(22.2880, 114.1650); await sgrRcFetch(base.roadChunks.filter(C => sgrRcDist(C, p[0], p[1], 0) < SGR_RC_PRE)); }
@@ -96,7 +97,8 @@ function allocWorld(half, cell, ts){
   const S = tex || N; texCv.width = texCv.height = S; imgData = texCtx.createImageData(N, N);
   terrTex.dispose(); terrTex.generateMipmaps = !!tex; terrTex.minFilter = tex ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; terrTex.anisotropy = tex ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1;
   skeleton = []; sbDist = new Int32Array(0); undoStack.length = 0;
-  scene.fog.near = SGR.on ? 60000 : 22000; scene.fog.far = SGR.on ? 210000 : 68000; controls.maxDistance = SGR.on ? 150000 : 50000;
+  scene.fog.near = SGR.on ? Math.max(60000, HALF*0.95) : 22000; scene.fog.far = SGR.on ? Math.max(210000, HALF*2.6) : 68000; controls.maxDistance = SGR.on ? Math.max(150000, HALF*2.1) : 50000;
+  if (SGR.on && camera.far < HALF*2.75){ camera.far = HALF*2.75; camera.updateProjectionMatrix(); }      // v48: fog, orbit range and far plane follow the square (126 km: unchanged)
   sea.position.y = SGR.on ? -1.6 : 0;
 }
 

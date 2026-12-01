@@ -388,13 +388,13 @@ function monFace(B, a, b, n, y0, fh, nF, rng, col){
   const win = B.p(MON.WIN), gr = B.p(MON.GR), gr2 = B.p(MON.GR2), ac = B.p(MON.AC), ac2 = B.p(MON.AC2), rod = B.p(MON.ROD), slab = B.p(MON.SLAB), wall = B.p(col);
   for (let f = 0; f < nF; f++){ const yf = y0 + f*fh;
     // floor ledge
-    quadP(slab, P(0, 0.12, yf - 0.12), P(L, 0.12, yf - 0.12), P(L, 0.12, yf + 0.08), P(0, 0.12, yf + 0.08));
+    quadP(slab, P(0, 0.18, yf - 0.12), P(L, 0.18, yf - 0.12), P(L, 0.18, yf + 0.08), P(0, 0.18, yf + 0.08));
     for (let k = 0; k < nb; k++){ const tc = (k + 0.5)*bw, ww = Math.min(1.7, bw*0.68), wy = yf + 0.85, wh = 1.45, v = rng();
       if (v < 0.13){ // boxed-out balcony / bay: a shallow box with a glass front
         const d = 0.55 + rng()*0.25, q = P(tc, d/2, 0); boxP(wall, bw*0.86, fh*0.82, d, q[0], yf + 0.1, q[2], ry);
         const g0 = P(tc - ww/2, d + 0.03, 0), g1 = P(tc + ww/2, d + 0.03, 0); quadP(win, [g0[0], wy, g0[2]], [g1[0], wy, g1[2]], [g1[0], wy + wh, g1[2]], [g0[0], wy + wh, g0[2]]);
         continue; }
-      const g0 = P(tc - ww/2, 0.04, 0), g1 = P(tc + ww/2, 0.04, 0); quadP(win, [g0[0], wy, g0[2]], [g1[0], wy, g1[2]], [g1[0], wy + wh, g1[2]], [g0[0], wy + wh, g0[2]]);
+      const g0 = P(tc - ww/2, 0.1, 0), g1 = P(tc + ww/2, 0.1, 0); quadP(win, [g0[0], wy, g0[2]], [g1[0], wy, g1[2]], [g1[0], wy + wh, g1[2]], [g0[0], wy + wh, g0[2]]);
       if (v < 0.5){ // window grille cage: front bars and rails 0.35 m proud, top and bottom plates
         const d = 0.35, o = v < 0.32 ? gr : gr2;
         for (let s = 0; s <= 4; s++){ const t = tc - ww/2 - 0.1 + (ww + 0.2)*s/4, p = P(t - 0.03, d, 0), q = P(t + 0.03, d, 0); quadP(o, [p[0], wy - 0.1, p[2]], [q[0], wy - 0.1, q[2]], [q[0], wy + wh + 0.1, q[2]], [p[0], wy + wh + 0.1, p[2]]); }
@@ -463,6 +463,148 @@ LANDMARKS.hkmonster = {zh:'益昌大厦及海山楼（“怪兽大厦”）', en
 place('hkmonster', ...TGT.hkmonster);
 
 // =====================================================================================================================
+// ★ Cityplaza, Taikoo Shing (shopping centre of the Taikoo Shing estate; OSM w28845847 "Cityplaza / Cityplaza II"). LandsD (rev. 2026-10-20):
+// the Cityplaza II podium, base 4.5 top 20.5 mPD (16 m) on a 17 200 m2 rectangle, carries nine cruciform residential towers of Taikoo Shing
+// (Kai, Hoi, Fu, Choi, Heng, King, Nam, Yat and Kwun Tien Mansions, roofs 84.1-85.0 mPD, about 79 m); they rise through the podium and are
+// modelled with it so that no hull hides them. South across the road, the Cityplaza I podium (base 5.5 top 28.9 mPD) with three higher roof
+// volumes (to 43.4, 32.6 and 34.0 mPD) is the unlabelled key hkcityplaza_b; the office tower above it is hkcityplaza1.
+// Mall facades (shopfront glazing, banded cladding, glazed upper storeys, entrance canopies), the podium roof gardens and the tower facades
+// (window bands, air-conditioner relief, light tiles) are approximations: no survey of them was checked. No signs or logos.
+// =====================================================================================================================
+const CPZ = {W:'#d2cdc2', W2:'#bfb9ac', G:{c:'#465560', m:1, fh:4.2, lc:'#ffe6c0'}, SHOP:{c:'#3e4448', glow:'#ffe4b4', gk:0.6}, CAN:'#e6e3dc',
+  TW:'#e2ddd0', TG:{c:'#4a545a', m:1}, TST:'#cfc8b8', AC:'#d6d8d4', GR:'#6f8f5a', TR:'#4f7a3e', TK:'#5d4a3a'};
+function cpzPod(B, P, y0, y1, rng, roofGreen){
+  prismP(B.p(CPZ.W), P, y0, y1);
+  // street storey: lit shop glazing, a canopy all round
+  floorsP(B.p(CPZ.SHOP), P, y0 + 0.3, y0 + 4.8, 6, 4.2, 0.08);
+  for (let i = 0; i < P.length; i++){ const [a, b] = E(P, i), L = Math.hypot(b[0]-a[0], b[1]-a[1]); if (L < 8) continue; const [nx, nz] = outN(P, i);
+    boxP(B.p(CPZ.CAN), L*0.96, 0.4, 2.6, (a[0]+b[0])/2 + nx*1.3, y0 + 5.0, (a[1]+b[1])/2 + nz*1.3, -Math.atan2(b[1]-a[1], b[0]-a[0])); }
+  // upper mall storeys: horizontal glazing bands between light cladding bands, pilasters every 9 m
+  floorsP(B.p(CPZ.G), P, y0 + 6.2, y1 - 1.2, 4.6, 2.0, 0.08);
+  bandsP(B.p(CPZ.W2), P, y0 + 5.6, y1 - 0.6, 4.6, 0.5, 0.12);
+  mullP(B.p(CPZ.W2), P, y0 + 5.4, y1, 9, 0.9, 0.05, null, 0.5);
+  parP(B.p(CPZ.W2), P, y1, 1.2, 0.3);
+  if (roofGreen){ flatP(B.p(CPZ.GR), offO(P, -1.5), y1 + 0.1); }
+}
+LANDMARKS.hkcityplaza = {zh:'太古城中心', en:'Cityplaza', cat:'new', r:95, h:80, lt:{m:1, c:'#ffe6c4', k:0.65},
+  build(){
+    const g = new THREE.Group(), B = mkB(), Z = mkZ('hkcityplaza', 'pod'), R = D.hkcityplaza, rng = LMCTX.rng;
+    const P = R.pod, y0 = Z.base('pod'), y1 = Z.top('pod');
+    found(B, '#8e8a84', P, Z, y0);
+    cpzPod(B, P, y0, y1, rng, true);
+    // podium-roof garden: trees, paths and low pavilions between the towers
+    const T = ['t1', 't2', 't3', 't4', 't5', 't6', 't7', 't8', 't9'], ob = obE(P);
+    for (let k = 0; k < 46; k++){ const q = ob.p((rng() - 0.5)*(ob.L - 8), (rng() - 0.5)*(ob.W - 8)); let ok = inPoly(P, q[0], q[1]);
+      for (const t of T) if (ok && (inPoly(R[t], q[0], q[1]) || dPoly(R[t], q[0], q[1]) < 3.5)) ok = false; if (!ok) continue;
+      treeP(B, q[0], y1 + 0.1, q[1], 0.8 + rng()*0.5, CPZ.TR, CPZ.TK); }
+    // the nine towers (LandsD rings; each from the podium roof to its own LandsD roof level)
+    for (const t of T){ const Q = R[t], yT = Z.top(t);
+      resiT(B, Q, y1, yT, {w:CPZ.TW, g:CPZ.TG, fh:2.85, gh:1.45, ac:CPZ.AC, st:CPZ.TST, sp:4.5}, rng);
+      parP(B.p(CPZ.TST), Q, yT, 1.3, 0.3); const Qi = offO(Q, -3.5); if (Math.abs(area2(Qi)) > 25) prismP(B.p(CPZ.TW), Qi, yT, yT + 4.5); }
+    B.flush(g); return g; }};
+place('hkcityplaza', ...TGT.hkcityplaza);
+// Cityplaza I podium (south of the road, under Cityplaza One)
+const CPZ_B = cenA(D.hkcityplaza.sp);
+LANDMARKS.hkcityplaza_b = {zh:'太古城中心（一期）', en:'Cityplaza I', cat:'new', r:62, h:40, label:false, lt:{m:1, c:'#ffe6c4', k:0.6},
+  build(){
+    const g = new THREE.Group(), B = mkB(), c = CPZ_B, Z = mkZ('hkcityplaza', 'sp', c), rng = LMCTX.rng, S = n => shiftP(D.hkcityplaza[n], -c[0], -c[1]);
+    const P = S('sp'), y0 = Z.base('sp'), y1 = Z.top('sp');
+    found(B, '#8e8a84', P, Z, y0);
+    cpzPod(B, P, y0, y1, rng, false);
+    flatP(B.p('#8f8e8a'), P, y1 + 0.05);
+    // the upper roof volumes, glazed bands and a light roof; roof plant
+    for (const n of ['su1', 'su2', 'su3']){ const Q = S(n), yT = Z.top(n); prismP(B.p(CPZ.W), Q, y1, yT); if (yT - y1 > 6) floorsP(B.p(CPZ.G), Q, y1 + 1.2, yT - 1.2, 4.6, 2.2, 0.08); parP(B.p(CPZ.W2), Q, yT, 1.0, 0.3);
+      const Qi = offO(Q, -4); if (Math.abs(area2(Qi)) > 60) prismP(B.p('#a3a6a6'), Qi, yT, yT + 3.2); }
+    B.flush(g); return g; }};
+placeSub('hkcityplaza_b', 'hkcityplaza', CPZ_B);
+
+// =====================================================================================================================
+// ★ Hong Kong Museum of the War of Resistance and Coastal Defence, Lei Yue Mun Redoubt. The redoubt (largely complete by 1887; museum since
+// 25 July 2000) is "the heart of the defence" at the summit of the Lyemun headland: 14 casemates (barrack rooms, stores, cook house) round an
+// open central courtyard, covered with earth, and a ditch round the whole (LCSD museum history page). The museum covered the courtyard with a
+// tensile fabric roof (Rider Levett Bucknall project page; Winkle-Picker; dpa lighting: fabric transmission no more than 10 %).
+// Anchor: the phase-1 point sat on the 6.9 ha museum-grounds area (OSM w97788544) on the slope; the key is placed on the redoubt itself, the
+// 12-sided OSM outline w184277025 (1 390 m2) under the OSM attraction point "Lyemun Redoubt" (n5040215422), 52 m east / 99 m south of it.
+// That outline is taken as the edge of the covered courtyard. Casemate depth (9 m), arch size, the earth cover, the ditch (width and depth),
+// the roof's rise and its scalloped edge between masts are estimates from the descriptions: no plan or survey of them was checked.
+// The West, North and South Caponiers, the batteries and the torpedo station on the trail are not modelled.
+// The reception and lecture hall at the entrance (LandsD ring, base 11.2 top 25.6 mPD) is the unlabelled key hkcoastaldef_b.
+// =====================================================================================================================
+const CD = {GRN:'#7f9a5c', GRN2:'#6f8a50', GRAN:'#aaa395', GRAN2:'#948d80', BRK:'#9a6a50', DARK:{c:'#2c2a27', glow:'#ffd9a0', gk:0.5}, PAVE:'#b9b2a4',
+  MEM:{c:'#f2f1ec', glow:'#fff2d8', gk:0.35}, STEEL:'#8d9396', RAIL:'#5a5f62'};
+const CD_C = cenA(D.hkcoastaldef.red);
+LANDMARKS.hkcoastaldef = {zh:'香港抗战及海防博物馆（鲤鱼门炮台）', en:'Hong Kong Museum of the War of Resistance and Coastal Defence (Lei Yue Mun Redoubt)', cat:'old', r:44, h:16,
+  lt:{m:0, c:'#fff0dc', k:0.7, anim:'breathe'},
+  build(){
+    const g = new THREE.Group(), B = mkB(), c = CD_C, G1 = G0('hkcoastaldef'), G = (x, z) => G1(x + c[0], z + c[1]), rng = LMCTX.rng;
+    const Pc = shiftP(D.hkcoastaldef.red, -c[0], -c[1]), n = Pc.length;
+    let rc = 0; for (const p of Pc) rc += Math.hypot(p[0], p[1])/n;          // mean courtyard radius (~21 m)
+    let ys = 0; for (const p of Pc) ys += G(p[0], p[1]); ys = ys/n; const yc = Math.max(ys, G(0, 0)) + 0.2;   // courtyard floor
+    const rCa = rc + 9, yCa = yc + 5.6, rE = rCa + 5, rD0 = rE + 0.5, rD1 = rD0 + 6, yD = -4.5;   // casemate ring, earth, ditch (estimates)
+    const ring = (r, m, ph) => { const R = []; for (let i = 0; i < m; i++){ const a = (i + (ph || 0))/m*TAU; R.push([Math.cos(a)*r, Math.sin(a)*r]); } return R; };
+    // courtyard paving and a base under it
+    prismP(B.p(CD.PAVE), Pc, yc - 5, yc, false);
+    // the 14 casemates: granite arched fronts on the courtyard, brick vault soffits, dark lit doorways and windows
+    const N = 14, Ri = ring(rc + 0.4, N, 0.5), Ro = ring(rCa, N, 0.5);
+    for (let i = 0; i < N; i++){ const a = Ri[(i + 1) % N], b = Ri[i];
+      arcadeP(B.p(CD.GRAN), B.p(CD.DARK), a, b, yc, yCa - 0.6, 1, 3.4, 1.1, 0.7, 'r');
+      // party walls between casemates (radial), the outer wall, the vault roof slab
+      wallP(B.p(CD.GRAN2), Ri[i], Ro[i], 0.9, yc - 1, yCa);
+      quadP(B.p(CD.BRK), [a[0], yCa - 0.6, a[1]], [b[0], yCa - 0.6, b[1]], [Ro[i][0], yCa - 0.6, Ro[i][1]], [Ro[(i + 1) % N][0], yCa - 0.6, Ro[(i + 1) % N][1]]);
+    }
+    // coping on the courtyard front
+    lineRingP(B.p(CD.GRAN2), Ri, yCa - 0.3, 0.35, 4);
+    // earth cover over the casemates, grassed, falling to the ditch edge; ditch revetment walls; outer glacis to the hillside
+    const M = 36, A = ring(rc + 0.6, M), Bv = ring(rCa, M), C = ring(rE, M), Dd = ring(rD0, M), Ed = ring(rD1, M), Fg = ring(rD1 + 6, M);
+    const sec = (P, f) => P.map(p => [p[0], f(p), p[1]]);
+    loftP(B.p(CD.GRN), [sec(A, () => yCa + 0.4), sec(Bv, () => yCa + 1.2), sec(C, p => Math.max(G(p[0], p[1]) + 0.8, yCa - 1.5))], false);
+    loftP(B.p(CD.GRAN2), [sec(C, p => Math.max(G(p[0], p[1]) + 0.8, yCa - 1.5)), sec(Dd, p => Math.max(G(p[0], p[1]) + 0.8, yCa - 1.5)), sec(Dd, p => Math.min(G(p[0], p[1]), yc) + yD)], false);
+    loftP(B.p(CD.GRN2), [sec(Dd, p => Math.min(G(p[0], p[1]), yc) + yD), sec(Ed, p => Math.min(G(p[0], p[1]), yc) + yD)], false);
+    loftP(B.p(CD.GRAN2), [sec(Ed, p => Math.min(G(p[0], p[1]), yc) + yD), sec(Ed, p => G(p[0], p[1]) + 0.4)], false);
+    loftP(B.p(CD.GRN2), [sec(Ed, p => G(p[0], p[1]) + 0.4), sec(Fg, p => G(p[0], p[1]) - 0.6)], false);
+    // a railing along the top of the earth cover
+    railP(B.p(CD.RAIL), Bv, p => yCa + 1.2, 1.05, 3.5, true);
+    // the tensile fabric roof over the courtyard: a mast at each corner of the outline, a scalloped edge between them, rising to a central
+    // ring on a mast (rise and scallop estimated)
+    const yV = yCa + 3.2, yM = yCa + 1.4, yP = yc + 15.5, rP = 2.6, mem = B.p(CD.MEM), st = B.p(CD.STEEL);
+    const Po = Pc.map(p => { const L = Math.hypot(p[0], p[1]) || 1; return [p[0]*(1 + 1.2/L), p[1]*(1 + 1.2/L)]; });
+    const NS = 6, NR = 7;
+    for (let i = 0; i < n; i++){ const a = Po[i], b = Po[(i + 1) % n], aa = Math.atan2(a[1], a[0]); let ab = Math.atan2(b[1], b[0]); if (ab < aa) ab += TAU;
+      const G2 = [];
+      for (let r = 0; r <= NR; r++){ const t = r/NR, row = [];
+        for (let s = 0; s <= NS; s++){ const u = s/NS, pe = [lerp(a[0], b[0], u), lerp(a[1], b[1], u)], ye = yM + (yV - yM)*Math.pow(2*u - 1, 2), an = lerp(aa, ab, u), pc = [Math.cos(an)*rP, Math.sin(an)*rP];
+          const tt = Math.pow(t, 1.0), y = lerp(ye, yP, Math.pow(t, 1.8)) + Math.sin(PI*t)*1.2*(1 - Math.pow(2*u - 1, 2));
+          row.push([lerp(pe[0], pc[0], tt), y, lerp(pe[1], pc[1], tt)]); }
+        G2.push(row); }
+      stripP(mem, G2);
+      // corner mast and its tie-down
+      segP(st, [a[0], yCa - 0.6, a[1]], [a[0], yV + 0.6, a[1]], 0.18, 6);
+      const L = Math.hypot(a[0], a[1]); segP(st, [a[0], yV + 0.4, a[1]], [a[0]*(1 + 4/L), yCa + 1.2, a[1]*(1 + 4/L)], 0.04, 3);
+    }
+    // central ring and mast
+    lineRingP(st, ring(rP, 12), yP, 0.16, 4);
+    segP(st, [0, yc, 0], [0, yP + 2.5, 0], 0.22, 6);
+    for (let k = 0; k < 6; k++){ const a = k/6*TAU; segP(st, [0, yP + 2.4, 0], [Math.cos(a)*rP, yP, Math.sin(a)*rP], 0.05, 3); }
+    // a few lamp posts in the courtyard (lit at night)
+    for (let k = 0; k < 6; k++){ const a = (k + 0.5)/6*TAU, r = rc*0.62; segP(B.p(CD.RAIL), [Math.cos(a)*r, yc, Math.sin(a)*r], [Math.cos(a)*r, yc + 3.4, Math.sin(a)*r], 0.06, 4);
+      boxP(B.p({c:'#fff4dc', glow:'#ffe7b8', gk:0.8}), 0.35, 0.35, 0.35, Math.cos(a)*r, yc + 3.4, Math.sin(a)*r, 0); }
+    B.flush(g); return g; }};
+placeSub('hkcoastaldef', 'hkcoastaldef', CD_C);
+// reception and lecture hall at the entrance (LandsD: base 11.2 top 25.6 mPD). Light cladding with window bands and a flat roof: approximations.
+const CD_R = cenA(D.hkcoastaldef.rec);
+LANDMARKS.hkcoastaldef_b = {zh:'海防博物馆接待及演讲厅', en:'Coastal Defence museum reception hall', cat:'new', r:14, h:15, label:false, lt:{m:1, c:'#ffe6c4', k:0.6},
+  build(){
+    const g = new THREE.Group(), B = mkB(), c = CD_R, Z = mkZ('hkcoastaldef', 'rec', c), P = shiftP(D.hkcoastaldef.rec, -c[0], -c[1]);
+    const y0 = Z.base('rec'), y1 = Z.top('rec');
+    found(B, '#8e8a84', P, Z, y0);
+    prismP(B.p('#d6d1c6'), P, y0, y1);
+    floorsP(B.p({c:'#3f4a50', m:1}), P, y0 + 1.0, y1 - 1.2, 4.6, 2.4, 0.08);
+    bandsP(B.p('#b9b3a6'), P, y0, y1 - 0.4, 4.6, 0.5, 0.12);
+    parP(B.p('#b9b3a6'), P, y1, 1.1, 0.3); flatP(B.p('#8f8e8a'), P, y1 + 0.05);
+    B.flush(g); return g; }};
+placeSub('hkcoastaldef_b', 'hkcoastaldef', CD_R);
+
+// =====================================================================================================================
 // Office and civic towers of Quarry Bay / Tai Koo / Sai Wan Ho on their LandsD rings (Building dataset rev. 2026-10-20: base / top mPD, roof
 // level, no masts). Glass and cladding colours, mullion / pier rhythm and roof plant are approximations: no source for them was checked.
 // =====================================================================================================================
@@ -506,5 +648,281 @@ officeKey('hkeastcourts', {zh:'东区法院大楼', en:'Eastern Law Courts Build
 officeKey('hkmtparker', {zh:'Mount Parker Residences', en:'Mount Parker Residences', r:34, h:76, ref:'tw', lc:'#ffe6c4',
   tws:[{nm:'tw', t:{g:{c:'#56707a', m:1}, sb:'#d4d6d4', fh:3.4, bh:0.5, mu:'#e0e2e0', sp:2.2, mw:0.18, md:0.9, roof:'#8f9092'},
     crown:(B, g, P, y1) => { parP(B.p('#e0e2e0'), P, y1, 2.4, 0.25); }}]});
+
+// =====================================================================================================================
+// Medium-detail keys of Quarry Bay, Sai Wan Ho, Shau Kei Wan, Lei Yue Mun and Chai Wan on their LandsD rings (rev. 2026-10-20) or OSM
+// outlines. Heights are LandsD base / top levels unless stated; colours, window rhythm, roof forms and fittings are approximations unless
+// a source is named.
+// =====================================================================================================================
+const gAvgG = (G, P) => { let s = 0; for (const p of P) s += G(p[0], p[1]); const c = cenA(P); return (s + G(c[0], c[1]))/(P.length + 1); };
+// a sub-key frame: rings of target k shifted to centre c; ground relative to the placed base
+function subF(k, c){ const G1 = G0(k), G = (x, z) => G1(x + c[0], z + c[1]); return {G, S:n => shiftP(D[k][n], -c[0], -c[1])}; }
+
+// Kornhill Plaza, 1 Kornhill Road. LandsD: Kornhill Plaza (South) podium base 17.1 top 60.5 mPD (43.4 m) under the Kornhill Apartments block
+// (top 99.6). North of it across the road, Kornhill Plaza (North) (16.8-38.2) with the Kornhill Plaza Office Tower (18.7-84.5) is the unlabelled
+// key hkkornhillplaza_b.
+officeKey('hkkornhillplaza', {zh:'康怡广场', en:'Kornhill Plaza', r:75, h:83, ref:'ps', lc:'#ffe6c4',
+  pods:['ps'], pw:'#d4cbbb', pg:{c:'#4a5459', m:1},
+  tws:[{nm:'ap', t:{g:{c:'#4b555a', m:1}, sb:'#ddd5c6', fh:3.0, bh:1.2, pier:'#cfc6b6', psp:4.5, pw:0.6, pd:0.4, roof:'#8f8d88', plant:'#b5ad9f'}}]});
+officeKey('hkkornhillplaza_b', {dk:'hkkornhillplaza', nolabel:true, zh:'康怡广场（北）', en:'Kornhill Plaza (North) and office tower', r:45, h:68, ref:'pn', lc:'#e2ecff',
+  c:cenA(D.hkkornhillplaza.pn), pods:['pn'], pw:'#d4cbbb', pg:{c:'#4a5459', m:1},
+  tws:[{nm:'ot', t:{g:{c:'#4d6470', m:1}, sb:'#c4c6c4', fh:3.8, bh:0.8, mu:'#d0d3d2', sp:1.6, roof:'#8d9092', plant:'#a3a7a8'}}]});
+
+// Hong Kong Film Archive, 50 Lei King Road (2001). LandsD: base 4.3 top 37.6 mPD (33.3 m). A mostly closed archive block (vaults) in light
+// cladding with narrow windows, a glazed lower storey; the fenestration is an approximation.
+officeKey('hkfilmarchive', {zh:'香港电影资料馆', en:'Hong Kong Film Archive', r:30, h:34, ref:'tw', lc:'#ffe6c4',
+  tws:[{nm:'tw', t:{g:'#cfc8ba', sb:'#b9b1a2', fh:5.5, bh:0.6, pier:'#bdb5a6', psp:2.4, pw:0.45, pd:0.3, roof:'#8f8d88'},
+    crown:(B, g, P, y1, Z) => { const y0 = Z.base('tw'); floorsP(B.p({c:'#3f4a50', glow:'#ffe2b4', gk:0.5}), P, y0 + 0.4, y0 + 5.2, 6, 4.4, 0.36); parP(B.p('#b9b1a2'), P, y1, 1.2, 0.3); prismP(B.p('#a7a196'), offO(P, -6), y1, y1 + 3.5); }}]});
+
+// Youth Square, 238 Chai Wan Road (2010). LandsD: base 5.8 top 82.7 mPD (76.9 m) on a ring with one rounded end; glass curtain wall with
+// light frame bands.
+officeKey('hkyouthsquare', {zh:'青年广场', en:'Youth Square', r:50, h:78, ref:'tw', lc:'#e2ecff',
+  tws:[{nm:'tw', t:{g:{c:'#4d7487', m:1}, sb:'#dfe3e3', fh:3.9, bh:0.55, mu:'#e6e9e9', sp:1.7, mw:0.14, md:0.5, roof:'#8d9092', plant:'#a9aeb0'}}]});
+
+// Sai Wan Ho Municipal Services Building (civic centre, market, library), 111 Shau Kei Wan Road: LandsD podium base 3.8 top 25.6 mPD carrying
+// the four Felicity Garden blocks (top 84.0 mPD; 80.2 m overall).
+resiKey('hkswhcivic', {zh:'西湾河市政大厦（文娱中心）及欣景花园', en:'Sai Wan Ho Municipal Services Building (Civic Centre) and Felicity Garden', r:56, h:81, ref:'pod',
+  pods:['pod'], pw:'#cfc6b4', podPlain:true, t:{w:'#e3ddcf', g:{c:'#475055', m:1}, fh:2.95, gh:1.45, ac:'#d6d8d4', st:'#cdc4b2', sp:4.2},
+  tws:[{nm:'b1'}, {nm:'b2'}, {nm:'b3'}, {nm:'b4'}]});
+
+// Lei King Wan, Sai Wan Ho: the four Yee blocks (Yee Qun, Yee Cheung, Yee Hoi and Yee Yun Mansions; LandsD base 11.6 top 57.8 mPD) and, as the
+// unlabelled key hkleikingwan_b, the four Yat blocks nearer the sea (Yat Wing, Yat Hong, Yat Wah, Yat Sing Mansions; base 10.3 top 56.2 /
+// 53.4 mPD). The other blocks of the estate and its car-park podium are not modelled.
+const LKW = {t:{w:'#e6e0d2', g:{c:'#475055', m:1}, fh:2.85, gh:1.4, ac:'#d6d8d4', st:'#d0c8b6', sp:4.0}};
+resiKey('hkleikingwan', Object.assign({zh:'鲤景湾', en:'Lei King Wan', r:62, h:47, ref:'y1', tws:[{nm:'y1'}, {nm:'y2'}, {nm:'y3'}, {nm:'y4'}]}, LKW));
+resiKey('hkleikingwan_b', Object.assign({dk:'hkleikingwan', nolabel:true, zh:'鲤景湾（日字座）', en:'Lei King Wan Yat blocks', r:62, h:47, ref:'a1', c:cenA([].concat(D.hkleikingwan.a1, D.hkleikingwan.a2, D.hkleikingwan.a3, D.hkleikingwan.a4)),
+  tws:[{nm:'a1'}, {nm:'a2'}, {nm:'a3'}, {nm:'a4'}]}, LKW));
+
+// ---- Lingnan temples of Shau Kei Wan (places of worship: buildings only, no figures; the ridge ornaments are shown as coloured bands)
+// Front hall, a light well and a main hall under two grey-tiled gable roofs whose ridges run along the facade; granite door frame and base course;
+// grey brick walls. Hall depths, the roof pitch and the facing (towards the typhoon shelter) are approximations.
+function templeKey(k, o){
+  LANDMARKS[k] = {zh:o.zh, en:o.en, cat:'old', r:o.r, h:o.h, lt:{m:0, c:'#ffe2b8', k:0.8, anim:'breathe'},
+    build(){
+      const g = new THREE.Group(), B = mkB(), Z = mkZ(k, 't'), P = D[k][o.ring || 't'], yS = Z.g0, yT = Z.top('t');
+      const GR = '#b5afa4', BR = '#8f918d', TL = '#5f6a62', TL2 = '#4f5952', ORN = '#3f8a6a', ORN2 = '#c9a23c';
+      const i = edgeTo(P, o.fx, o.fz, 4), [a0, b0] = E(P, i), ob = obE(P, Math.atan2(b0[1] - a0[1], b0[0] - a0[0])), [nx, nz] = outN(P, i);
+      const sv = (ob.p(0, 1)[0] - ob.cx)*nx + (ob.p(0, 1)[1] - ob.cz)*nz > 0 ? 1 : -1, hu = ob.L/2, hv = ob.W/2, V = v => sv*v;
+      found(B, '#8e8a84', P, Z, yS);
+      const yP = yS + 0.5, yE = Math.max(yS + 3.6, yT - 2.6), dF = ob.W*0.38, dW = ob.W*0.14;   // front hall, light well depths
+      prismP(B.p(GR), ob.rect(-hu, hu, -hv, hv), yS, yP);
+      // walls: front hall and main hall, side walls along the light well
+      const rF = [ob.p(-hu, V(hv)), ob.p(hu, V(hv)), ob.p(hu, V(hv - dF)), ob.p(-hu, V(hv - dF))], rM = [ob.p(-hu, V(hv - dF - dW)), ob.p(hu, V(hv - dF - dW)), ob.p(hu, V(-hv)), ob.p(-hu, V(-hv))];
+      prismP(B.p(BR), rF, yP, yE, true); prismP(B.p(BR), rM, yP, yE + 0.6, true);
+      for (const s of [-1, 1]) wallP(B.p(BR), ob.p(s*(hu - 0.2), V(hv - dF)), ob.p(s*(hu - 0.2), V(hv - dF - dW)), 0.4, yP, yE - 0.4);
+      flatP(B.p('#9a958b'), [ob.p(-hu + 0.4, V(hv - dF)), ob.p(hu - 0.4, V(hv - dF)), ob.p(hu - 0.4, V(hv - dF - dW)), ob.p(-hu + 0.4, V(hv - dF - dW))], yP + 0.02);
+      // facade: recessed porch with two granite columns, granite door frame, dark lit doorway, a red-painted beam
+      const pc = 1.4;
+      for (const s of [-1, 1]){ const q = ob.p(s*hu*0.32, V(hv + 0.15)); boxP(B.p(GR), 0.4, yE - yP - 0.4, 0.4, q[0], yP, q[1], ob.ry); }
+      { const q = ob.p(0, V(hv - pc)); boxP(B.p(GR), 2.4, 3.1, 0.3, q[0], yP, q[1], ob.ry); boxP(B.p({c:'#3a2a22', glow:'#ffcf8a', gk:0.6}), 1.7, 2.7, 0.36, q[0], yP, q[1], ob.ry); }
+      { const q = ob.p(0, V(hv + 0.15)); boxP(B.p('#a33a2a'), 2*hu - 0.6, 0.45, 0.35, q[0], yE - 0.9, q[1], ob.ry); boxP(B.p(GR), 2*hu, 0.5, 0.5, q[0], yP - 0.02, q[1], ob.ry); }
+      // gable roofs (ridge along the facade), tile ribs, green ridge with gold ornament band, gable walls
+      const roof = (v0, v1, y, h) => { gableO(B.p(TL), ob, -hu - 0.3, hu + 0.3, V(v0), V(v1), y, h, true, B.p(BR)); ribsO(B.p(TL2), ob, -hu - 0.3, hu + 0.3, Math.min(V(v0), V(v1)), Math.max(V(v0), V(v1)), y, h, true, 0.45);
+        const vc = (V(v0) + V(v1))/2; boxO(B.p(ORN), ob, -hu - 0.2, hu + 0.2, vc - 0.25, vc + 0.25, y + h - 0.05, y + h + 0.45); boxO(B.p(ORN2), ob, -hu*0.6, hu*0.6, vc - 0.18, vc + 0.18, y + h + 0.45, y + h + 0.95);
+        for (const s of [-1, 1]) boxO(B.p(ORN), ob, s*(hu + 0.2) - 0.25, s*(hu + 0.2) + 0.25, vc - 0.3, vc + 0.3, y + h - 0.2, y + h + 0.9); };
+      roof(hv + 0.6, hv - dF - 0.2, yE, Math.max(1.4, yT - yE - 0.8));
+      roof(hv - dF - dW + 0.2, -hv - 0.6, yE + 0.6, Math.max(1.4, yT - yE - 0.6));
+      B.flush(g); return g; }};
+  place(k, ...TGT[k]);
+}
+// Tam Kung Temple, Shau Kei Wan (1905): LandsD base 3.7 top 11.2 mPD (7.5 m).
+templeKey('hktamkung', {zh:'筲箕湾谭公庙', en:'Tam Kung Temple (Shau Kei Wan)', r:14, h:8, fx:0.7, fz:-0.7});
+// Tin Hau Temple, Shau Kei Wan (1873): LandsD base 4.0 top 9.8 mPD (5.8 m).
+templeKey('hkskwtinhau', {zh:'筲箕湾天后古庙', en:'Tin Hau Temple (Shau Kei Wan)', r:12, h:7, fx:0, fz:-1});
+
+// ---- Lei Yue Mun Park and Holiday Village (former Lyemun Barracks). Phase-1 anchor: the 19 ha park area (OSM w557930264); its h (79.2 m) was a
+// podium artefact. Modelled instead: the former barrack blocks, each on its LandsD ring and LandsD height (3-15 m), standing on the page ground
+// under it, in four unlabelled groups round the main key (the central group, Blocks 15-23). Cream walls, window rhythm and hipped tiled
+// roofs (ridge at the LandsD roof level) are approximations; verandahs were not modelled (not verified).
+function lymKey(key, names, o){
+  const k = 'hklymparkhv', c = cenA([].concat(...names.map(n => D[k][n])));
+  LANDMARKS[key] = Object.assign({zh:o.zh, en:o.en, cat:'old', r:o.r, h:o.h, lt:{m:1, c:'#ffe6c4', k:0.5}}, o.nolabel ? {label:false} : {}, {
+    build(){
+      const g = new THREE.Group(), B = mkB(), F = subF(k, c);
+      for (const n of names){ const P = F.S(n), lv = DI[k][n], H = lv[1] - lv[0], y0 = gAvgG(F.G, P) + 0.1, yT = y0 + H, ob = obE(P);
+        const rh = Math.min(3.0, Math.max(1.2, ob.W*0.32)), yE = Math.max(y0 + 2.6, yT - rh);
+        prismP(B.p('#8e8a84'), P, Math.min(gMin(F.G, P), y0) - 3, y0 + 0.6, true);
+        prismP(B.p('#e6dcc4'), P, y0 + 0.6, yE, true);
+        const fl = Math.max(1, Math.round((yE - y0 - 0.6)/3.6)), fh = (yE - y0 - 0.6)/fl;
+        winsP(B.p({c:'#3d4448', m:1}), P, y0 + 1.5, yE - 0.5, fh, 3.2, 1.1, 1.7, 0.07);
+        bandsP(B.p('#cfc3a8'), P, y0 + 0.6, yE, fh, 0.3, 0.1);
+        if (P.length <= 6 || ob.W < 5){ hipO(B.p('#9a5a44'), ob, -ob.L/2 - 0.4, ob.L/2 + 0.4, -ob.W/2 - 0.4, ob.W/2 + 0.4, yE, yT - yE); }
+        else { hipAny(B.p('#9a5a44'), offO(P, 0.4), yE, yT - yE, Math.min(ob.W*0.3, 2.6)); }
+      }
+      B.flush(g); return g; }});
+  placeSub(key, k, c);
+}
+lymKey('hklymparkhv', ['b15', 'b16', 'b17', 'b17A', 'b18', 'b20', 'b21', 'b22', 'b23', 'bSubstation'], {zh:'鲤鱼门公园度假村', en:'Lei Yue Mun Park and Holiday Village', r:85, h:15});
+lymKey('hklymparkhv_b', ['b25', 'b25A', 'b26', 'b28', 'b29', 'b30', 'b31', 'b32', 'b33', 'b48'], {zh:'鲤鱼门公园度假村（北）', en:'Lei Yue Mun Park blocks (north)', r:95, h:11, nolabel:true});
+lymKey('hklymparkhv_c', ['b3', 'b4', 'b4A', 'b4B', 'b4C', 'b4D', 'b5', 'b6', 'b6A'], {zh:'鲤鱼门公园度假村（东）', en:'Lei Yue Mun Park blocks (east)', r:90, h:12, nolabel:true});
+lymKey('hklymparkhv_d', ['b9', 'b10', 'b12', 'b13'], {zh:'鲤鱼门公园度假村（南）', en:'Lei Yue Mun Park blocks (south)', r:35, h:15, nolabel:true});
+
+// ---- Pamela Youde Nethersole Eastern Hospital, 3 Lok Man Road (1993). Phase-1 footprint w693575508 (unnamed) coincides with OSM w28808401
+// "Main Block" inside the hospital area (w101227825) and with the LandsD ring "Pamela Youde Nethersole Eastern Hospital" (7 225 m2, base 74.7
+// top 118.9 mPD: the ward slab, 44.2 m above its platform). The slab is modelled on that ring, rising 44.2 m from the highest page ground under
+// it, over a base that steps down the slope to the page ground (LandsD records the podium under it from 34.7 mPD). Light tiles with ribbon
+// windows and a roof plant room are approximations. The other hospital blocks are not modelled.
+LANDMARKS.hkeasternhosp = {zh:'东区尤德夫人那打素医院', en:'Pamela Youde Nethersole Eastern Hospital', cat:'new', r:84, h:46, lt:{m:1, c:'#f2f6ff', k:0.6},
+  build(){
+    const g = new THREE.Group(), B = mkB(), G = G0('hkeasternhosp'), P = D.hkeasternhosp.mb, yPl = gMax(G, P) + 0.2, yT = yPl + 44.2;
+    prismP(B.p('#8e8a84'), P, gMin(G, P) - 4, gMin(G, P) + 0.1, true);
+    // stepped base: page ground to the platform
+    prismP(B.p('#cfcac0'), P, gMin(G, P), yPl, true);
+    if (yPl - gMin(G, P) > 4) floorsP(B.p({c:'#465258', m:1}), P, gMin(G, P) + 1.2, yPl - 0.8, 4.2, 1.6, 0.08);
+    // ward slab
+    prismP(B.p('#e4e1d8'), P, yPl, yT, true);
+    floorsP(B.p({c:'#3f4c55', m:1, lc:'#eef4ff'}), P, yPl + 1.0, yT - 1.2, 3.9, 1.7, 0.08);
+    bandsP(B.p('#d0ccc2'), P, yPl, yT - 0.5, 3.9, 0.35, 0.12);
+    mullP(B.p('#d6d2c8'), P, yPl, yT, 7.8, 0.8, 0.05, null, 0.5);
+    parP(B.p('#d0ccc2'), P, yT, 1.4, 0.3); flatP(B.p('#8f8e8a'), P, yT + 0.02);
+    const Q = offO(P, -9); if (Math.abs(area2(Q)) > 200) { prismP(B.p('#c6c2b8'), Q, yT, yT + 5); parP(B.p('#b0aca2'), Q, yT + 5, 0.8, 0.25); }
+    B.flush(g); return g; }};
+place('hkeasternhosp', ...TGT.hkeasternhosp);
+
+// ---- Sai Wan Ho Ferry Pier. LandsD: pier building base 3.8 top 7.6 mPD (3.8 m) on part of the OSM outline w492839530; the rest of the outline
+// is the covered boarding deck. Canopy form and colours are approximations.
+LANDMARKS.hkswhpier = {zh:'西湾河码头', en:'Sai Wan Ho Ferry Pier', cat:'new', r:17, h:6, lt:{m:0, c:'#fff0dc', k:0.6},
+  build(){
+    const g = new THREE.Group(), B = mkB(), Z = mkZ('hkswhpier', 'p'), P = D.hkswhpier.p, O = D.hkswhpier.o, y0 = Z.g0, y1 = Z.top('p'), ob = obE(O);
+    prismP(B.p('#8e8a84'), O, y0 - 4, y0, false);
+    prismP(B.p('#dcd8cc'), P, y0, y1);
+    floorsP(B.p({c:'#3f4a50', glow:'#ffe2b4', gk:0.55}), P, y0 + 0.3, y1 - 0.5, 4, 2.6, 0.08);
+    // covered deck: columns along the outline, a shallow pitched canopy over the whole outline
+    for (let i = 0; i < O.length; i++){ const [a, b] = E(O, i), L = Math.hypot(b[0]-a[0], b[1]-a[1]), nn = Math.max(1, Math.round(L/5));
+      for (let s = 0; s < nn; s++){ const t = s/nn, x = lerp(a[0], b[0], t), z = lerp(a[1], b[1], t); segP(B.p('#7d8487'), [x, y0, z], [x, y1 + 0.4, z], 0.14, 6); } }
+    gableO(B.p('#4f7f8f'), ob, -ob.L/2 - 0.5, ob.L/2 + 0.5, -ob.W/2 - 0.6, ob.W/2 + 0.6, y1 + 0.4, 1.4, true, B.p('#dcd8cc'));
+    railP(B.p('#6c7275'), O, () => y0, 1.0, 2.5, true);
+    B.flush(g); return g; }};
+place('hkswhpier', ...TGT.hkswhpier);
+
+// ---- IVE (Chai Wan), 30 Shing Tai Road. Phase-1 anchor: the OSM college area w323745049 (confirmed by its name). Modelled on the LandsD rings:
+// the academic block (10 210 m2) and Lee Wai Lee Building, both base 6.0 top 13.8 mPD (7.8 m), and, as the unlabelled key hkivechaiwan_b, the
+// Administration Block (base 6.0 top 26.0 mPD, 20 m). LandsD records only these roof levels; facade treatment is an approximation.
+function iveBlock(B, P, y0, y1, Z){ found(B, '#8e8a84', P, Z, y0); prismP(B.p('#d9d6cf'), P, y0, y1);
+  const nf = Math.max(1, Math.round((y1 - y0)/4)), fh = (y1 - y0)/nf; floorsP(B.p({c:'#40505a', m:1}), P, y0 + 0.9, y1 - 0.8, fh, 1.9, 0.08); bandsP(B.p('#b8b7b2'), P, y0, y1, fh, 0.4, 0.12);
+  parP(B.p('#b8b7b2'), P, y1, 1.1, 0.3); flatP(B.p('#8f8f8c'), P, y1 + 0.03); }
+LANDMARKS.hkivechaiwan = {zh:'香港专业教育学院（柴湾）', en:'IVE (Chai Wan)', cat:'new', r:84, h:9, lt:{m:1, c:'#eef4ff', k:0.55},
+  build(){ const g = new THREE.Group(), B = mkB(), Z = mkZ('hkivechaiwan', 'ac');
+    for (const n of ['ac', 'lw']) iveBlock(B, D.hkivechaiwan[n], Z.base(n), Z.top(n), Z);
+    B.flush(g); return g; }};
+place('hkivechaiwan', ...TGT.hkivechaiwan);
+const IVE_B = cenA(D.hkivechaiwan.ad);
+LANDMARKS.hkivechaiwan_b = {zh:'香港专业教育学院（柴湾）行政楼', en:'IVE (Chai Wan) Administration Block', cat:'new', r:28, h:21, label:false, lt:{m:1, c:'#eef4ff', k:0.55},
+  build(){ const g = new THREE.Group(), B = mkB(), c = IVE_B, Z = mkZ('hkivechaiwan', 'ad', c);
+    iveBlock(B, shiftP(D.hkivechaiwan.ad, -c[0], -c[1]), Z.base('ad'), Z.top('ad'), Z);
+    B.flush(g); return g; }};
+placeSub('hkivechaiwan_b', 'hkivechaiwan', IVE_B);
+
+// ---- Heng Fa Chuen (1986-89): 48 cruciform residential blocks, each on its LandsD ring (Blocks 1-21 stand on the depot podium, base 14.4 / 17.6
+// mPD; Blocks 22-50 on the ground, base 4.8-4.9 mPD; roofs 59.1-64.7 mPD). One key per block so that no hull covers the estate's malls, schools
+// and the station between them: the labelled key is Block 39 near the middle, the others are unlabelled. Each block rises from the page ground
+// to its LandsD roof level (the depot podium itself is not modelled). Tiles, window bands and roof huts are approximations.
+const HFC = {w:'#ece6d8', g:{c:'#475055', m:1}, fh:2.85, gh:1.4, ac:'#d6d8d4', st:'#d6cdb8', sp:3.8};
+function hfcKey(key, n, lab){
+  const k = 'hkhengfachuen', c = cenA(D[k][n]);
+  LANDMARKS[key] = Object.assign({zh:lab ? '杏花邨' : '杏花邨' + n.slice(1) + '座', en:lab ? 'Heng Fa Chuen' : 'Heng Fa Chuen Block ' + n.slice(1), cat:'new', r:18, h:60, lt:{m:1, c:'#ffe6c4', k:0.6}}, lab ? {} : {label:false}, {
+    build(){
+      const g = new THREE.Group(), B = mkB(), F = subF(k, c), P = F.S(n), lv = DI[k][n], y0 = gMin(F.G, P) + 0.15, yT = y0 + (lv[1] - lv[0]) + (lv[0] > 10 ? lv[0] - 4.9 : 0), rng = LMCTX.rng;
+      prismP(B.p('#8e8a84'), P, y0 - 4, y0, true);
+      prismP(B.p('#cfc6b4'), P, y0, y0 + 4.5, true); floorsP(B.p({c:'#3f474b', glow:'#ffe2b4', gk:0.45}), P, y0 + 0.4, y0 + 3.6, 5, 3.0, 0.07);
+      resiT(B, P, y0 + 4.5, yT, HFC, rng);
+      parP(B.p(HFC.st), P, yT, 1.3, 0.3); const Q = offO(P, -3); if (Math.abs(area2(Q)) > 30) prismP(B.p(HFC.w), Q, yT, yT + 4.2);
+      B.flush(g); return g; }});
+  placeSub(key, k, c);
+}
+for (const n of Object.keys(D.hkhengfachuen).filter(n => /^b\d+$/.test(n)).sort((a, b) => a.slice(1) - b.slice(1))) hfcKey(n === 'b39' ? 'hkhengfachuen' : 'hkhengfachuen_' + n.slice(1), n, n === 'b39');
+
+// ---- Fireboat Alexander Grantham Exhibition Gallery, Quarry Bay Park (the retired 1953 fireboat in a glazed gallery). LandsD: gallery base 3.8
+// top 10.6 mPD (6.8 m) on a long rounded ring. The boat is shown inside the glass: a hull filling about 85 % of the gallery length, a deckhouse,
+// a mast and monitors; its colours (red hull, white superstructure), the gallery's steel frame and its curved roof are approximations.
+LANDMARKS.hkfireboat = {zh:'葛量洪号灭火轮展览馆', en:'Fireboat Alexander Grantham Exhibition Gallery', cat:'old', r:26, h:9, lt:{m:0, c:'#eef4ff', k:0.7, anim:'breathe'},
+  build(){
+    const g = new THREE.Group(), B = mkB(), Z = mkZ('hkfireboat', 'g'), P = D.hkfireboat.g, y0 = Z.g0, yT = Z.top('g'), ob = obE(P), hu = ob.L/2, hv = ob.W/2;
+    found(B, '#8e8a84', P, Z, y0);
+    prismP(B.p('#b9b4a8'), P, y0, y0 + 0.6);
+    // glass walls (see-through: a light tinted, half-lit spec) and a steel frame
+    prismP(B.p({c:'#a9c2cc', glow:'#e6f2ff', gk:0.22, op:0.35}), P, y0 + 0.6, yT - 1.0, true);
+    mullP(B.p('#6f777b'), P, y0 + 0.6, yT - 1.0, 3.0, 0.16, 0.05, null, 0.18);
+    // curved roof: a barrel over the oriented frame, clipped to the plan's half-width
+    const NS = 10, secs = [];
+    for (let s = 0; s <= NS; s++){ const v = -hv + 2*hv*s/NS, y = yT - 1.0 + 1.0*Math.sqrt(Math.max(0, 1 - Math.pow(v/hv, 2))); secs.push([o3(ob, -hu, y, v), o3(ob, hu, y, v)]); }
+    for (let s = 0; s < NS; s++) quadP(B.p('#c9ccc8'), secs[s][0], secs[s][1], secs[s + 1][1], secs[s + 1][0]);
+    // the boat: hull (tapered), deck, deckhouse, wheelhouse, mast, two water monitors
+    const L = ob.L*0.82, W = Math.min(ob.W*0.62, 6.5), yk = y0 + 0.9, yd = yk + 3.0, H = [];
+    for (const [u, w] of [[-L/2, 0.75], [-L*0.3, 1], [L*0.2, 1], [L*0.42, 0.55], [L/2, 0.05]]) H.push([u, w]);
+    const sect = (y, sc) => H.map(([u, w]) => o3(ob, u, y, w*W/2*sc)).concat(H.slice().reverse().map(([u, w]) => o3(ob, u, y, -w*W/2*sc)));
+    loftP(B.p('#9a2c26'), [sect(yk, 0.7), sect(yk + 1.6, 0.95), sect(yd, 1.0)], false);
+    flatP(B.p('#b59a72'), sect(yd, 1.0).map(p => [p[0], p[2]]), yd);
+    boxO(B.p('#eeeeea'), ob, -L*0.25, L*0.15, -W*0.32, W*0.32, yd, yd + 2.1);
+    boxO(B.p('#eeeeea'), ob, -L*0.05, L*0.12, -W*0.26, W*0.26, yd + 2.1, yd + 3.6);
+    boxO(B.p({c:'#2f3a40', glow:'#ffe7c0', gk:0.4}), ob, -L*0.05 - 0.05, L*0.12 + 0.05, -W*0.27, W*0.27, yd + 2.7, yd + 3.3);
+    { const q = ob.p(-L*0.08, 0); segP(B.p('#d8d8d4'), [q[0], yd + 3.6, q[1]], [q[0], yd + 6.0, q[1]], 0.1, 4); }
+    for (const u of [L*0.28, -L*0.36]){ const q = ob.p(u, 0); segP(B.p('#c8a040'), [q[0], yd, q[1]], [q[0], yd + 1.2, q[1]], 0.18, 6); const r = ob.p(u + 1.0, 0); segP(B.p('#c8a040'), [q[0], yd + 1.2, q[1]], [r[0], yd + 1.5, r[1]], 0.1, 5); }
+    B.flush(g); return g; }};
+place('hkfireboat', ...TGT.hkfireboat);
+
+// ---- Salesian Mission House, 16 Chai Wan Road (pre-war hillside mission house). Main building: LandsD "Salesian Missionary House" ring, base
+// 36.3 top 51.5 mPD (15.2 m), on the House of Studies podium (base 35.1 top 39.1); the villa east of it: OSM w558168421 with the LandsD level
+// 41.3-50.7 mPD. Arched window bays, cream walls and hipped tiled roofs are approximations (no elevation drawing was checked).
+LANDMARKS.hksalesian = {zh:'慈幼会修院', en:'Salesian Mission House', cat:'old', r:36, h:16, lt:{m:0, c:'#fff0dc', k:0.7, anim:'breathe'},
+  build(){
+    const g = new THREE.Group(), B = mkB(), Z = mkZ('hksalesian', 'pod'), R = D.hksalesian, CR = '#e8dcc0', CR2 = '#d3c5a5', RF = '#9a5a44';
+    { const P = R.pod; found(B, '#8e8a84', P, Z, Z.base('pod')); prismP(B.p('#c9bfa8'), P, Z.base('pod'), Z.top('pod')); parP(B.p(CR2), P, Z.top('pod'), 1.0, 0.25); flatP(B.p('#9a958b'), P, Z.top('pod') + 0.02); }
+    const main = (P, y0, yT) => { const ob = obE(P), rh = Math.min(3.2, ob.W*0.22), yE = yT - rh, nf = Math.max(1, Math.round((yE - y0)/4.2)), fh = (yE - y0)/nf;
+      found(B, '#8e8a84', P, Z, y0); prismP(B.p(CR), P, y0, yE, true);
+      for (let f = 0; f < nf; f++){ const yf = y0 + f*fh; lancetsP(B.p({c:'#3d4448', m:1}), P, yf + 0.9, yf + fh - 1.4, 3.0, 1.2, 4); }
+      bandsP(B.p(CR2), P, y0, yE, fh, 0.35, 0.12); bandsP(B.p(CR2), P, yE - 0.6, yE + 0.1, 1, 0.6, 0.18);
+      if (P.length <= 6) hipO(B.p(RF), ob, -ob.L/2 - 0.5, ob.L/2 + 0.5, -ob.W/2 - 0.5, ob.W/2 + 0.5, yE, rh);
+      else hipAny(B.p(RF), offO(P, 0.5), yE, rh, Math.min(ob.W*0.3, 3.0)); };
+    main(R.m, Z.base('m'), Z.top('m'));
+    main(R.v, Z.base('vt'), Z.top('vt'));
+    B.flush(g); return g; }};
+place('hksalesian', ...TGT.hksalesian);
+
+// ---- Holy Cross Church, Sai Wan Ho (Catholic). LandsD: church hall base 20.1 top 27.7 mPD (7.6 m) on a rectangle; Holy Cross Centre beside it,
+// base 20.1 top 54.7 mPD (34.6 m). Gable roof along the hall, a plain cross on the street gable, light walls with tall windows, the centre as a
+// banded block: approximations (no elevation was checked).
+LANDMARKS.hkholycross = {zh:'天主教圣十字架堂', en:'Holy Cross Church (Sai Wan Ho)', cat:'old', r:30, h:35, lt:{m:0, c:'#fff0dc', k:0.7, anim:'breathe'},
+  build(){
+    const g = new THREE.Group(), B = mkB(), Z = mkZ('hkholycross', 'ch'), R = D.hkholycross, P = R.ch, ob = obE(P), y0 = Z.base('ch'), yT = Z.top('ch'), yE = yT - Math.min(3.2, ob.W*0.2);
+    found(B, '#8e8a84', P, Z, y0);
+    prismP(B.p('#ece6d8'), P, y0, yE, true);
+    lancetsP(B.p({c:'#3e4c5a', glow:'#ffe7c0', gk:0.45}), P, y0 + 1.2, yE - 1.5, 3.6, 1.1, 6);
+    gableO(B.p('#8a6a58'), ob, -ob.L/2 - 0.4, ob.L/2 + 0.4, -ob.W/2 - 0.4, ob.W/2 + 0.4, yE, yT - yE, true, B.p('#ece6d8'));
+    // cross on the gable end nearest the street (south-west, Shau Kei Wan Road)
+    { const sgn = (ob.p(1, 0)[0] - ob.cx)*(-0.7) + (ob.p(1, 0)[1] - ob.cz)*0.7 > 0 ? 1 : -1, q = ob.p(sgn*(ob.L/2 + 0.3), 0);
+      boxP(B.p('#f4f1e8'), 0.25, 2.6, 0.25, q[0], yT, q[1], ob.ry); const q2 = ob.p(sgn*(ob.L/2 + 0.3), 0); boxP(B.p('#f4f1e8'), 0.25, 0.25, 1.4, q2[0], yT + 1.7, q2[1], ob.ry); }
+    // Holy Cross Centre
+    const Q = R.tw, yQ = Z.top('tw'); found(B, '#8e8a84', Q, Z, Z.base('tw'));
+    prismP(B.p('#e2dccd'), Q, Z.base('tw'), yQ); floorsP(B.p({c:'#434c52', m:1}), Q, Z.base('tw') + 1.0, yQ - 1.0, 3.3, 1.5, 0.08);
+    parP(B.p('#cfc7b5'), Q, yQ, 1.2, 0.3); flatP(B.p('#8f8e8a'), Q, yQ + 0.02);
+    B.flush(g); return g; }};
+place('hkholycross', ...TGT.hkholycross);
+
+// ---- Chai Wan Station (MTR Island Line terminus, elevated). The platforms on the long OSM outline w247200862; LandsD gives the station's top
+// at 23.1 mPD over a base of 5.1 mPD (18 m). Deck level (about half that height), the column grid and the barrel-vaulted roof over the
+// platforms are approximations. The LandsD station ring that runs under New Jade Garden is not modelled.
+LANDMARKS.hkchaiwanstn = {zh:'柴湾站', en:'Chai Wan Station', cat:'new', r:70, h:18, lt:{m:0, c:'#eef4ff', k:0.65},
+  build(){
+    const g = new THREE.Group(), B = mkB(), Z = mkZ('hkchaiwanstn', 'st'), P = D.hkchaiwanstn.o, ob = obE(P), hu = ob.L/2, hv = ob.W/2;
+    const y0 = Z.g0, yD = y0 + 9.0, yR = Z.top('st'), yE = yR - Math.min(4.5, hv*0.6);
+    // columns every ~10 m in two rows, deck slab, platform edge strips
+    for (let u = -hu + 3; u <= hu - 3; u += 10) for (const s of [-1, 1]){ const q = ob.p(u, s*hv*0.55), gy = Z.G(q[0], q[1]); boxP(B.p('#b9b6ae'), 1.2, yD - gy + 2, 1.2, q[0], Math.min(gy, y0) - 2, q[1], ob.ry); }
+    boxO(B.p('#cdcac2'), ob, -hu, hu, -hv, hv, yD - 1.4, yD);
+    boxO(B.p('#d9d4c8'), ob, -hu + 1, hu - 1, -hv*0.25, hv*0.25, yD, yD + 1.1);
+    boxO(B.p('#e0c040'), ob, -hu + 1, hu - 1, -hv*0.25 - 0.1, -hv*0.25 + 0.15, yD + 1.1, yD + 1.12); boxO(B.p('#e0c040'), ob, -hu + 1, hu - 1, hv*0.25 - 0.15, hv*0.25 + 0.1, yD + 1.1, yD + 1.12);
+    // rails
+    for (const s of [-1, 1]) for (const r of [-0.7, 0.7]){ const a = o3(ob, -hu + 1, yD + 0.2, s*hv*0.6 + r), b = o3(ob, hu - 1, yD + 0.2, s*hv*0.6 + r); segP(B.p('#6d6f70'), a, b, 0.08, 3); }
+    // side screens up to the eaves (glazed band), roof columns, the barrel roof
+    for (const s of [-1, 1]){ boxO(B.p('#c9c6be'), ob, -hu, hu, s*hv - 0.15, s*hv + 0.15, yD, yD + 1.3); boxO(B.p({c:'#5f7a86', glow:'#e6f2ff', gk:0.3}), ob, -hu, hu, s*hv - 0.12, s*hv + 0.12, yE - 2.2, yE - 0.4);
+      for (let u = -hu + 3; u <= hu - 3; u += 10){ const q = ob.p(u, s*(hv - 0.4)); boxP(B.p('#8d9396'), 0.4, yE - yD, 0.4, q[0], yD, q[1], ob.ry); } }
+    const NS = 12, sec = [];
+    for (let s = 0; s <= NS; s++){ const v = -hv - 0.6 + (2*hv + 1.2)*s/NS, y = yE + (yR - yE)*Math.sqrt(Math.max(0, 1 - Math.pow(v/(hv + 0.6), 2))); sec.push([o3(ob, -hu - 0.5, y, v), o3(ob, hu + 0.5, y, v)]); }
+    for (let s = 0; s < NS; s++) quadP(B.p('#d8dcdc'), sec[s][0], sec[s][1], sec[s + 1][1], sec[s + 1][0]);
+    for (let u = -hu; u <= hu + 0.01; u += 10){ const pts = []; for (let s = 0; s <= NS; s++){ const v = -hv - 0.6 + (2*hv + 1.2)*s/NS, y = yE + (yR - yE)*Math.sqrt(Math.max(0, 1 - Math.pow(v/(hv + 0.6), 2))) + 0.08; pts.push(o3(ob, u, y, v)); } for (let s = 0; s < NS; s++) segP(B.p('#9aa0a2'), pts[s], pts[s + 1], 0.12, 3); }
+    // platform lamps (night)
+    for (let u = -hu + 5; u < hu - 4; u += 10){ const q = ob.p(u, 0); boxP(B.p({c:'#fff6e4', glow:'#fff0d0', gk:0.9}), 0.5, 0.15, 3.0, q[0], yE - 0.6, q[1], ob.ry); }
+    B.flush(g); return g; }};
+place('hkchaiwanstn', ...TGT.hkchaiwanstn);
 
 }

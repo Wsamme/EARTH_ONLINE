@@ -407,7 +407,7 @@ LANDMARKS.nycarlyle = {zh:'凯雷酒店', en:'The Carlyle', cat:'old', r:PL.nyca
   winsP(B.p(win), R0, 5.4, 11.0, 3.05, 3.2, 1.6, 1.9, 0.06, i => edgeF(R0, i).L > 6);
   prismP(B.p(lob), offP(R0, -0.06), 0.4, 4.6, true); mullP(B.p(lime), R0, 0.4, 4.6, 4.2, 0.9, 0, i => edgeF(R0, i).L > 8, 0.35);
   bandsP(B.p(lime), R0, 4.6, 5.4, 10, 0.8, 0.2); corP(B.p(lime), R0, 11.5, 0.5, 0.35);
-  const T1 = fl(18), T2 = fl(22), T3 = fl(36);
+  const T1 = fl(18), T2 = fl(22), T3 = fl(34);
   blk(R0, 12.0, T1); corP(B.p(lime), R0, T1 - 0.6, 0.6, 0.25);
   // setback tier, then the square campanile shaft (inset brick panels at the corners, piers continuing up)
   const bb = bbO(R0), cx = bb.cx + 1.5, cz = bb.cz + 0.6, S2 = rectP(cx - 13, cx + 13, cz - 11.2, cz + 11.2), S3 = rectP(cx - 8.5, cx + 8.5, cz - 8.5, cz + 8.5);
@@ -421,12 +421,12 @@ LANDMARKS.nycarlyle = {zh:'凯雷酒店', en:'The Carlyle', cat:'old', r:PL.nyca
   // roof and the gilded finial
   const S4 = rectP(cx - 7.0, cx + 7.0, cz - 7.0, cz + 7.0); prismP(B.p(brk), S4, T3, T3 + 3.4); corP(B.p(lime), S4, T3 + 3.0, 0.5, 0.2);
   const oct = (r, a0) => { const a = []; for (let i = 0; i < 8; i++){ const t = (a0 || PI/8) + TAU*i/8; a.push([cx + Math.cos(t)*r, cz + Math.sin(t)*r]); } return a; };
-  const O1 = oct(6.4), ya = T3 + 3.4, yb = 120.0;
+  const O1 = oct(6.4), ya = T3 + 3.4, yb = 119.6;
   prismP(B.p(brk), O1, ya, yb, true);
   for (let i = 0; i < 8; i++){ const F = edgeF(O1, i, 0.04); archP(B.p(lob), F, F.L/2, ya + 1.0, 2.0, (yb - ya) - 3.6, 0); }
   corP(B.p(lime), O1, yb - 0.6, 0.6, 0.35);
   for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]){ const px = cx + x*6.1, pz = cz + z*6.1;
-    prismP(B.p(brk2), rectP(px - 0.9, px + 0.9, pz - 0.9, pz + 0.9), T3 + 3.4, 118.6); pyrP(B.p(tile), rectP(px - 1.05, px + 1.05, pz - 1.05, pz + 1.05), 118.6, 121.2); }
+    prismP(B.p(brk2), rectP(px - 0.9, px + 0.9, pz - 0.9, pz + 0.9), T3 + 3.4, 116.4); pyrP(B.p(tile), rectP(px - 1.05, px + 1.05, pz - 1.05, pz + 1.05), 116.4, 119.4); }
   const O2 = offP(O1, -0.5); pyrP(B.p(tile), O2, yb, 127.0); for (let i = 0; i < 8; i++){ const p = O2[i]; segP(B.p(lime), [p[0], yb, p[1]], [cx, 127.0, cz], 0.12, 4); }
   cylP(B.p(gold), cx, cz, 126.6, 127.6, 0.8, 0.7, 12); domeP(B.p(gold), cx, cz, 127.6, 128.6, 0.7, 12, 3);
   for (let k = 0; k < 4; k++) cylP(B.p(gold), cx, cz, 127.9 + k*0.4, 128.1 + k*0.4, 0.52 - k*0.08, 0.5 - k*0.08, 10);
@@ -535,4 +535,238 @@ LANDMARKS.nybronxpost = {zh:'布朗克斯邮政总局', en:'Bronx General Post O
   B.flush(g);
   return g; }};
 place('nybronxpost');
+
+// ===== 520 Park Avenue, 45 East 60th Street (Robert A.M. Stern Architects, 2018; New Classical): 54 floors, 238 m (enwiki infobox and
+// the city list), clad in limestone (enwiki), a residential tower with a fluted crown (targets note). Footprint = the OSM outline
+// (18 x 31 m, mid-block on 60th Street). Estimates: the setbacks near the top (two tiers from 205 m), the crown stage with fluted
+// piers and four corner finials, the lantern to 238 m; storey height 4.1 m. Night: lit windows, a softly lit crown.
+// Frame: rot -29.0 deg; -z = toward 61st Street (north), +z = 60th Street, x = along the street.
+LANDMARKS.ny520park = {zh:'公园大道520号', en:'520 Park Avenue', cat:'new', r:PL.ny520park.r, h:238,
+  lt:{m:1, c:'#fff0d8', k:0.55}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.ny520park, Y0 = -PL.ny520park.dy - 5;
+  const lime = {c:'#ddd3bd', m:0, lk:0.7}, lime2 = {c:'#cfc4ab', m:0, lk:0.65}, win = {c:'#3e454c', m:1, fh:4.1, cw:1.5}, roof = {c:'#7a766e', m:0, lk:0.2}, lob = {c:'#2f2c29', glow:'#ffdcae', gk:0.5};
+  const R0 = cleanP(D.r, 0.2), bb = bbO(R0);
+  const tw = (P, y0, y1, sp) => blockP(B, P, y0, y1, {wall:lime, win, fh:4.1, sp:sp || 2.3, ww:1.35, wh:2.6, wd:y0 < 5 ? 7 - y0 : 0.8, wt:1.0, pier:lime2, psp:sp || 2.3, pw:0.3, pd:0.22, py0:7, cop:lime2, ch:0.9, co:0.25});
+  prismP(B.p(lob), offP(R0, 0.6), Y0, 6.4, true); mullP(B.p(lime), offP(R0, 0.1), 0, 6.4, 3.4, 0.8, 0, null, 0.5);
+  tw(R0, 6.0, 205.0);
+  const S1 = rectP(bb.x0 + 1.5, bb.x1 - 1.5, bb.z0 + 2.5, bb.z1 - 2.5), S2 = rectP(bb.x0 + 3.2, bb.x1 - 3.2, bb.z0 + 5.5, bb.z1 - 5.5);
+  tw(S1, 205.0, 216.0); tw(S2, 216.0, 224.0, 2.0);
+  // fluted crown stage: open piers round a lantern, corner finials
+  const S3 = rectP(bb.cx - 5.2, bb.cx + 5.2, bb.cz - 8, bb.cz + 8); prismP(B.p(lime2), S3, 224.0, 230.0);
+  mullP(B.p(lime), S3, 224.0, 230.0, 1.1, 0.35, 0, null, 0.35); corP(B.p(lime2), S3, 229.6, 0.8, 0.5);
+  for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]){ const px = bb.cx + x*4.6, pz = bb.cz + z*7.4; prismP(B.p(lime2), rectP(px - 0.7, px + 0.7, pz - 0.7, pz + 0.7), 230.4, 232.0); pinP(B.p(lime), px, 232.0, pz, 1.1, 2.8); }
+  const L = rectP(bb.cx - 3.2, bb.cx + 3.2, bb.cz - 3.2, bb.cz + 3.2); prismP(B.p(lime), L, 230.4, 234.4); mullP(B.p(lime2), L, 230.4, 234.4, 1.0, 0.3, 0, null, 0.3);
+  hipP(B.p(lime2), L, 234.4, 236.6, 2.4); pinP(B.p(lime), bb.cx, 236.6, bb.cz, 0.9, 1.4);
+  flatP(B.p(roof), offP(R0, 0.3), 205.05); flatP(B.p(roof), offP(S1, 0.3), 216.05); flatP(B.p(roof), offP(S2, 0.3), 224.05);
+  B.flush(g);
+  return g; }};
+place('ny520park');
+
+// ===== Trump International Hotel and Tower, 1 Central Park West (Thomas E. Stanley 1969-70 as the Gulf and Western Building;
+// re-clad 1995-97, Philip Johnson and Costas Kondylis): 44 floors, roof 177.7 m (enwiki infobox); a dark bronze-tinted glass curtain
+// wall with a gold-tinted cast (targets note; OSM colour black, material glass). Footprint = the OSM outline (the wider lower floors on
+// Columbus Circle and the narrower slab). Estimates: the podium height (11 m) and the slab's setbacks (none modelled), the mullion
+// spacing. No sign or letters. Night: lit floors.
+// Frame: rot -28.7 deg; -x = Central Park West / Columbus Circle side, -z = toward 62nd Street (north), +z = toward Columbus Circle.
+LANDMARKS.nytrumpintl = {zh:'特朗普国际酒店大厦', en:'Trump International Hotel and Tower', cat:'new', r:PL.nytrumpintl.r, h:177.7,
+  lt:{m:1, c:'#ffe4b0', k:0.6}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.nytrumpintl, Y0 = -PL.nytrumpintl.dy - 5;
+  const gl = {c:'#4d4436', m:1, fh:3.9, cw:1.5}, mul = {c:'#8a7350', m:0, lk:0.55}, roof = {c:'#6c6862', m:0, lk:0.2}, pod = {c:'#2f2a24', glow:'#ffd9a0', gk:0.5};
+  const R0 = cleanP(D.r, 0.3);
+  prismP(B.p(pod), offP(R0, 0.4), Y0, 11.0, true); mullP(B.p(mul), R0, 0, 11.0, 3.0, 0.25, 0, null, 0.3);
+  curtP(B, R0, 11.0, 177.7, {gl, mul, sp:1.55, mw:0.12, fh:3.9, md:0.14, cop:mul, ch:1.6, roof});
+  // mechanical screen on the roof
+  const bb = bbO(R0); prismP(B.p(mul), rectP(bb.x0 + 5, bb.x1 - 5, bb.z0 + 9, bb.z1 - 12), 177.7, 181.0);
+  B.flush(g);
+  return g; }};
+place('nytrumpintl');
+
+// ===== Waterline Square, 59th-61st Streets on Riverside Boulevard (GID Development; completed 2020): three glass towers by three
+// architects round a 2.6-acre park over a three-storey amenity centre (enwiki). One Waterline Square (Richard Meier & Partners;
+// 10 Riverside Boulevard): 36 floors, 131 m (enwiki), clear reflective glass toward the Hudson, a gray-brick west face as given by
+// enwiki, a 12-storey sail-shaped extension over the north-east entrance. Two Waterline Square (Kohn Pedersen Fox; 400 West 61st
+// Street): several broken-up glass masses, the largest facing the Hudson. Three Waterline Square (Rafael Vinoly; 639 West 59th Street):
+// a netted facade with uneven banding (enwiki). Massing = the current OSM building:part tiers of each tower (One: 131 / 108 / 66 / 36
+// / 5 m; Two: 140 / 92 / 71 / 58 / 51 / 38 / 36 / 19 / 18 m; Three: 119 / 70 / 50 m) - only One's 131 m is verified (Two's 140 m and
+// Three's 119 m are OSM values). The park between them is the app's and is kept (one hull per tower). Glass tones and mullion
+// spacing are estimates. Night: lit floors.
+// Frames (one per tower, from its own footprint): rot about -29 deg (-36 deg for Three); +x = east, -x = the Hudson side, -z = north.
+const wlTower = (k, o) => ({zh:o.zh, en:o.en, cat:'new', r:PL[k].r, h:o.h, label:o.label, lt:{m:1, c:'#e6f0ff', k:0.6}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD[k], Y0 = -PL[k].dy - 5;
+  const gl = {c:o.gc, m:1, fh:3.4, cw:1.5}, mul = {c:o.mc, m:0, lk:0.55}, roof = {c:'#73706a', m:0, lk:0.2}, lob = {c:'#2d3236', glow:'#ffe6c0', gk:0.5};
+  D.st.forEach(([y0, y1, rings], ti) => { const ya = ti === 0 ? Y0 : y0;
+    for (const [R0, H] of rings){ const R = cleanP(R0, 0.25); if (Math.abs(area2(R)) < 8) continue;
+      if (ti === 0){ prismP(B.p(lob), offP(R, 0.3), ya, Math.min(y1, 6.0), true); mullP(B.p(mul), R, 0, Math.min(y1, 6.0), 4.0, 0.3, 0, null, 0.3); if (y1 > 6.0) curtP(B, R, 6.0, y1, {gl, mul, sp:o.sp, mw:0.1, fh:3.4, md:0.12, roof}); else flatP(B.p(roof), R, y1 + 0.02); }
+      else curtP(B, R, ya, y1, {gl, mul, sp:o.sp, mw:0.1, fh:3.4, md:0.12, roof});
+      if (o.net && y1 - ya > 20) for (let y = ya + 3.4; y < y1 - 1; y += 3.4*(1 + ((Math.round(y*7) % 3) === 0 ? 1 : 0))) bandsP(B.p(mul), R, y - 3.4, y + 0.1, 100, 0.5, 0.15);
+      if (y1 > 30) prismP(B.p(mul), offP(R, -0.1), y1 - 0.2, y1 + 1.0, true); } });
+  B.flush(g);
+  return g; }});
+LANDMARKS.nywaterline = wlTower('nywaterline', {zh:'滨水广场三塔', en:'Waterline Square', h:131, gc:'#7f97a8', mc:'#e8ebec', sp:1.5});
+LANDMARKS.nywaterline_b = wlTower('nywaterline_b', {zh:'滨水广场二号', en:'Two Waterline Square', h:140, label:false, gc:'#6d8191', mc:'#b9b2a6', sp:1.6});
+LANDMARKS.nywaterline_c = wlTower('nywaterline_c', {zh:'滨水广场三号', en:'Three Waterline Square', h:119, label:false, gc:'#7890a0', mc:'#dcdedd', sp:1.5, net:true});
+place('nywaterline'); place('nywaterline_b'); place('nywaterline_c');
+
+// ===== Breuer Building, 945 Madison Avenue at 75th Street (Marcel Breuer with Hamilton Smith, 1966; former Whitney Museum, later the
+// Met Breuer and the Frick Madison): an inverted ziggurat of gray granite that cantilevers out over Madison Avenue in steps, a sunken
+// sculpture court behind a concrete bridge entrance, a few trapezoidal windows set at angles (Wikimedia Commons photo; enwiki: 7
+// floors). Height = the OSM tag 38.2 m (unverified). Footprint = the OSM outline (taken as the widest, top storeys). Estimates: the
+// step depths (about 2.4 m per step on the Madison and 75th Street fronts) and step heights, the window positions. No letters.
+// Night: a dim granite block, the glazed ground floor lit.
+// Frame: rot -29.0 deg; -x = Madison Avenue (west), +z = 75th Street (south), -z = toward 76th Street.
+LANDMARKS.nyfrickmadison = {zh:'布劳耶大楼', en:'Breuer Building', cat:'new', r:PL.nyfrickmadison.r, h:38.2,
+  lt:{m:0, c:'#ffe2b8', k:0.35}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.nyfrickmadison, Y0 = -PL.nyfrickmadison.dy - 5;
+  const gr = {c:'#8f8d88', m:0, lk:0.45}, gr2 = {c:'#7f7d78', m:0, lk:0.4}, conc = {c:'#a9a59c', m:0, lk:0.45}, win = {c:'#2d3134', glow:'#ffe2b8', gk:0.45}, roof = {c:'#6b6964', m:0, lk:0.2};
+  const R0 = cleanP(D.r, 0.2), bb = bbO(R0);
+  // steps: [y0, y1, inset on the Madison (-x) and 75th Street (+z) fronts]
+  const ST = [[Y0, 6.0, 9.0], [6.0, 13.2, 6.6], [13.2, 21.4, 4.2], [21.4, 29.6, 2.0], [29.6, 38.2, 0]];
+  for (const [y0, y1, d] of ST){ const P = clipZ(clipX(R0, bb.x0 + d, bb.x1 + 1), bb.z0 - 1, bb.z1 - d*0.6);
+    if (y0 === Y0){ prismP(B.p(win), offP(P, 0.4), y0, y1, true); continue; }
+    prismP(B.p(gr), P, y0, y1); bandsP(B.p(gr2), P, y0, y1, 1.37, 0.03, 0.02); }
+  // the moat (sunken court) and the bridge to the entrance on Madison
+  prismP(B.p(conc), rectP(bb.x0 - 0.2, bb.x0 + 9.0, bb.z0 + 6, bb.z0 + 10), -0.4, 0.6); prismP(B.p(conc), rectP(bb.x0 - 0.3, bb.x0 + 0.1, bb.z0 + 1, bb.z1 - 7), -0.6, 1.0, true);
+  // trapezoidal windows: one large on Madison, small ones scattered
+  const F = edgeF(rectP(bb.x0, bb.x1, bb.z0, bb.z1), 3, 0), trap = (u, y, w, h, d) => { const a = F.f(u - w/2, y, d), b = F.f(u + w/2, y, d), c = F.f(u + w/2 - 0.5, y + h, d + 0.8), e = F.f(u - w/2 + 0.5, y + h, d + 0.8);
+    quadP(B.p(conc), a, b, c, e); quadP(B.p(win), F.f(u - w/2 + 0.4, y + 0.3, d + 0.25), F.f(u + w/2 - 0.4, y + 0.3, d + 0.25), F.f(u + w/2 - 0.7, y + h - 0.3, d + 0.9), F.f(u - w/2 + 0.7, y + h - 0.3, d + 0.9)); };
+  trap(18.0, 24.0, 4.2, 3.0, 2.05); trap(8.0, 31.0, 1.8, 1.4, 0.05); trap(25.0, 33.0, 1.8, 1.4, 0.05); trap(12.5, 16.0, 1.8, 1.4, 4.25);
+  flatP(B.p(roof), offP(R0, 0.4), 38.25);
+  B.flush(g);
+  return g; }};
+place('nyfrickmadison');
+
+// ===== Islamic Cultural Center of New York, 1711 Third Avenue at 96th Street (Skidmore, Owings & Merrill; minaret cornerstone 1988,
+// opened 1991): a square mosque set at 29 degrees to the street grid to face Mecca, a copper-clad hemispherical dome 90 ft (27 m)
+// high outside, a 130 ft (40 m) minaret; granite and glass facades with angled corner windows (enwiki). Photo (Wikimedia Commons):
+// a pinkish-brown granite block, a drum with tall glazed panels under the green copper dome, gabled glazed corner entrances, the
+// square minaret with a gallery near the top. Footprint = the OSM outline; the minaret = its own OSM footprint (w295342662, 40 m
+// in the app data) beside the mosque, rebuilt here. Estimates: the block height (16 m), drum height and dome diameter (17 m).
+// Night: lit drum windows, a soft light on the dome and the minaret gallery.
+// Frame: rot +31.1 deg (the qibla-aligned square); the minaret at the north-west corner.
+LANDMARKS.nyislamiccenter = {zh:'纽约伊斯兰文化中心', en:'Islamic Cultural Center of New York', cat:'new', r:PL.nyislamiccenter.r, h:40,
+  lt:{m:0, c:'#fff0d0', k:0.55}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.nyislamiccenter, Y0 = -PL.nyislamiccenter.dy - 5;
+  const gr = {c:'#a07f6f', m:0, lk:0.5}, gr2 = {c:'#8e6f61', m:0, lk:0.45}, cu = {c:'#6f9c8a', m:0, lk:0.55}, gl = {c:'#3c4a52', glow:'#fff0cc', gk:0.4}, roof = {c:'#7a736c', m:0, lk:0.2};
+  const R0 = cleanP(D.r, 0.2), M = rectP(-13.9, 13.7, -14.9, 13.6);
+  prismP(B.p(gr), M, Y0, 16.0); corP(B.p(gr2), M, 15.4, 0.6, 0.2); flatP(B.p(roof), offP(M, 0.3), 16.62);
+  bandsP(B.p(gr2), M, 0, 15, 2.4, 0.06, 0.02);
+  // glazed gabled corner bays (the angled corner windows) and the entrance porch on the south side of the footprint
+  for (const [x, z] of [[-13.9, -14.9], [13.7, -14.8], [13.7, 13.6], [-13.9, 13.6]]){ const sx = x > 0 ? -1 : 1, sz = z > 0 ? -1 : 1, P = [[x, z + sz*5], [x, z], [x + sx*5, z], [x + sx*2.5, z + sz*2.5]];
+    prismP(B.p(gl), P.map(p => [p[0] - sx*0.3, p[1] - sz*0.3]), 1.0, 12.0, true); pyrP(B.p(cu), P.map(p => [p[0] - sx*0.5, p[1] - sz*0.5]), 12.0, 15.2); }
+  prismP(B.p(gr), rectP(-6.3, 6.1, 12.5, 16.9), Y0, 9.0); prismP(B.p(gl), rectP(-4.0, 3.8, 16.9, 17.0), 0.4, 6.0, true);
+  // drum with tall glazed panels and the copper dome
+  const n = 16, dr = 8.6; prismP(B.p(gr2), rectP(-9.6, 9.6, -9.6, 9.6), 16.0, 18.0);
+  cylP(B.p(gr), 0, 0, 18.0, 21.6, dr + 0.3, dr + 0.3, n);
+  for (let i = 0; i < n; i++){ const a0 = TAU*i/n + 0.06, a1 = TAU*(i + 1)/n - 0.06, r = dr + 0.36;
+    quadP(B.p(gl), [Math.cos(a0)*r, 18.5, Math.sin(a0)*r], [Math.cos(a1)*r, 18.5, Math.sin(a1)*r], [Math.cos(a1)*r, 21.1, Math.sin(a1)*r], [Math.cos(a0)*r, 21.1, Math.sin(a0)*r]); }
+  domeP(B.p(cu), 0, 0, 21.6, 27.0 + 0.0, dr, 24, 7); cylP(B.p(cu), 0, 0, 26.8, 28.2, 0.35, 0.08, 6);
+  // the minaret (square shaft, a gallery and a short cap)
+  const mx = -11.5, mz = 17.0, MS = rectP(mx - 1.6, mx + 1.6, mz - 1.6, mz + 1.6); prismP(B.p(gr), MS, Y0, 34.0);
+  mullP(B.p(gr2), MS, 1, 33.5, 100, 0.4, 0, null, 0.08);
+  prismP(B.p(gr2), offP(MS, -0.6), 34.0, 34.6); prismP(B.p(gl), offP(MS, 0.25), 34.6, 36.8, true); prismP(B.p(gr2), offP(MS, -0.5), 36.8, 37.4);
+  prismP(B.p(gr), offP(MS, 0.3), 37.4, 39.2); pyrP(B.p(cu), offP(MS, 0.3), 39.2, 40.0);
+  B.flush(g);
+  return g; }};
+place('nyislamiccenter');
+
+// ===== St. Nicholas Russian Orthodox Cathedral, 15 East 97th Street (John Bergesen, 1902; Moscow Baroque; NYC landmark 1973, enwiki).
+// Photo (Wikimedia Commons): red brick with cream limestone trim, polychrome tile accents, a gabled entrance front on 97th Street with
+// tall round-arched windows over a stone portal, five onion domes (a large central one on a drum and four smaller ones) in dark lead
+// gray with gilded crosses, green copper roofs. Height = OSM tag 21.3 m (unverified) taken as the main roof ridge. Estimates: the drum
+// and dome sizes and heights (central cross at 33 m), the positions of the four small domes. Night: warm floodlight, the crosses lit.
+// Frame: rot -29.1 deg; -z = 97th Street (the entrance front, north), +z = the rear.
+LANDMARKS.nystnicholas = {zh:'圣尼古拉俄罗斯东正教主教座堂', en:'St. Nicholas Russian Orthodox Cathedral', cat:'old', r:PL.nystnicholas.r, h:33,
+  lt:{m:0, c:'#ffe1b4', k:0.7, anim:'breathe'}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.nystnicholas, Y0 = -PL.nystnicholas.dy - 5;
+  const brk = {c:'#9b4a3a', m:0, lk:0.55}, lime = {c:'#e3d9c1', m:0, lk:0.7}, cu = {c:'#6f9a84', m:0, lk:0.5}, lead = {c:'#5d6268', m:0, lk:0.6}, gold = {c:'#d1ac55', glow:'#ffe08a', gk:0.3};
+  const win = {c:'#3a3c3e', glow:'#ffd9a0', gk:0.3}, tile = {c:'#3d6a8a', m:0, lk:0.5};
+  const N = rectP(-7.5, 7.5, -9.9, 12.1), P = rectP(-3.6, 3.3, -14.5, -9.9);
+  prismP(B.p(brk), N, Y0, 14.0); prismP(B.p(lime), offP(N, -0.15), Y0, 1.2, true); bandsP(B.p(lime), N, 1.2, 14, 4.4, 0.45, 0.06); corP(B.p(lime), N, 13.4, 0.6, 0.3);
+  mullP(B.p(lime), N, 1.2, 13.4, 100, 0.8, 0, null, 0.12);
+  for (let i = 0; i < 4; i++){ const F = edgeF(N, i, 0.06), n = Math.floor(F.L/4.2); if (Math.abs(outN(N, i)[0]) > 0.9) for (let k = 0; k < n; k++){ const u = F.L*(k + 0.5)/n; archP(B.p(lime), F, u, 4.4, 2.0, 4.4, -0.02); archP(B.p(win), F, u, 4.6, 1.5, 4.2, 0.02); } }
+  // gabled roof (green copper) and the entrance front: a gable with three tall arched windows over the stone portal
+  gableP(B.p(cu), B.p(brk), -7.8, 7.8, -9.9, 12.1, 14.0, 6.2, false, 0.3);
+  prismP(B.p(brk), P, Y0, 12.0); gableP(B.p(cu), B.p(brk), -3.8, 3.5, -14.5, -9.9, 12.0, 3.6, false, 0.2);
+  { const F = edgeF(rectP(-7.5, 7.5, -9.9, 12.1), 0, 0.06); for (const [u, w, h] of [[5.3, 1.3, 5.6], [7.5, 1.7, 6.6], [9.7, 1.3, 5.6]]){ archP(B.p(lime), F, u, 6.4, w + 0.5, h, -0.02); archP(B.p(win), F, u, 6.6, w, h - 0.2, 0.02); }
+    triP(B.p(brk), [-7.5, 14.0, -9.96], [7.5, 14.0, -9.96], [0, 20.2, -9.96]); for (let k = 0; k < 6; k++) quadP(B.p(tile), [-6 + k*2.2, 13.4, -10.0], [-5.2 + k*2.2, 13.4, -10.0], [-5.2 + k*2.2, 13.9, -10.0], [-6 + k*2.2, 13.9, -10.0]); }
+  { const F = edgeF(P, 0, 0.06); archP(B.p(lime), F, F.L/2, Y0 + 5, 3.8, 3.4 - Y0 - 5 + 0.0, 0); archP(B.p(win), F, F.L/2, 0.9, 2.4, 2.4, 0.05);
+    for (let s = 0; s < 4; s++) prismP(B.p(lime), rectP(-3.2 - s*0.3, 2.9 + s*0.3, -14.5 - (4 - s)*0.4, -14.5), Y0, 0.9 - s*0.22); }
+  // onion domes: central drum + dome, four corner domes on small drums; crosses
+  const onion = (x, z, y0, r, h) => { const secs = [], n = 12, prof = [[1.0, 0], [1.22, 0.22], [1.18, 0.42], [0.9, 0.62], [0.45, 0.82], [0.12, 0.96], [0.04, 1.0]];
+    for (const [f, t] of prof){ const s = []; for (let i = 0; i < n; i++){ const a = TAU*i/n; s.push([x + Math.cos(a)*r*f, y0 + h*t, z + Math.sin(a)*r*f]); } secs.push(s); }
+    loftP(B.p(lead), secs, true); cylP(B.p(gold), x, z, y0 + h, y0 + h + 0.9, 0.12, 0.1, 6);
+    segP(B.p(gold), [x, y0 + h + 0.9, z], [x, y0 + h + 3.2, z], 0.07, 4); segP(B.p(gold), [x - 0.7, y0 + h + 2.5, z], [x + 0.7, y0 + h + 2.5, z], 0.06, 4); segP(B.p(gold), [x - 0.45, y0 + h + 1.6, z + 0.3], [x + 0.45, y0 + h + 1.9, z - 0.3], 0.05, 4); };
+  cylP(B.p(brk), 0, 2.0, 18.0, 23.0, 3.2, 3.2, 12); cylP(B.p(lime), 0, 2.0, 22.6, 23.2, 3.45, 3.45, 12);
+  for (let i = 0; i < 8; i++){ const a = TAU*i/8, F = {f:(u, y, d) => [Math.cos(a)*(3.25 + d) - Math.sin(a)*(u - 0.5), y, 2.0 + Math.sin(a)*(3.25 + d) + Math.cos(a)*(u - 0.5)]}; archP(B.p(win), F, 0.5, 19.0, 0.8, 2.6, 0.02); }
+  onion(0, 2.0, 23.2, 2.9, 6.6);
+  for (const [x, z] of [[-5.6, -7.6], [5.6, -7.6], [-5.6, 9.8], [5.6, 9.8]]){ cylP(B.p(brk), x, z, 13.6, 17.4, 1.2, 1.2, 10); onion(x, z, 17.4, 1.15, 3.0); }
+  B.flush(g);
+  return g; }};
+place('nystnicholas');
+
+// ===== Church of St. Jean Baptiste, Lexington Avenue at 76th Street (Nicholas Serracino, 1910-13; Italian Renaissance revival; NRHP).
+// Photo (Wikimedia Commons): limestone; a Corinthian portico of six columns under a pediment on Lexington Avenue, flanked by two
+// towers whose upper stages are open colonnaded lanterns under small green copper domes; a large dome on a drum with a lantern over
+// the crossing. Massing = the OSM building:part tiers: two towers to 46 m (pyramidal roofs 15 m high in OSM), the dome to 53 m (10 m
+// dome) and the nave = the OSM tag 25.2 m (all unverified). Estimates: the portico depth and column size, the lantern stages.
+// Night: warm floodlight on the limestone, the lanterns and the dome lit.
+// Frame: rot -30.7 deg; -x = Lexington Avenue (west front), +x = toward Third Avenue, +z = 76th Street (south).
+LANDMARKS.nystjeanbaptiste = {zh:'圣让·巴普蒂斯特教堂', en:'Church of St. Jean Baptiste', cat:'old', r:PL.nystjeanbaptiste.r, h:53,
+  lt:{m:0, c:'#ffe6c0', k:0.75, anim:'breathe'}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.nystjeanbaptiste, Y0 = -PL.nystjeanbaptiste.dy - 5;
+  const lime = {c:'#d9cfb9', m:0, lk:0.75}, lime2 = {c:'#c9bea6', m:0, lk:0.7}, cu = {c:'#6c9a86', m:0, lk:0.55}, win = {c:'#3a3c3e', glow:'#ffd9a0', gk:0.3}, roof = {c:'#7d7a74', m:0, lk:0.2};
+  const R0 = cleanP(D.r, 0.25), bb = bbO(R0);
+  // nave block and clerestory, cornice
+  prismP(B.p(lime), R0, Y0, 17.0); corP(B.p(lime2), R0, 16.3, 0.8, 0.45); flatP(B.p(roof), offP(R0, 0.3), 17.12);
+  for (let i = 0; i < R0.length; i++){ const F = edgeF(R0, i, 0.05); if (F.L < 8 || Math.abs(outN(R0, i)[1]) < 0.9) continue; const n = Math.floor(F.L/5.2);
+    for (let k = 0; k < n; k++){ const u = F.L*(k + 0.5)/n; archP(B.p(win), F, u, 5.0, 2.0, 6.5, 0); mullP(B.p(lime2), [F.f(u + 2.6, 0, 0), F.f(u + 2.7, 0, 0)].map(p => [p[0], p[2]]), 1.0, 16.2, 100, 0.7, 0, j => j === 0, 0.25); } }
+  const N = rectP(-21, 27.5, -9.5, 9.5); prismP(B.p(lime2), N, 17.0, 25.2); gableP(B.p(roof), B.p(lime2), -21, 27.5, -9.5, 9.5, 25.2, 4.0, true, 0.3);
+  winsP(B.p(win), N, 19.0, 24.0, 6, 4.2, 1.8, 3.6, 0.05, i => edgeF(N, i).L > 30);
+  // the Lexington Avenue portico: six Corinthian columns, entablature and pediment
+  const px = bb.x0 - 0.2, F = {f:(u, y, d) => [px - d, y, -8.0 + u]};
+  for (let k = 0; k < 6; k++){ const z = -7.0 + k*2.8; segP(B.p(lime), [px - 2.6, 1.6, z], [px - 2.6, 14.6, z], 0.55, 12, 0.48); boxP(B.p(lime2), 1.5, 0.6, 1.5, px - 2.6, 1.0, z); boxP(B.p(lime2), 1.4, 0.9, 1.4, px - 2.6, 14.4, z); }
+  prismP(B.p(lime2), rectP(px - 3.7, px + 0.5, -8.6, 8.6), 15.3, 17.4); prismP(B.p(lime2), rectP(px - 3.9, px + 0.5, -8.8, 8.8), Y0, 1.0);
+  { const a = [px - 3.7, 17.4, -8.6], b = [px - 3.7, 17.4, 8.6], c = [px - 3.7, 21.2, 0]; triP(B.p(lime2), a, b, c); quadP(B.p(roof), [px - 3.9, 17.4, -8.8], [px + 0.5, 17.4, -8.8], [px + 0.5, 21.3, 0], [px - 3.9, 21.3, 0]); quadP(B.p(roof), [px - 3.9, 17.4, 8.8], [px - 3.9, 21.3, 0], [px + 0.5, 21.3, 0], [px + 0.5, 17.4, 8.8]); }
+  archP(B.p(win), {f:(u, y, d) => [px + 0.1 - d, y, -1.6 + u]}, 1.6, 1.0, 2.6, 4.2, 0.2);
+  // the two towers: square shafts to 31 m, open colonnaded lantern stage, small copper domes and cupolas (to 46 m)
+  for (const P0 of partsT(D, 46)){ const c = bbO(P0), S = rectP(c.cx - 3.6, c.cx + 3.6, c.cz - 3.6, c.cz + 3.6);
+    prismP(B.p(lime), S, 17.0, 31.0); corP(B.p(lime2), S, 30.4, 0.6, 0.35);
+    for (let i = 0; i < 4; i++){ const E = edgeF(S, i, 0.05); archP(B.p(win), E, E.L/2, 23.0, 1.6, 4.4, 0); }
+    cylP(B.p(lime2), c.cx, c.cz, 31.0, 31.8, 3.2, 3.2, 12); colRingP(B.p(lime), B.p(lime2), c.cx, c.cz, 2.8, 8, 31.8, 37.6, 0.28, 0, PI/8);
+    cylP(B.p(lime2), c.cx, c.cz, 37.6, 38.6, 3.2, 3.0, 12); cylP(B.p(lime), c.cx, c.cz, 38.6, 40.4, 2.2, 2.2, 12);
+    domeP(B.p(cu), c.cx, c.cz, 40.4, 43.2, 2.3, 12, 4); cylP(B.p(lime2), c.cx, c.cz, 43.0, 44.6, 0.6, 0.5, 8); domeP(B.p(cu), c.cx, c.cz, 44.6, 45.4, 0.6, 8, 3); cylP(B.p(cu), c.cx, c.cz, 45.4, 46.0, 0.08, 0.05, 4); }
+  // the dome over the crossing: drum with windows, ribbed copper dome, lantern (to 53 m)
+  { const P0 = partT(D, 53), c = bbO(P0), r = Math.min(c.w, c.d)/2 - 0.3;
+    prismP(B.p(lime2), rectP(c.cx - r - 0.6, c.cx + r + 0.6, c.cz - r - 0.6, c.cz + r + 0.6), 25.2, 28.0);
+    cylP(B.p(lime), c.cx, c.cz, 28.0, 38.6, r, r, 16); corP(B.p(lime2), (() => { const a = []; for (let i = 0; i < 16; i++){ const t = TAU*i/16; a.push([c.cx + Math.cos(t)*r, c.cz + Math.sin(t)*r]); } return a; })(), 38.0, 0.8, 0.4);
+    for (let i = 0; i < 8; i++){ const a = TAU*(i + 0.5)/8, E = {f:(u, y, d) => [c.cx + Math.cos(a)*(r + d) - Math.sin(a)*(u - 0.6), y, c.cz + Math.sin(a)*(r + d) + Math.cos(a)*(u - 0.6)]}; archP(B.p(win), E, 0.6, 30.0, 1.3, 4.6, 0.04); }
+    domeP(B.p(cu), c.cx, c.cz, 38.6, 47.8, r - 0.2, 20, 7, B.p(lime2), 12);
+    cylP(B.p(lime), c.cx, c.cz, 47.6, 50.6, 1.3, 1.3, 8); domeP(B.p(cu), c.cx, c.cz, 50.6, 52.0, 1.4, 8, 3); cylP(B.p(cu), c.cx, c.cz, 52.0, 53.0, 0.1, 0.05, 4); }
+  B.flush(g);
+  return g; }};
+place('nystjeanbaptiste');
+
+// ===== Annenberg Building, Mount Sinai Hospital, Fifth to Madison Avenue at 98th-100th Streets (Skidmore, Owings & Merrill, completed
+// 1974): 26 floors, 132.9 m (CTBUH Skyscraper Center), an all-steel structure; OSM (address 1184 Fifth Avenue, housename Annenberg
+// Building, 26 levels, 133.8 m, colour black) confirms the anchor: a dark weathering-steel (Cor-Ten) box whose exposed columns stand
+// proud at the corners and along the sides (the bumps of the OSM outline). Estimates: the storey split (a 9 m glazed base, 5 m
+// laboratory / hospital floors), the column and spandrel sizes, the top mechanical floors. Night: lit floors.
+// Frame: rot -29.0 deg; -x = toward Fifth Avenue / Central Park (west), +x = Madison Avenue, -z = 100th Street side (north).
+LANDMARKS.nymountsinai = {zh:'西奈山医院安嫩伯格大楼', en:'Annenberg Building (Mount Sinai)', cat:'new', r:PL.nymountsinai.r, h:132.9,
+  lt:{m:1, c:'#ffe9c8', k:0.5}, build(){
+  const g = new THREE.Group(), B = mkB(), D = FD.nymountsinai, Y0 = -PL.nymountsinai.dy - 5;
+  const st = {c:'#4a3328', m:0, lk:0.45}, st2 = {c:'#3a2820', m:0, lk:0.4}, gl = {c:'#2c2f31', m:1, fh:5.0, cw:1.6}, lob = {c:'#2a2c2d', glow:'#ffe2b8', gk:0.5}, roof = {c:'#5f5a55', m:0, lk:0.2};
+  const M = rectP(-22.0, 21.9, -31.1, 31.1);
+  prismP(B.p(lob), offP(M, 1.5), Y0, 9.0, true);
+  prismP(B.p(gl), M, 9.0, 126.0, true); flatP(B.p(roof), M, 132.92);
+  for (let y = 9.0; y < 126; y += 5.0) prismP(B.p(st), offP(M, -0.12), y, y + 1.5, true);
+  mullP(B.p(st2), M, 9.0, 126.0, 1.9, 0.18, 0.02, null, 0.25);
+  prismP(B.p(st), M, 126.0, 132.9, true); corP(B.p(st2), M, 132.3, 0.6, 0.15);
+  // the exposed corner and side columns, full height
+  for (const [x, z] of [[-23.1, -32.2], [23.1, -32.2], [23.1, 32.2], [-23.1, 32.2], [-23.1, -10.6], [-23.1, 10.6], [23.1, -10.6], [23.1, 10.6], [-19.7, -32.2], [-19.7, 32.2], [0.0, -32.2], [0.0, 32.2], [19.7, -32.2], [19.7, 32.2]]){
+    const P = rectP(x - 1.15, x + 1.15, z - 1.15, z + 1.15); prismP(B.p(st2), P, Y0, 133.4); }
+  prismP(B.p(st2), rectP(-14, 14, -20, 20), 132.9, 137.0); prismP(B.p(st), rectP(-6, 6, -6, 6), 137.0, 139.0);
+  B.flush(g);
+  return g; }};
+place('nymountsinai');
 }

@@ -95,23 +95,109 @@ LANDMARKS.hk41w_belchers = {zh:'宝翠园', en:'The Belcher\'s', cat:'new', r:12
   }
   B.flush(g); return g; }};
 
-// ===== Four Seasons Place and the Four Seasons Hotel (Finance Street, Central reclamation, west of One IFC): the taller block
-// (205 m, a 214 m top part in the map data) and the lower hotel block (165 m). Light grey-beige stone frames with blue-grey glass,
-// stepped crowns (approximate styling).
-LANDMARKS.hk41w_fourseasons = {zh:'四季汇及四季酒店', en:'Four Seasons Place and Four Seasons Hotel', cat:'new', r:62, h:214,
-  lt:{m:1, c:'#ffe4bc', k:0.55, fh:3.4, cw:1.5}, build(){
-  const g = new THREE.Group(), B = mkB(), gf = gK('fourseasons'), Ps = partsOf('fourseasons');
-  const ST = {c:'#cfc8bb', m:1, fh:3.4, cw:1.6}, FR = {c:'#e3ddd1', m:0, lk:0.35}, CR = {c:'#ece6da', glow:'#fff2da', gk:0.8};
-  for (const t of Ps){
-    const P = t.P, g0 = gAt(gf, P), top = g0 + t.h, small = Math.abs(area2(P)) < 600;
-    if (small){ // the top part over the taller block: a stepped crown
-      prismP(B.p(FR), P, top - 16, top - 4, false, true); prismP(B.p(CR), clean(offP(P, -1)), top - 4, top, false, true); avl(g, P, top); continue; }
-    prismP(B.p(FR), P, (x, z) => gf(x, z) - 2, g0 + 14, false, true);
-    winsP(B.p(WIN), P, g0 + 1, g0 + 12, 6.5, 4, 3.2, 5, 0.08);
-    shaft(B, clean(offP(P, -0.6)), g0 + 14, top - 5, {body:ST, pier:FR, psp:3.4, pw:0.6, pd:0.3, band:'#b9b3a8', fh:3.4, bh:0.4});
-    const Q = clean(offP(P, -2));
-    prismP(B.p(FR), Q, top - 5, top, false, true); edgeP(B.p(CR), clean(offP(P, -0.6)), top - 5.4, 0.5, 1, 0.05);
-    avl(g, Q, top);
+// ===== Four Seasons Place and the Four Seasons Hotel (8 Finance Street, Central reclamation; the western end of the IFC complex,
+// north of One IFC). Rebuilt 2 Dec 2026 (lm50/fsp). Sources:
+//  - plans and heights: Lands Department Building layer (ld_idx.json, matched by ring): Four Seasons Place tower 3423516385T
+//    (38.4 - 210.2 mPD), Four Seasons Hotel tower 3418416414T (29.7 - 167.3 mPD), the hotel podium 3417916354P (5.7 - 15.0 mPD)
+//    and the IFC podium 3428516348P (5.8 - 46.4 mPD; here only its piece under the two towers, cut where the hkifcmall model
+//    starts). Heights above ground = mPD - 5.7: Place roof 204.5 m (CTBUH: 205 m, 55 floors), hotel 161.6 m (CTBUH: 165 m;
+//    45 storeys per the hotel and Wikipedia), hotel tower from 24.0 m (the pool deck "off the sixth-floor roof deck", Four
+//    Seasons press facts), Place tower from 32.7 m, hotel podium 9.3 m.
+//  - the crown box over the Place's core: OSM building:part w1323984380 (footprint); its height here (~6.5 m over the roof) is an
+//    ESTIMATE from photo proportions (Commons "HK Four Seasons Hotel 2008.jpg"); OSM gives 214 m.
+//  - architect Rocco Design (Four Seasons press facts); IFC complex: Pelli Clarke Pelli design architect, Rocco Design architect
+//    of record (pcparch.com). Opened 2005.
+//  - look (Commons photos "HK Four Seasons Hotel 2008.jpg", "HK International Finance Centre 200809.jpg", "2016 - Four Seasons
+//    Hotel Hong Kong (Ank Kumar) 02.jpg"): the Place is a thick crescent round the hotel's round forecourt, a deep dark slot (the
+//    notch in its plan) between the north and east wings, pale grey-blue glass in a white / pearl frame grid, a beige two-storey
+//    band about two thirds up (~131 - 138 m, ESTIMATE from the photo) and another under the roof of the east wing (~188 - 194 m,
+//    ESTIMATE), a white parapet and the white crown box; the hotel is grey-blue glass with fine silver mullions (vertical
+//    emphasis), a solid light-grey band at the top (its sign band - left blank here), solid white end faces and a dark recessed
+//    band at the pool-deck level; the podium has light-grey fins and fascias over dark glass. Bay spacings, band depths and
+//    colours are estimates from the photos. No signs, logos or text. Night: lit windows only (no crown lighting: no source shows it).
+LANDMARKS.hk41w_fourseasons = {zh:'四季汇及四季酒店', en:'Four Seasons Place and Four Seasons Hotel', cat:'new', r:72, h:207,
+  lt:{m:0, c:'#ffe9c8', k:0}, build(){
+  const g = new THREE.Group(), B = mkB(), F = FD.fourseasons, gf = gK('fourseasons'), H = F.H, C = F.C;
+  const Pp = clean(F.P.place), Ph = clean(F.P.hotel), Pc = clean(F.P.crown), Pd = clean(F.P.hpod), Pw = clean(F.P.stripW), Pe = clean(F.P.stripE);
+  // the page's night window grid is in world metres (floor = worldY / fh, lit above 0.28 fh): spandrels are put on that grid
+  const WB = (LMCTX && LMCTX.u && LMCTX.u.base) ? LMCTX.u.base.value : 0, up = (y, fh) => Math.ceil((y + WB)/fh - 1e-6)*fh - WB;
+  // ---- colours (estimates from the photos)
+  const GLP = {c:'#8ea3b4', m:1, lk:0, fh:3.3, cw:1.65}, GLH = {c:'#7c93a7', m:1, lk:0, fh:3.45, cw:1.5}, GLD = {c:'#55616b', m:1, lk:0, fh:3.3, cw:1.65};
+  const FRW = '#dedcd5', FRS = '#c9ced2', FRD = '#5d666e', BEI = '#cdbfae', CRN = '#e9e7e1', ROOF = '#b9bcbc';
+  const PDB = '#c4c7c7', PDG = {c:'#404c55', m:1, lk:0, fh:4.5, cw:1.8}, PDL = {c:'#33404a', glow:'#ffdcae', gk:0.5}, PDF = '#e1e2df', DK = {c:'#27313a', m:1, lk:0, fh:3.45, cw:1.5};
+  // ---- edge tools (local to this model)
+  const edges = Q => Q.map((a, i) => { const b = Q[(i + 1) % Q.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.05) return null; const [nx, nz] = outN(Q, i);
+    return {a, b, L, nx, nz, ux:(b[0] - a[0])/L, uz:(b[1] - a[1])/L, m:[(a[0] + b[0])/2, (a[1] + b[1])/2]}; }).filter(Boolean);
+  const wq = (o, e, y0, y1, off) => quadP(o, [e.a[0] + e.nx*off, y0, e.a[1] + e.nz*off], [e.b[0] + e.nx*off, y0, e.b[1] + e.nz*off], [e.b[0] + e.nx*off, y1, e.b[1] + e.nz*off], [e.a[0] + e.nx*off, y1, e.a[1] + e.nz*off]);
+  // a proud horizontal strip on an edge: front face `d` out and its top / bottom faces
+  const slab = (o, e, y0, y1, d) => { wq(o, e, y0, y1, d); const A = [e.a[0] + e.nx*d, e.a[1] + e.nz*d], Bq = [e.b[0] + e.nx*d, e.b[1] + e.nz*d];
+    quadP(o, [e.a[0], y1, e.a[1]], [e.b[0], y1, e.b[1]], [Bq[0], y1, Bq[1]], [A[0], y1, A[1]]); quadP(o, [e.a[0], y0, e.a[1]], [A[0], y0, A[1]], [Bq[0], y0, Bq[1]], [e.b[0], y0, e.b[1]]); };
+  // vertical fins every sp m along the chosen edges, continuous round corners: w wide, d deep (front + two sides)
+  const fins = (o, Q, sel, y0, y1, sp, w, d) => { let s = sp/2;
+    for (const e of edges(Q)){ if (!sel(e)){ s = sp/2; continue; }
+      for (; s < e.L; s += sp){ const x = e.a[0] + e.ux*s, z = e.a[1] + e.uz*s, p = [x - e.ux*w/2, z - e.uz*w/2], q = [x + e.ux*w/2, z + e.uz*w/2], p2 = [p[0] + e.nx*d, p[1] + e.nz*d], q2 = [q[0] + e.nx*d, q[1] + e.nz*d];
+        quadP(o, [p2[0], y0, p2[1]], [q2[0], y0, q2[1]], [q2[0], y1, q2[1]], [p2[0], y1, p2[1]]); quadP(o, [p[0], y0, p[1]], [p2[0], y0, p2[1]], [p2[0], y1, p2[1]], [p[0], y1, p[1]]); quadP(o, [q2[0], y0, q2[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [q2[0], y1, q2[1]]); }
+      s -= e.L; } };
+  // glass walls of chosen edges, one quad per storey
+  const glassW = (o, E, sel, y0, y1, fh) => { for (const e of E) if (sel(e)) for (let y = y0; y < y1 - 0.01; y += fh) wq(o, e, y, Math.min(y1, y + fh), 0); };
+  // ---- podium blocks: light-grey walls, a dark glazed street level, dark glass storeys between white fins and fascias, a parapet
+  function podium(Q, yTop, lvl){
+    const y0 = gMin(gf, Q);
+    prismP(B.p(PDB), Q, (x, z) => gf(x, z) - 2, yTop, false, true);
+    const E = edges(Q).filter(e => e.L > 0.4);
+    for (const e of E){ wq(B.p(PDL), e, y0 + 0.3, y0 + 5.4, 0.05); for (let y = y0 + 6.5; y < yTop - 3; y += lvl) wq(B.p(PDG), e, y + 0.9, Math.min(yTop - 2.2, y + lvl - 0.4), 0.05);
+      slab(B.p(PDF), e, y0 + 5.4, y0 + 6.5, 0.35); slab(B.p(PDF), e, yTop - 1.8, yTop + 0.4, 0.3); }
+    fins(B.p(PDF), Q, e => e.L > 0.4, y0 + 6.5, yTop - 1.8, 1.8, 0.28, 0.32);
+    edgeP(B.p(PDF), Q, yTop, 0.4, 1.0, 0);
+  }
+  // the hotel podium (to 9.3 m), the IFC podium piece under the hotel (the pool deck at 24 m) and under the Place (32.7 m)
+  podium(Pd, gAt(gf, Pd) + H.hpod, 4.4);
+  podium(Pw, gAt(gf, Pw) + H.hotelBase, 4.5);
+  podium(Pe, gAt(gf, Pe) + H.placeBase, 4.5);
+  // ---- Four Seasons Place: the crescent tower
+  { const g0 = gAt(gf, Pp), yB = g0 + H.placeBase, yR = g0 + H.place, yP = yR - 3.3, fh = 3.3;
+    podium(Pp, yB, 4.5);                                                  // its base storeys where it stands outside the podium piece
+    const E = edges(Pp), rad = e => { const dx = e.m[0] - C[0], dz = e.m[1] - C[1], l = Math.hypot(dx, dz) || 1; return Math.abs(e.ux*dx/l + e.uz*dz/l) > 0.6; };
+    // the notch between the north and east wings (the stepped edges of the LandsD ring round local (34.5, -19.5), where the
+    // thinner north wing meets the deeper east wing): its faces are the dark slot of the photos
+    const NC = [34.5, -19.5], notch = e => Math.hypot(e.m[0] - NC[0], e.m[1] - NC[1]) < 6 && (rad(e) || e.L < 4.5);
+    glassW(B.p(GLP), E, e => !notch(e), yB, yR, fh); glassW(B.p(GLD), E, notch, yB, yR, fh);
+    const yb0 = up(yB + 1, fh);
+    for (const e of E){ if (rad(e) && !notch(e)) continue; const col = notch(e) ? FRD : FRW;
+      for (let y = yb0; y < yP - 0.5; y += fh){ if (y > 130.5 + g0 && y < 138 + g0) continue; if (!notch(e) && y > 187.5 + g0 && y < 195 + g0) continue;
+        slab(B.p(col), e, y, y + 1.2, notch(e) ? 0.35 : 0.16); } }
+    fins(B.p(FRW), Pp, e => !rad(e) && !notch(e), yB, yP, 1.65, 0.42, 0.18);            // the curved faces: a fine white grid
+    for (const e of E) if (rad(e) && !notch(e)) wq(B.p(FRW), e, yB, yP, 0.08);            // the wing ends: solid white walls
+    fins(B.p(GLD), Pp, e => rad(e) && !notch(e), yB + 1.5, yP - 1, 5.0, 0.8, 0.12);       // with columns of slit windows
+    fins(B.p(FRD), Pp, notch, yB, yP, 2.2, 0.4, 0.4);                                    // the slot: dark grey ribs
+    // the beige bands (two storeys each; heights estimated from the 2008 and 2015 photos): all round at ~131 - 138 m and ~188 - 194.6 m
+    for (const e of E){ slab(B.p(BEI), e, g0 + 131.1, g0 + 137.7, 0.2); if (!notch(e)) slab(B.p(BEI), e, g0 + 188, g0 + 194.6, 0.2); }
+    // parapet: a white storey-high band round the roof, a coping; the crown box over the core and the inner north wing (est. ~6.5 m)
+    for (const e of E) slab(B.p(CRN), e, yP, yR + 0.9, 0.2);
+    flatP(B.p(ROOF), Pp, yR + 0.05);
+    const Qc = clean(offP(Pc, -0.4)), yC = yR + 6.5;
+    prismP(B.p(CRN), Qc, yR, yC, false, true); for (const e of edges(Qc)) slab(B.p(FRS), e, yC - 0.9, yC, 0.12);
+    flatP(B.p(ROOF), clean(offP(Qc, -0.8)), yC + 0.02);
+  }
+  // ---- the Four Seasons Hotel: the long wedge tower on the north-west
+  { const g0 = gAt(gf, Ph), yB = g0 + H.hotelBase, yR = g0 + H.hotel, yS = yR - 6.9, fh = 3.45, rf = rectOf(Ph);
+    podium(Ph, yB, 4.5);
+    const E = edges(Ph), xw = Math.min(...Ph.map(p => p[0])) + 19;
+    // the glazed long north / south faces vs the solid ends: the short cross edges and the curved west end (2015 / 2016 photos)
+    const longF = e => Math.abs(e.ux*rf.f.c + e.uz*rf.f.s) > 0.64 && !(e.m[0] < xw && e.nz > -0.6), north = e => longF(e) && e.nz < -0.3;
+    prismP(B.p(DK), clean(offP(Ph, -1.0)), yB, yB + 3.6, true);                           // the dark recessed storey over the pool deck
+    glassW(B.p(GLH), E, longF, yB + 3.6, yS, fh);
+    const yb0 = up(yB + 4, fh);
+    for (const e of E) if (longF(e)) for (let y = yb0; y < yS - 0.5; y += fh) slab(B.p(FRS), e, y, y + 0.55, 0.12);
+    fins(B.p(FRS), Ph, longF, yB + 3.6, yS, 1.5, 0.26, 0.22);                            // fine silver mullions
+    fins(B.p(FRW), Ph, longF, yB + 3.6, yS, 6.0, 0.55, 0.36);                            // and a heavier one every fourth bay
+    for (const e of E) if (!longF(e)){ wq(B.p(FRW), e, yB + 3.6, yS, 0.06); }               // the solid white ends
+    fins(B.p(GLD), Ph, e => !longF(e) && e.L > 5, yB + 4.5, yS - 1, 9.0, 0.7, 0.12);     // with a column of slit windows
+    // the top two storeys: the solid band of the north face (its sign band: blank), glass on the south face, white ends; roof
+    for (const e of E) wq(B.p(north(e) ? FRS : longF(e) ? GLH : FRW), e, yS, yR, north(e) ? 0.15 : longF(e) ? 0 : 0.06);
+    for (const e of E) if (longF(e) && !north(e)) slab(B.p(FRS), e, yS + 3.45, yS + 4.0, 0.12);
+    for (const e of E) slab(B.p(FRW), e, yR - 0.6, yR + 0.5, 0.15); flatP(B.p(ROOF), Ph, yR);
+    flatP(B.p(ROOF), clean(offP(Ph, -0.5)), yR + 0.52);
   }
   B.flush(g); return g; }};
 

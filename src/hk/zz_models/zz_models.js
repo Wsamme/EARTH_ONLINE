@@ -6,7 +6,8 @@
 //    354.2 m above its plaza; scaled x1.0372 to the real 367.4 m tip (CTBUH), which makes the plan 51.9 m (real: 52 m). Its
 //    tallest shaft faces the model's -z side; turned 164 deg so that shaft faces the real south-west side of the OSM footprint
 //    (the corner order of the shafts, 315 / 160 / 110 / 210 m clockwise, then matches the real tower; no mirroring needed).
-//    Night: the glass keeps the window-light grid of the landmark shader, the white frame glows (the light show).
+//    Night: the glass keeps the window-light grid of the landmark shader; the whole white frame (every brace and edge) glows as the
+//    LED outline (v48: matched by mesh name).
 //  - Taxi and double-decker bus (businessyuen): replace the near models of the 'taxi' and 'dd' traffic types. Their colours come
 //    from small palette textures and are baked into vertex colours; they are scaled to the traffic sizes (taxi 4.6 x 2.0 x 1.75 m
 //    with the roof sign, bus 12 x 2.9 x 4.4 m with mirrors). Head / tail lights and lit bus windows are marked by face direction
@@ -64,9 +65,11 @@
         if (!o.isMesh) return;
         const om = o.material, map = om.map || null, col = om.color ? om.color.clone() : new THREE.Color(1, 1, 1);
         if (map){ map.encoding = THREE.LinearEncoding; map.anisotropy = 4; map.needsUpdate = true; }
-        const lum = 0.3*col.r + 0.59*col.g + 0.11*col.b, frame = !map && lum > 0.62;
+        // v48: the white space frame is the mesh 'Mesh1__5_0' (one textured mesh: every X-brace, corner column and roof edge - checked
+        // by highlighting it in a render); the old test (an untextured bright material) matched nothing, so the frame never lit at night
+        const lum = 0.3*col.r + 0.59*col.g + 0.11*col.b, frame = /Mesh1__5/.test(o.name || '') || (!map && lum > 0.62);
         const mat = new THREE.MeshLambertMaterial({color:col, map, side:THREE.FrontSide, transparent:!!om.transparent, opacity:om.opacity !== undefined ? om.opacity : 1});
-        if (frame) lmShader(mat, uFrame, '#f2f6ff', 1.25); else lmShader(mat, u, null, 0);
+        if (frame){ mat.map = null; mat.color.set('#eef1f3'); lmShader(mat, uFrame, '#f4f8ff', 1.6); } else lmShader(mat, u, null, 0);     // the frame: white LED outline at night (the whole frame)
         LMCTX.mats.set('glb' + (n++), mat);
         o.material = mat; o.castShadow = true; o.receiveShadow = true;
       });

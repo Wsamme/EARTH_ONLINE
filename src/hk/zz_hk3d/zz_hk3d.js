@@ -177,7 +177,7 @@ float hkWin = 0.0, hkFr = 0.0, hkY = 0.0, hkU = 0.0, hkV = 0.0;
     const t0 = performance.now();
     try {
       if (typeof window !== 'undefined' && window.CB_MOBILE){ S.state = 'phone'; return; }   // v46: phones skip the footbridges
-      const r = await fetch(base() + 'hk3d.bin'); if (!r.ok){ S.state = 'nofile'; return; }
+      const r = await fetch(base() + 'hk3d.bin?v=48t'); if (!r.ok){ S.state = 'nofile'; return; }     // v48: ?v= - tunnels cut out, and .bin is served immutable
       const buf = await r.arrayBuffer(), dv = new DataView(buf);
       if (dv.getUint32(0, true) !== 0x44334b48){ S.state = 'badfile'; return; }        // 'HK3D'
       const n = dv.getUint32(4, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, n))), off0 = (8 + n + 3) & ~3;
@@ -221,7 +221,9 @@ float hkWin = 0.0, hkFr = 0.0, hkY = 0.0, hkU = 0.0, hkV = 0.0;
       const g = new THREE.Group(), geo = geoOf(e, buf, off0, q), top = LMCTX.u.base.value, P = geo.attributes.position.array;
       // lowest ground under the footprint (vertices in the lowest 3 m), so the model stands on the street, not on the hillside
       let gmin = Infinity; for (let i = 0; i < P.length; i += 3*Math.max(1, Math.floor(P.length/3/48))) if (P[i+1] < 3) gmin = Math.min(gmin, hC(x + P[i], y - P[i+2]));
-      const dy = isFinite(gmin) ? Math.min(0, gmin - top + 0.3) : 0;
+      // v48: a road model whose tunnels were cut out (tools/drop_underground.py) carries 'base', its z = 0 in metres above datum: it stands
+      // at that real height (flyovers at their level), not with its lowest point on the ground
+      const dy = typeof e.base === 'number' ? e.base - top : isFinite(gmin) ? Math.min(0, gmin - top + 0.3) : 0;
       const m = lmAdd(g, geo, spec, 0, dy, 0); facade(m.material, Object.assign({}, st, {y0:(st.y0 || 0) + dy}), x, -y);
       // v45: the building's sharp edges (corners, roof lines, setbacks) as thin lines, fading out with distance
       if (e.h >= 6){ const ln = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 28), edgeMat(shade(frameC, -0.4))); ln.position.set(0, dy, 0); g.add(ln); }

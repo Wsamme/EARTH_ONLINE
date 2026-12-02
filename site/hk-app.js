@@ -59671,7 +59671,7 @@ float hkWin = 0.0, hkFr = 0.0, hkY = 0.0, hkU = 0.0, hkV = 0.0;
     const t0 = performance.now();
     try {
       if (typeof window !== 'undefined' && window.CB_MOBILE){ S.state = 'phone'; return; }   // v46: phones skip the footbridges
-      const r = await fetch(base() + 'hk3d.bin'); if (!r.ok){ S.state = 'nofile'; return; }
+      const r = await fetch(base() + 'hk3d.bin?v=48t'); if (!r.ok){ S.state = 'nofile'; return; }     // v48: ?v= - tunnels cut out, and .bin is served immutable
       const buf = await r.arrayBuffer(), dv = new DataView(buf);
       if (dv.getUint32(0, true) !== 0x44334b48){ S.state = 'badfile'; return; }        // 'HK3D'
       const n = dv.getUint32(4, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, n))), off0 = (8 + n + 3) & ~3;
@@ -59715,7 +59715,9 @@ float hkWin = 0.0, hkFr = 0.0, hkY = 0.0, hkU = 0.0, hkV = 0.0;
       const g = new THREE.Group(), geo = geoOf(e, buf, off0, q), top = LMCTX.u.base.value, P = geo.attributes.position.array;
       // lowest ground under the footprint (vertices in the lowest 3 m), so the model stands on the street, not on the hillside
       let gmin = Infinity; for (let i = 0; i < P.length; i += 3*Math.max(1, Math.floor(P.length/3/48))) if (P[i+1] < 3) gmin = Math.min(gmin, hC(x + P[i], y - P[i+2]));
-      const dy = isFinite(gmin) ? Math.min(0, gmin - top + 0.3) : 0;
+      // v48: a road model whose tunnels were cut out (tools/drop_underground.py) carries 'base', its z = 0 in metres above datum: it stands
+      // at that real height (flyovers at their level), not with its lowest point on the ground
+      const dy = typeof e.base === 'number' ? e.base - top : isFinite(gmin) ? Math.min(0, gmin - top + 0.3) : 0;
       const m = lmAdd(g, geo, spec, 0, dy, 0); facade(m.material, Object.assign({}, st, {y0:(st.y0 || 0) + dy}), x, -y);
       // v45: the building's sharp edges (corners, roof lines, setbacks) as thin lines, fading out with distance
       if (e.h >= 6){ const ln = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 28), edgeMat(shade(frameC, -0.4))); ln.position.set(0, dy, 0); g.add(ln); }
@@ -64597,7 +64599,7 @@ if (/[?&]r50dbg=1/.test(location.search)){
      calmer water in enclosed basins (fewer waves within a few hundred metres of land); a rendering heuristic, not bathymetry
      (the map data has no water depths).
    Quality: 2 = mirror pass at 1/2 resolution, 1 = 1/3, 0 = sky reflection only. Phones (CB_MOBILE) start at 0 without the coast
-   texture; desktops start at 2 and step down when frames are slow (EMA of the frame time > 34 ms for 3 s). ?r50q=0|1|2 pins a level,
+   texture; desktops start at 2, step down to 1 (never 0) only when the mirror pass is costly and frames stay over 40 ms, and step back up. ?r50q=0|1|2 pins a level,
    ?r50=0 turns the whole render50 block off, ?r50water=0 only this part. Test handle: window.R50.water {info(), set(q), on}. */
 {
 const R50 = window.R50 = window.R50 || {parts:{}};
@@ -64869,12 +64871,18 @@ function r5Pre(t){
   const now = performance.now();
   if (R5.lastT){ const dt = Math.min(250, now - R5.lastT); R5.ema = R5.ema*0.95 + dt*0.05; }
   R5.lastT = now;
-  // adaptive quality (not when pinned): step down after 3 s of slow frames; back up when fast, at most once per 30 s and twice per visit (no see-saw)
-  if (R5.pinned < 0 && !document.hidden){
-    if (R5.ema > 34 && R5.q > 0){ R5.slow += 1; if (R5.slow > 90 && now - R5.lastStep > 3000){ R5.q--; R5.slow = 0; R5.lastStep = now; } }
-    else if (R5.ema < 17 && R5.q < (window.CB_MOBILE ? 0 : 2) && now - R5.lastStep > 30000 && R5.ups < 2){ R5.q++; R5.ups++; R5.lastStep = now; R5.slow = 0; }
+  // adaptive quality (not when pinned). v48 fix: it used to drop to 0 (no mirror) for good after 3 s under 30 fps - which every page
+  // hits while the city streams in - and came back at most twice, only above 60 fps; so the reflections showed only now and then.
+  // Now: no judging in the first 25 s or while buildings stream; a step down only when the mirror pass itself is costly (> 3 ms) and
+  // the frame stays over 40 ms for ~4 s; desktops never go below 1 (1/3-res mirror); back up after 12 s of frames under 28 ms.
+  if (!R5.t0) R5.t0 = now;
+  const r5Stream = typeof SGR !== 'undefined' && SGR && SGR.queue && SGR.queue.length > 0;
+  if (R5.pinned < 0 && !document.hidden && now - R5.t0 > 25000 && !r5Stream){
+    const lo = window.CB_MOBILE ? 0 : 1, hi = window.CB_MOBILE ? 0 : 2;
+    if (R5.ema > 40 && R5.q > lo && R5.pass && R5.passMs > 3){ R5.slow += 1; if (R5.slow > 120 && now - R5.lastStep > 5000){ R5.q--; R5.slow = 0; R5.lastStep = now; } }
+    else if (R5.ema < 28 && R5.q < hi && now - R5.lastStep > 12000){ R5.q++; R5.ups++; R5.lastStep = now; R5.slow = 0; }
     else R5.slow = Math.max(0, R5.slow - 1);
-  }
+  } else R5.slow = 0;
   const W = window.SGWx, wind = W && W.state && typeof W.state.wind === 'number' ? W.state.wind : 0.4;
   R5U.r5Amp.value = 0.7 + 0.9*wind;
   R5U.r5PlaneY.value = (typeof SGR !== 'undefined' && SGR.on) ? -0.05 : sea.position.y;
